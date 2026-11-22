@@ -12,7 +12,8 @@ Test case giao diện kiểm tra những gì người dùng thật nhìn thấy 
 | UI-07 | 1 | 1280x820 | Nhập sai mật khẩu | Báo lỗi ngắn gọn, không để lộ tài khoản có tồn tại hay không |
 | UI-08 | 2 | 1080x700 | Mở màn hình đăng nhập | Logo, ô nhập và nút đăng nhập không bị cắt, không tràn |
 | UI-09 | 2 | 1080x700 | Bấm Tab liên tục | Focus đi từ trên xuống, có viền rõ |
-| UI-10 | 3 | 1280x820 | Bấm Quên mật khẩu | Hộp thoại mở, nhãn và hướng dẫn đọc được |
+| UI-10 | 1 | 1280x820 | Bấm Quên mật khẩu ở màn hình đăng nhập | Hiện hướng dẫn liên hệ Ban quản trị để xác minh danh tính. Hộp thoại chỉ có nội dung hướng dẫn và nút đóng. |
+| UI-26 | 1 | 1080x700 | Đăng nhập quản trị, mở Tài khoản và bấm Cấp lại mật khẩu ở dòng tài khoản thử | Hộp thoại hiện đúng tên tài khoản và có ba trường mật khẩu. Nút cấp lại trên dòng tài khoản đang đăng nhập hoặc đã ngừng hoạt động bị vô hiệu hóa. |
 
 ## Màn hình tổng quan
 

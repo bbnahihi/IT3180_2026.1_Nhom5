@@ -51,6 +51,7 @@ Test này tự tạo và dọn bản ghi thử. Không chạy đồng thời v�
 | Đăng nhập và quyền | Kiểm tra lần lượt tài khoản quản trị, kế toán và cư dân mẫu | Mỗi role thấy đúng menu và phạm vi dữ liệu; lưu ảnh màn hình. |
 | Dữ liệu demo | Tìm các căn A101, A204 và các kỳ đã có trong database | Mã căn, khoản thu, thanh toán và công nợ khớp dữ liệu MySQL; lưu truy vấn hoặc ảnh đối chiếu. |
 | Hồi quy thanh toán | Chạy `MySqlBillingFlowTest#existingDatabaseRateAndDuplicatePaymentRegression` | Chỉ một phiếu được ghi khi gửi trùng; đơn giá đầu kỳ được dùng; bản ghi thử được dọn sau test. |
+| Hồi quy cấp lại mật khẩu | Mở ứng dụng một lần để cập nhật schema nếu dùng volume cũ. Chạy `MySqlBillingFlowTest#existingDatabaseAdministratorAssistedPasswordReset` với cùng cấu hình MySQL. | Mật khẩu quản trị sai bị từ chối. Lần cấp lại hợp lệ xóa khóa tạm thời, vô hiệu hóa mật khẩu cũ và cho phép đăng nhập bằng mật khẩu mới. Các tài khoản thử được dọn sau test. |
 | Đối soát | Mở bảng kê, công nợ, tổng quan và lịch sử thu | Tổng tiền trên UI khớp truy vấn read-only trên database demo. |
 | In/CSV | Xem thông báo, in hoặc xuất CSV từ dữ liệu demo | Đúng hộ, khoản, kỳ, tiền và thông tin chuyển khoản; lưu bằng chứng. |
 | UI | Tab/Enter, lỗi nhập, bảng rỗng, dữ liệu dài, cửa sổ 1080 × 700 và 1280 × 820 | Nhãn đọc được, focus rõ, menu cuộn tới cuối, không mất nút. |

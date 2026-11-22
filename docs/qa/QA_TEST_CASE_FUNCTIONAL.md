@@ -11,6 +11,7 @@ Cột ưu tiên: 1 là buộc phải đạt trước nghiệm thu, 2 là nên đ
 | FUN-14 | 1 | Tài khoản kế toán đang hoạt động | Nhập sai mật khẩu 5 lần, sau đó nhập đúng | Khóa ở lần sai thứ 5, nhập đúng vẫn bị chặn, sau 5 phút đăng nhập được |
 | FUN-15 | 1 | Tài khoản ban quản trị | Đổi mật khẩu với mật khẩu cũ sai, xác nhận lệch, mật khẩu quá ngắn | Báo lỗi rõ ràng, không đổi mật khẩu, hộp thoại giữ nguyên để sửa |
 | FUN-16 | 2 | Tài khoản có email và số điện thoại | Đăng nhập bằng email viết hoa, bằng số điện thoại có khoảng trắng | Vẫn vào đúng tài khoản |
+| FUN-33 | 1 | Quản trị viên và tài khoản thử đang hoạt động nhưng bị khóa đăng nhập tạm thời | Cấp lại mật khẩu với mật khẩu quản trị sai, sau đó thử lại với mật khẩu quản trị đúng và xác nhận khớp | Lần đầu bị từ chối. Lần sau xóa trạng thái khóa tạm thời. Mật khẩu cũ không đăng nhập được và mật khẩu mới đăng nhập đúng tài khoản. |
 
 ## Căn hộ và nhân khẩu
 
