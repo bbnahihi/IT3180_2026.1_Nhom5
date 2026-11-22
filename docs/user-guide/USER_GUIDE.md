@@ -32,7 +32,7 @@ Mỗi tháng chỉ phát hành được một kỳ, nên kiểm tra hồ sơ, đ
 - **Yêu cầu cư dân:** xem yêu cầu mới, phân loại, cập nhật trạng thái và ghi chú xử lý.
 - **Biến động cư trú:** lưu trạng thái, thời gian và lý do để tra cứu.
 - **Đóng góp:** tạo loại đóng góp rồi ghi số tiền thực nhận. Khoản này theo dõi riêng, không nhập vào công nợ.
-- **Tài khoản:** tạo tài khoản theo vai trò. Người dùng tự đổi mật khẩu sau khi đăng nhập.
+- **Tài khoản:** tạo tài khoản theo vai trò. Khi có yêu cầu cấp lại mật khẩu, xác minh danh tính người yêu cầu trước. Bấm **Cấp lại mật khẩu** ở dòng tài khoản, nhập mật khẩu quản trị hiện tại rồi đặt mật khẩu mới. Gửi mật khẩu mới qua kênh riêng và nhắc người dùng đổi mật khẩu sau khi đăng nhập.
 
 ## Kế toán
 

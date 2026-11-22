@@ -22,6 +22,7 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 
 - Đăng nhập bằng email hoặc số điện thoại đã đăng ký; tạo tài khoản quản trị đầu tiên khi hệ thống chưa có tài khoản.
 - Phân quyền theo ba vai trò trên, cho người dùng tự đổi mật khẩu và khóa đăng nhập tạm thời sau nhiều lần nhập sai.
+- Quản trị viên xác minh danh tính người yêu cầu và xác nhận lại mật khẩu quản trị trước khi cấp lại mật khẩu cho tài khoản khác đang hoạt động.
 - Cư dân chỉ xem được thông tin thuộc căn hộ của mình.
 
 ### Hồ sơ chung cư
