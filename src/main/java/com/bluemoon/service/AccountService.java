@@ -127,15 +127,35 @@ public final class AccountService {
             throw new IllegalArgumentException("Dùng Đổi mật khẩu cho tài khoản của bạn.");
         }
         validatePassword(newPassword, confirmation);
+        requireAdministratorPassword(user, currentPassword);
+        repository.updatePassword(targetUserId, BCrypt.hashpw(newPassword, BCrypt.gensalt(10)));
+    }
+
+    public void verifyRecoveryPhone(AppUser user, long targetUserId, String nationalId, String phone,
+                                    String currentPassword) throws SQLException {
+        requireAdministratorPassword(user, currentPassword);
+        String normalizedId = nationalId == null ? "" : nationalId.strip();
+        if (!normalizedId.matches("[0-9]{9}|[0-9]{12}")) {
+            throw new IllegalArgumentException("CCCD/CMND phải gồm 9 hoặc 12 chữ số.");
+        }
+        repository.verifyRecoveryPhone(targetUserId, normalizedId, ContactInfo.normalizePhone(phone));
+    }
+
+    public void revokeRecoveryPhone(AppUser user, long targetUserId, String currentPassword) throws SQLException {
+        requireAdministratorPassword(user, currentPassword);
+        repository.revokeRecoveryPhone(targetUserId);
+    }
+
+    private void requireAdministratorPassword(AppUser user, String currentPassword) throws SQLException {
+        AccessRules.requireRole(user, Role.ADMIN);
         AppUser verified = new AuthService(repository).reauthenticate(user.id(), currentPassword);
         if (verified == null) {
             throw new IllegalArgumentException("Mật khẩu quản trị chưa đúng.");
         }
         AccessRules.requireRole(verified, Role.ADMIN);
-        repository.updatePassword(targetUserId, BCrypt.hashpw(newPassword, BCrypt.gensalt(10)));
     }
 
-    private static void validatePassword(String password, String confirmation) {
+    public static void validatePassword(String password, String confirmation) {
         if (password == null || password.length() < 8) {
             throw new IllegalArgumentException("Mật khẩu quá ngắn. Vui lòng chọn mật khẩu dài hơn.");
         }

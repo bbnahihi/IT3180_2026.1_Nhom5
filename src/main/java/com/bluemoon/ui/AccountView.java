@@ -13,6 +13,8 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -51,10 +53,19 @@ final class AccountView extends VBox {
         table.getColumns().add(column("Trạng thái", account -> !account.active() ? "Đã ngừng" :
                 account.loginLocked() ? "Tạm khóa" : "Đang hoạt động"));
         var actions = Ui.<UserAccount>actionColumn("Thao tác", account -> {
-            var reset = Ui.button("Cấp lại mật khẩu", false);
+            var reset = new MenuItem("Cấp lại mật khẩu");
             reset.setDisable(!account.active() || account.id() == user.id());
             reset.setOnAction(event -> resetPassword(account));
-            return reset;
+            var menu = new MenuButton("Thao tác", null, reset);
+            if (account.role() == Role.RESIDENT) {
+                var verify = new MenuItem(account.recoveryVerified() ? "Xác minh lại số nhận OTP" : "Xác minh số nhận OTP");
+                verify.setDisable(!account.active() || account.phone() == null);
+                verify.setOnAction(event -> setRecoveryPhone(account, true));
+                var revoke = new MenuItem("Hủy xác minh số nhận OTP");
+                revoke.setOnAction(event -> setRecoveryPhone(account, false));
+                menu.getItems().addAll(verify, revoke);
+            }
+            return menu;
         });
         actions.setMinWidth(150);
         table.getColumns().add(actions);
@@ -180,6 +191,48 @@ final class AccountView extends VBox {
         if (dialog.showAndWait().filter(reset::equals).isPresent()) {
             load();
             Ui.info("Đã cấp lại mật khẩu", "Yêu cầu người dùng đổi mật khẩu sau khi đăng nhập.");
+        }
+    }
+
+    private void setRecoveryPhone(UserAccount account, boolean verify) {
+        String title = verify ? "Xác minh số nhận OTP" : "Hủy xác minh số nhận OTP";
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.initOwner(getScene().getWindow());
+        dialog.setTitle(title);
+        dialog.setHeaderText(verify ? "Đối chiếu CCCD/CMND và xác minh người dùng sở hữu số điện thoại "
+                + account.phone() + " trước khi lưu." : "Thu hồi quyền khôi phục qua SMS của " + account.username() + ".");
+        ButtonType save = new ButtonType(title, ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
+        var current = new PasswordField();
+        current.getStyleClass().add("form-field");
+        var nationalId = Ui.textField("CCCD hoặc CMND của người dùng");
+        GridPane form = new GridPane();
+        form.setHgap(14);
+        form.setVgap(12);
+        if (verify) addRow(form, 0, "CCCD/CMND", nationalId);
+        addRow(form, 1, "Mật khẩu quản trị hiện tại", current);
+        Label error = Ui.label("", "inline-error");
+        error.setWrapText(true);
+        dialog.getDialogPane().setContent(new VBox(10, form, error));
+        dialog.getDialogPane().setPrefWidth(500);
+        dialog.getDialogPane().lookupButton(save).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            try {
+                if (verify) {
+                    services.accounts().verifyRecoveryPhone(user, account.id(), nationalId.getText(), account.phone(), current.getText());
+                } else {
+                    services.accounts().revokeRecoveryPhone(user, account.id(), current.getText());
+                }
+            } catch (IllegalArgumentException | com.bluemoon.service.AccountLockedException exception) {
+                event.consume();
+                error.setText(exception.getMessage());
+            } catch (Exception exception) {
+                event.consume();
+                error.setText("Không cập nhật được xác minh. Vui lòng thử lại.");
+            }
+        });
+        if (dialog.showAndWait().filter(save::equals).isPresent()) {
+            load();
+            Ui.info(title, verify ? "Số điện thoại đã được xác minh." : "Đã thu hồi quyền khôi phục qua SMS.");
         }
     }
 

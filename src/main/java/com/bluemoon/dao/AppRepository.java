@@ -119,8 +119,13 @@ public final class AppRepository {
     public List<UserAccount> listUserAccounts() throws SQLException {
         String sql = """
                 SELECT u.id, u.username, u.display_name, u.email, u.phone, u.role, u.active,
-                       COALESCE(s.locked_until > CURRENT_TIMESTAMP, FALSE) AS login_locked
+                       COALESCE(s.locked_until > CURRENT_TIMESTAMP, FALSE) AS login_locked,
+                       COALESCE(u.active AND u.role = 'RESIDENT' AND u.phone = r.verified_phone AND p.id IS NOT NULL,
+                           FALSE) AS recovery_verified
                 FROM app_users u LEFT JOIN account_login_state s ON s.user_id = u.id
+                LEFT JOIN account_recovery r ON r.user_id = u.id
+                LEFT JOIN residents p ON p.id = r.resident_id AND p.apartment_id = u.apartment_id
+                    AND p.national_id = r.verified_national_id
                 ORDER BY u.display_name, u.username
                 """;
         List<UserAccount> users = new ArrayList<>();
@@ -129,7 +134,7 @@ public final class AppRepository {
             while (result.next()) users.add(new UserAccount(result.getLong("id"), result.getString("username"),
                     result.getString("display_name"), Role.valueOf(result.getString("role")),
                     result.getBoolean("active"), result.getBoolean("login_locked"),
-                    result.getString("email"), result.getString("phone")));
+                    result.getString("email"), result.getString("phone"), result.getBoolean("recovery_verified")));
         }
         return users;
     }
@@ -178,22 +183,41 @@ public final class AppRepository {
     public void updatePassword(long userId, String passwordHash) throws SQLException {
         try (Connection connection = database.openConnection()) {
             connection.setAutoCommit(false);
-            try (PreparedStatement update = connection.prepareStatement(
-                    "UPDATE app_users SET password_hash = ? WHERE id = ? AND active = TRUE")) {
-                update.setString(1, passwordHash);
-                update.setLong(2, userId);
-                if (update.executeUpdate() != 1) throw new SQLException("Tài khoản không còn hoạt động.");
-                try (PreparedStatement reset = connection.prepareStatement(
-                        "UPDATE account_login_state SET failed_attempts = 0, locked_until = NULL WHERE user_id = ?")) {
-                    reset.setLong(1, userId);
-                    reset.executeUpdate();
-                }
+            try {
+                updatePassword(connection, userId, passwordHash);
                 connection.commit();
             } catch (SQLException | RuntimeException exception) {
                 connection.rollback();
                 throw exception;
             }
         }
+    }
+
+    static void updatePassword(Connection connection, long userId, String passwordHash) throws SQLException {
+        try (PreparedStatement update = connection.prepareStatement(
+                "UPDATE app_users SET password_hash = ? WHERE id = ? AND active = TRUE")) {
+            update.setString(1, passwordHash);
+            update.setLong(2, userId);
+            if (update.executeUpdate() != 1) throw new SQLException("Tài khoản không còn hoạt động.");
+        }
+        try (PreparedStatement reset = connection.prepareStatement(
+                "UPDATE account_login_state SET failed_attempts = 0, locked_until = NULL WHERE user_id = ?")) {
+            reset.setLong(1, userId);
+            reset.executeUpdate();
+        }
+        try (PreparedStatement invalidate = connection.prepareStatement(
+                "UPDATE account_recovery SET challenge_id = NULL, otp_mac = NULL WHERE user_id = ?")) {
+            invalidate.setLong(1, userId);
+            invalidate.executeUpdate();
+        }
+    }
+
+    public void verifyRecoveryPhone(long userId, String nationalId, String phone) throws SQLException {
+        new RecoveryRepository(database).enroll(userId, nationalId, phone);
+    }
+
+    public void revokeRecoveryPhone(long userId) throws SQLException {
+        new RecoveryRepository(database).revoke(userId);
     }
 
     public boolean recordLoginFailure(long userId) throws SQLException {

@@ -86,6 +86,11 @@ final class LoginView extends StackPane {
     }
 
     private void showForgotPassword() {
-        Ui.info("Quên mật khẩu", "Liên hệ Ban quản trị để xác minh danh tính và được cấp lại mật khẩu.");
+        var recovery = com.bluemoon.recovery.RecoveryClient.configured();
+        if (recovery == null) {
+            Ui.info("Quên mật khẩu", "Liên hệ Ban quản trị để xác minh danh tính và được cấp lại mật khẩu.");
+            return;
+        }
+        new PasswordRecoveryDialog(getScene().getWindow(), recovery).show();
     }
 }
