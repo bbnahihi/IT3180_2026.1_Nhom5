@@ -2,7 +2,7 @@ package com.bluemoon.service;
 
 import java.util.Locale;
 
-/** Normalizes the contact values used as account login and recovery identifiers. */
+/** Normalizes the contact values used to sign in. */
 public record ContactInfo(String email, String phone) {
     private static final int MAX_EMAIL_LENGTH = 254;
 
@@ -32,13 +32,6 @@ public record ContactInfo(String email, String phone) {
             throw new IllegalArgumentException("Số điện thoại chưa đúng định dạng.");
         }
         return normalized;
-    }
-
-    public static String normalizeRecoveryIdentifier(String value) {
-        String normalized = value == null ? "" : value.trim();
-        if (normalized.contains("@")) return normalizeEmail(normalized);
-        if (normalized.matches("[+0-9\\s().-]+")) return normalizePhone(normalized);
-        throw new IllegalArgumentException("Nhập email hoặc số điện thoại đã đăng ký.");
     }
 
     public static String normalizeLoginIdentifier(String value) {

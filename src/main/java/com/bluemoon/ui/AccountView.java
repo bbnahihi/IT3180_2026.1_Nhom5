@@ -50,6 +50,14 @@ final class AccountView extends VBox {
         table.getColumns().add(column("Vai trò", account -> roleName(account.role())));
         table.getColumns().add(column("Trạng thái", account -> !account.active() ? "Đã ngừng" :
                 account.loginLocked() ? "Tạm khóa" : "Đang hoạt động"));
+        var actions = Ui.<UserAccount>actionColumn("Thao tác", account -> {
+            var reset = Ui.button("Cấp lại mật khẩu", false);
+            reset.setDisable(!account.active() || account.id() == user.id());
+            reset.setOnAction(event -> resetPassword(account));
+            return reset;
+        });
+        actions.setMinWidth(150);
+        table.getColumns().add(actions);
         load();
     }
 
@@ -135,6 +143,44 @@ final class AccountView extends VBox {
         });
         dialog.showAndWait();
         load();
+    }
+
+    private void resetPassword(UserAccount account) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Cấp lại mật khẩu");
+        dialog.setHeaderText("Xác minh danh tính trước khi cấp lại mật khẩu cho "
+                + account.displayName() + " (" + account.username() + ").");
+        dialog.initOwner(getScene().getWindow());
+        ButtonType reset = new ButtonType("Cấp lại mật khẩu", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().setAll(reset, ButtonType.CANCEL);
+        var current = new PasswordField();
+        var password = new PasswordField();
+        var confirmation = new PasswordField();
+        current.getStyleClass().add("form-field");
+        password.getStyleClass().add("form-field");
+        confirmation.getStyleClass().add("form-field");
+        GridPane form = new GridPane();
+        form.setHgap(14);
+        form.setVgap(12);
+        form.setPadding(new Insets(8, 0, 4, 0));
+        addRow(form, 0, "Mật khẩu quản trị hiện tại", current);
+        addRow(form, 1, "Mật khẩu mới", password);
+        addRow(form, 2, "Xác nhận mật khẩu mới", confirmation);
+        dialog.getDialogPane().setContent(form);
+        dialog.getDialogPane().setMinWidth(500);
+        dialog.getDialogPane().lookupButton(reset).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            try {
+                services.accounts().resetPassword(user, account.id(), current.getText(), password.getText(),
+                        confirmation.getText());
+            } catch (Exception exception) {
+                event.consume();
+                Ui.error("Không cấp lại được mật khẩu", exception);
+            }
+        });
+        if (dialog.showAndWait().filter(reset::equals).isPresent()) {
+            load();
+            Ui.info("Đã cấp lại mật khẩu", "Yêu cầu người dùng đổi mật khẩu sau khi đăng nhập.");
+        }
     }
 
     private static String roleName(Role role) {

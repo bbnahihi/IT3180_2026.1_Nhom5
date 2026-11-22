@@ -87,36 +87,25 @@ public final class AppRepository {
     }
 
     public LoginCredential findLoginCredential(String identifier) throws SQLException {
-        String sql = """
-                SELECT u.id, u.username, u.display_name, u.email, u.phone, u.role, u.apartment_id, u.password_hash,
-                       COALESCE(s.locked_until > CURRENT_TIMESTAMP, FALSE) AS login_locked
-                FROM app_users u LEFT JOIN account_login_state s ON s.user_id = u.id
-                WHERE (u.username = ? OR LOWER(u.email) = LOWER(?) OR u.phone = ?) AND u.active = TRUE
-                """;
-        try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
-            query.setString(1, identifier);
-            query.setString(2, identifier);
-            query.setString(3, identifier);
-            try (ResultSet result = query.executeQuery()) {
-                if (!result.next()) return null;
-                AppUser user = new AppUser(result.getLong("id"), result.getString("username"),
-                        result.getString("display_name"), Role.valueOf(result.getString("role")),
-                        (Long) result.getObject("apartment_id"), result.getString("email"), result.getString("phone"));
-                return new LoginCredential(user, result.getString("password_hash"), result.getBoolean("login_locked"));
-            }
-        }
+        return findLoginCredential("u.username = ? OR LOWER(u.email) = LOWER(?) OR u.phone = ?",
+                identifier, identifier, identifier);
     }
 
-    public LoginCredential findLoginCredentialByContact(String contact) throws SQLException {
+    public LoginCredential findLoginCredential(long userId) throws SQLException {
+        return findLoginCredential("u.id = ?", userId);
+    }
+
+    private LoginCredential findLoginCredential(String predicate, Object... parameters) throws SQLException {
         String sql = """
                 SELECT u.id, u.username, u.display_name, u.email, u.phone, u.role, u.apartment_id, u.password_hash,
                        COALESCE(s.locked_until > CURRENT_TIMESTAMP, FALSE) AS login_locked
                 FROM app_users u LEFT JOIN account_login_state s ON s.user_id = u.id
-                WHERE (LOWER(u.email) = LOWER(?) OR u.phone = ?) AND u.active = TRUE
-                """;
+                WHERE (%s) AND u.active = TRUE
+                """.formatted(predicate);
         try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
-            query.setString(1, contact);
-            query.setString(2, contact);
+            for (int i = 0; i < parameters.length; i++) {
+                query.setObject(i + 1, parameters[i]);
+            }
             try (ResultSet result = query.executeQuery()) {
                 if (!result.next()) return null;
                 AppUser user = new AppUser(result.getLong("id"), result.getString("username"),

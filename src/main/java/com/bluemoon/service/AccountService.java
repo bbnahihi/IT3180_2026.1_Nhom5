@@ -120,14 +120,19 @@ public final class AccountService {
         repository.updatePassword(user.id(), BCrypt.hashpw(newPassword, BCrypt.gensalt(10)));
     }
 
-    public void resetPassword(String contact, String newPassword, String confirmation) throws SQLException {
-        String normalizedContact = ContactInfo.normalizeRecoveryIdentifier(contact);
-        var credential = repository.findLoginCredentialByContact(normalizedContact);
-        if (credential == null) {
-            throw new IllegalArgumentException("Không tìm thấy tài khoản với email hoặc số điện thoại này.");
+    public void resetPassword(AppUser user, long targetUserId, String currentPassword,
+                              String newPassword, String confirmation) throws SQLException {
+        AccessRules.requireRole(user, Role.ADMIN);
+        if (targetUserId == user.id()) {
+            throw new IllegalArgumentException("Dùng Đổi mật khẩu cho tài khoản của bạn.");
         }
         validatePassword(newPassword, confirmation);
-        repository.updatePassword(credential.user().id(), BCrypt.hashpw(newPassword, BCrypt.gensalt(10)));
+        AppUser verified = new AuthService(repository).reauthenticate(user.id(), currentPassword);
+        if (verified == null) {
+            throw new IllegalArgumentException("Mật khẩu quản trị chưa đúng.");
+        }
+        AccessRules.requireRole(verified, Role.ADMIN);
+        repository.updatePassword(targetUserId, BCrypt.hashpw(newPassword, BCrypt.gensalt(10)));
     }
 
     private static void validatePassword(String password, String confirmation) {
