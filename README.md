@@ -40,7 +40,7 @@ Khi tạo volume mới, Docker nạp cấu trúc bảng từ `src/main/resources
 | Kế toán | `ngan@bluemoon.vn` | `0901000002` | `accountant123` |
 | Cư dân | `minhan@gmail.com` | `0901000003` | `resident123` |
 
-Màn hình đăng nhập nhận email hoặc số điện thoại. Tên tài khoản nội bộ `admin` được giữ cho Ban quản trị; tài khoản kế toán và cư dân dùng username gắn với tên người, nhưng người dùng thông thường không cần nhập username. Người dùng có thể chọn **Quên mật khẩu?** ở màn hình đăng nhập để đặt mật khẩu mới bằng email hoặc số điện thoại đã đăng ký; khi đã vào ứng dụng, thao tác **Đổi mật khẩu** yêu cầu mật khẩu hiện tại. Bản desktop không gửi OTP qua email hoặc SMS, nên bước xác minh dựa trên thông tin liên hệ lưu trong hệ thống.
+Màn hình đăng nhập nhận email hoặc số điện thoại. Tên tài khoản nội bộ `admin` được giữ cho Ban quản trị. Nếu quên mật khẩu, liên hệ Ban quản trị để xác minh danh tính. Quản trị viên đăng nhập, mở **Tài khoản**, chọn **Cấp lại mật khẩu** ở dòng tài khoản cần hỗ trợ và xác nhận bằng mật khẩu quản trị hiện tại. Người dùng nhận mật khẩu mới qua kênh riêng và dùng **Đổi mật khẩu** sau khi đăng nhập.
 
 ## Khởi tạo lại dữ liệu
 

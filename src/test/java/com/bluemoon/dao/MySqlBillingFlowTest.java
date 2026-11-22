@@ -142,6 +142,31 @@ class MySqlBillingFlowTest {
     }
 
     @Test
+    void existingDatabaseAdministratorAssistedPasswordReset() throws Exception {
+        String url = System.getenv("BLUEMOON_IT_DB_URL");
+        Assumptions.assumeTrue("true".equals(System.getenv("BLUEMOON_IT_EXISTING_DB")) && url != null,
+                "Explicit opt-in required for the existing database regression.");
+        Database database = new Database(url, System.getenv("BLUEMOON_IT_DB_USER"), System.getenv("BLUEMOON_IT_DB_PASSWORD"));
+        AppRepository repository = new AppRepository(database);
+        AuthService auth = new AuthService(repository);
+        String username = "reset-admin-check-" + java.util.UUID.randomUUID();
+        String password = "TestAdmin123";
+        repository.createUser(username, org.mindrot.jbcrypt.BCrypt.hashpw(password, org.mindrot.jbcrypt.BCrypt.gensalt(10)),
+                "Quản trị kiểm thử", Role.ADMIN);
+        try {
+            AppUser admin = auth.login(username, password);
+            assertNotNull(admin);
+            verifyAccountManagement(database, repository, auth, admin, password);
+        } finally {
+            try (Connection connection = database.openConnection();
+                 PreparedStatement delete = connection.prepareStatement("DELETE FROM app_users WHERE username = ?")) {
+                delete.setString(1, username);
+                delete.executeUpdate();
+            }
+        }
+    }
+
+    @Test
     void migratesPaymentReceiptsAndAppliesHouseholdCredits() throws Exception {
         String url = System.getenv("BLUEMOON_IT_DB_URL");
         Assumptions.assumeTrue(url != null && !url.isBlank(), "Set BLUEMOON_IT_DB_URL to run MySQL integration checks.");
@@ -206,7 +231,7 @@ class MySqlBillingFlowTest {
             AppUser admin = auth.login("admin", "admin123");
             assertEquals("ADMIN", admin.role().name());
             assertNull(auth.login("admin", "wrong-password"));
-            verifyAccountManagement(database, repository, auth, admin);
+            verifyAccountManagement(database, repository, auth, admin, "admin123");
             verifyApartmentManagement(database, repository, admin);
             verifyResidentManagement(database, repository, admin);
             verifyResidentRequestManagement(database, repository, admin);
@@ -594,7 +619,7 @@ class MySqlBillingFlowTest {
     }
 
     private static void verifyAccountManagement(Database database, AppRepository repository,
-                                                AuthService auth, AppUser admin) throws Exception {
+                                                AuthService auth, AppUser admin, String adminPassword) throws Exception {
         String username = "account-check-" + System.currentTimeMillis();
         String email = username + "@gmail.com";
         String phone = "090" + String.valueOf(System.currentTimeMillis()).substring(7) + "1";
@@ -613,8 +638,9 @@ class MySqlBillingFlowTest {
             assertNotNull(auth.login(username.toUpperCase(java.util.Locale.ROOT), "BlueMoon123"));
             accounts.changePassword(account, "BlueMoon123", "NewMoon123", "NewMoon123");
             assertNotNull(auth.login(email, "NewMoon123"));
-            accounts.resetPassword(phone, "Recovered123", "Recovered123");
-            assertNotNull(auth.login(email, "Recovered123"));
+            assertThrows(IllegalArgumentException.class, () -> accounts.resetPassword(admin, account.id(),
+                    "wrong-password", "Recovered123", "Recovered123"));
+            assertNotNull(auth.login(email, "NewMoon123"));
             accounts.create(admin, residentUsername, "Người dùng kiểm tra", Role.RESIDENT,
                     repository.listApartments().getFirst().id(), residentEmail, residentPhone,
                     "Resident123", "Resident123");
@@ -625,6 +651,9 @@ class MySqlBillingFlowTest {
             for (int attempt = 0; attempt < 4; attempt++) assertNull(auth.login(username, "wrong-password"));
             assertThrows(AccountLockedException.class, () -> auth.login(username, "wrong-password"));
             assertThrows(AccountLockedException.class, () -> auth.login(username, "NewMoon123"));
+            accounts.resetPassword(admin, account.id(), adminPassword, "Recovered123", "Recovered123");
+            assertNull(auth.login(email, "NewMoon123"));
+            assertEquals(account.id(), auth.login(phone, "Recovered123").id());
         } finally {
             try (Connection connection = database.openConnection();
                  PreparedStatement delete = connection.prepareStatement("DELETE FROM app_users WHERE username IN (?, ?)")) {

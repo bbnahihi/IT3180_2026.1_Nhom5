@@ -34,6 +34,14 @@ class AuthorizationTest {
     }
 
     @Test
+    void passwordResetRequiresAnAdministrator() {
+        var accounts = new AccountService(null);
+        assertThrows(SecurityException.class, () -> accounts.resetPassword(null, 2, "Admin1234", "Recovered123", "Recovered123"));
+        assertThrows(SecurityException.class, () -> accounts.resetPassword(accountant, 3, "Accountant123", "Recovered123", "Recovered123"));
+        assertThrows(SecurityException.class, () -> accounts.resetPassword(resident, 2, "Resident123", "Recovered123", "Recovered123"));
+    }
+
+    @Test
     void residentCannotManageAccountsOrIssuePeriods() {
         assertThrows(SecurityException.class, () -> new AccountService(null).list(resident));
         assertThrows(SecurityException.class, () -> new BillingService(null).issue(resident, 2026, 10,

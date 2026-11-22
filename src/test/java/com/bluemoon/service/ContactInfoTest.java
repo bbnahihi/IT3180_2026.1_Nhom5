@@ -22,7 +22,7 @@ class ContactInfoTest {
     }
 
     @Test
-    void recoveryIdentifierMustBeEmailOrPhone() {
-        assertThrows(IllegalArgumentException.class, () -> ContactInfo.normalizeRecoveryIdentifier("admin"));
+    void preservesInternalUsernameForLogin() {
+        assertEquals("admin", ContactInfo.normalizeLoginIdentifier("  ADMIN  "));
     }
 }
