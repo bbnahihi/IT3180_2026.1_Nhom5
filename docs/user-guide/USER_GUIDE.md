@@ -41,12 +41,15 @@ Mỗi tháng chỉ phát hành được một kỳ, nên kiểm tra hồ sơ, đ
 3. Kiểm tra lại rồi lưu. Tiền nhận nhiều hơn số còn nợ thì phần chênh được giữ làm số dư của căn hộ.
 4. Mở **Lịch sử thu** để đối chiếu phiếu đã ghi. Màn hình hỗ trợ in thông báo và xuất CSV.
 
-Chuyển khoản thì nên nhập mã tham chiếu ngân hàng vào ô mã giao dịch. Thử lại một thao tác chưa rõ kết quả thì giữ nguyên mã: mã trùng sẽ bị từ chối, nhờ vậy không ghi nhận hai lần.
+Khi ghi nhận chuyển khoản trực tiếp, nhập mã giao dịch ngân hàng để tránh ghi trùng. Với giao dịch do cư dân gửi, mở **Đối chiếu chuyển khoản** và so mã, ngày, người chuyển và số tiền với sao kê. Chọn **Đã đối chiếu và xác nhận** để ghi phiếu thu, hoặc **Từ chối** và nhập lý do để cư dân có thể sửa và gửi lại.
+
+Mở **Sổ chi phí** để ghi ngày chi, loại chi phí, nội dung và số tiền. **Báo cáo thu-chi** hiển thị số tiền thực nhận và số đã chi trong tháng, cùng công nợ và tỷ lệ thu hồi của kỳ tương ứng. Quản trị viên cũng có quyền xem báo cáo.
 
 ## Cư dân
 
 - **Căn hộ của tôi** và **Cư dân trong hộ** hiện thông tin thuộc hộ của tài khoản đang đăng nhập.
 - **Bảng kê phải thu**, **Công nợ** và **Lịch sử thu** để theo dõi khoản cần nộp và khoản đã ghi nhận.
+- Khi khoản tiện ích còn nợ, chọn **Báo chuyển khoản** trong bảng kê. Chuyển tiền qua ngân hàng, rồi nhập tên, ngày, số tiền và mã giao dịch. Mở **Chuyển khoản của căn hộ** để theo dõi kết quả. Công nợ giảm sau khi kế toán xác nhận. Nếu báo cáo bị từ chối, xem lý do trước khi gửi lại.
 - Mở **Yêu cầu cư dân** để gửi nội dung cần hỗ trợ và theo dõi trạng thái.
 
 ## In, xuất và xem số liệu
