@@ -1153,6 +1153,11 @@ public final class AppRepository {
         if (paymentReference.isEmpty() || paymentReference.length() > 120) {
             throw new IllegalArgumentException("Mã giao dịch phải có từ 1 đến 120 ký tự.");
         }
+        return inPaymentTransaction(database, connection -> postPayment(connection, chargeId, amount,
+                payerName, paidOn, method, paymentReference, note, userId).receipt());
+    }
+
+    static <T> T inPaymentTransaction(Database database, PaymentTransaction<T> action) throws SQLException {
         try (Connection connection = database.openConnection()) {
             try (Statement lock = connection.createStatement();
                  ResultSet result = lock.executeQuery("SELECT GET_LOCK('bluemoon-payment-reference', 10)")) {
@@ -1162,70 +1167,9 @@ public final class AppRepository {
             }
             connection.setAutoCommit(false);
             try {
-                try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT 1 FROM payments WHERE TRIM(reference) = ? LIMIT 1")) {
-                    query.setString(1, paymentReference);
-                    try (ResultSet result = query.executeQuery()) {
-                        if (result.next()) throw new IllegalArgumentException("Mã giao dịch đã được ghi nhận.");
-                    }
-                }
-                long apartmentId;
-                BigDecimal chargeAmount;
-                try (PreparedStatement lock = connection.prepareStatement(
-                        "SELECT apartment_id, amount FROM charges WHERE id = ? FOR UPDATE")) {
-                    lock.setLong(1, chargeId);
-                    try (ResultSet result = lock.executeQuery()) {
-                        if (!result.next()) throw new SQLException("Kh\u00f4ng t\u00ecm th\u1ea5y kho\u1ea3n ph\u1ea3i thu.");
-                        apartmentId = result.getLong("apartment_id");
-                        chargeAmount = result.getBigDecimal("amount");
-                    }
-                }
-                BigDecimal paid;
-                try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT COALESCE((SELECT SUM(applied_amount) FROM payments WHERE charge_id = ?), 0)"
-                                + " + COALESCE((SELECT SUM(amount) FROM credit_applications WHERE charge_id = ?), 0)")) {
-                    query.setLong(1, chargeId);
-                    query.setLong(2, chargeId);
-                    try (ResultSet result = query.executeQuery()) {
-                        result.next();
-                        paid = result.getBigDecimal(1);
-                    }
-                }
-                BigDecimal balance = chargeAmount.subtract(paid);
-                BillingRules.validatePayment(amount, balance);
-                BigDecimal applied = amount.min(balance);
-                BigDecimal credit = amount.subtract(applied);
-                String sql = "INSERT INTO payments(charge_id, payer_name, paid_at, amount, applied_amount, method, reference, note, recorded_by)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-                long paymentId;
-                try (PreparedStatement insert = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-                    insert.setLong(1, chargeId);
-                    insert.setString(2, payerName);
-                    insert.setTimestamp(3, Timestamp.valueOf(paidOn.atStartOfDay()));
-                    insert.setBigDecimal(4, amount);
-                    insert.setBigDecimal(5, applied);
-                    insert.setString(6, method.name());
-                    insert.setString(7, paymentReference);
-                    insert.setString(8, blankToNull(note));
-                    insert.setLong(9, userId);
-                    insert.executeUpdate();
-                    try (ResultSet keys = insert.getGeneratedKeys()) {
-                        if (!keys.next()) throw new SQLException("Kh\u00f4ng t\u1ea1o \u0111\u01b0\u1ee3c phi\u1ebfu thu.");
-                        paymentId = keys.getLong(1);
-                    }
-                }
-                if (credit.signum() > 0) {
-                    try (PreparedStatement insert = connection.prepareStatement(
-                            "INSERT INTO apartment_credits(apartment_id, source_payment_id, amount, remaining_amount) VALUES (?, ?, ?, ?)")) {
-                        insert.setLong(1, apartmentId);
-                        insert.setLong(2, paymentId);
-                        insert.setBigDecimal(3, credit);
-                        insert.setBigDecimal(4, credit);
-                        insert.executeUpdate();
-                    }
-                }
+                T result = action.run(connection);
                 connection.commit();
-                return new PaymentReceipt(amount, applied, credit);
+                return result;
             } catch (SQLException | RuntimeException exception) {
                 connection.rollback();
                 throw exception;
@@ -1237,6 +1181,85 @@ public final class AppRepository {
                 }
             }
         }
+    }
+
+    @FunctionalInterface
+    interface PaymentTransaction<T> {
+        T run(Connection connection) throws SQLException;
+    }
+
+    record PostedPayment(long id, PaymentReceipt receipt) {}
+
+    static void requireUnpostedReference(Connection connection, String paymentReference) throws SQLException {
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT 1 FROM payments WHERE TRIM(reference) = ? LIMIT 1")) {
+            query.setString(1, paymentReference);
+            try (ResultSet result = query.executeQuery()) {
+                if (result.next()) throw new IllegalArgumentException("Mã giao dịch đã được ghi nhận.");
+            }
+        }
+    }
+
+    static PostedPayment postPayment(Connection connection, long chargeId, BigDecimal amount, String payerName,
+                                     LocalDate paidOn, PaymentMethod method, String paymentReference,
+                                     String note, long userId) throws SQLException {
+        requireUnpostedReference(connection, paymentReference);
+        long apartmentId;
+        BigDecimal chargeAmount;
+        try (PreparedStatement lock = connection.prepareStatement(
+                "SELECT apartment_id, amount FROM charges WHERE id = ? FOR UPDATE")) {
+            lock.setLong(1, chargeId);
+            try (ResultSet result = lock.executeQuery()) {
+                if (!result.next()) throw new SQLException("Kh\u00f4ng t\u00ecm th\u1ea5y kho\u1ea3n ph\u1ea3i thu.");
+                apartmentId = result.getLong("apartment_id");
+                chargeAmount = result.getBigDecimal("amount");
+            }
+        }
+        BigDecimal paid;
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT COALESCE((SELECT SUM(applied_amount) FROM payments WHERE charge_id = ?), 0)"
+                        + " + COALESCE((SELECT SUM(amount) FROM credit_applications WHERE charge_id = ?), 0)")) {
+            query.setLong(1, chargeId);
+            query.setLong(2, chargeId);
+            try (ResultSet result = query.executeQuery()) {
+                result.next();
+                paid = result.getBigDecimal(1);
+            }
+        }
+        BigDecimal balance = chargeAmount.subtract(paid);
+        BillingRules.validatePayment(amount, balance);
+        BigDecimal applied = amount.min(balance);
+        BigDecimal credit = amount.subtract(applied);
+        String sql = "INSERT INTO payments(charge_id, payer_name, paid_at, amount, applied_amount, method, reference, note, recorded_by)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        long paymentId;
+        try (PreparedStatement insert = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            insert.setLong(1, chargeId);
+            insert.setString(2, payerName);
+            insert.setTimestamp(3, Timestamp.valueOf(paidOn.atStartOfDay()));
+            insert.setBigDecimal(4, amount);
+            insert.setBigDecimal(5, applied);
+            insert.setString(6, method.name());
+            insert.setString(7, paymentReference);
+            insert.setString(8, blankToNull(note));
+            insert.setLong(9, userId);
+            insert.executeUpdate();
+            try (ResultSet keys = insert.getGeneratedKeys()) {
+                if (!keys.next()) throw new SQLException("Kh\u00f4ng t\u1ea1o \u0111\u01b0\u1ee3c phi\u1ebfu thu.");
+                paymentId = keys.getLong(1);
+            }
+        }
+        if (credit.signum() > 0) {
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO apartment_credits(apartment_id, source_payment_id, amount, remaining_amount) VALUES (?, ?, ?, ?)")) {
+                insert.setLong(1, apartmentId);
+                insert.setLong(2, paymentId);
+                insert.setBigDecimal(3, credit);
+                insert.setBigDecimal(4, credit);
+                insert.executeUpdate();
+            }
+        }
+        return new PostedPayment(paymentId, new PaymentReceipt(amount, applied, credit));
     }
 
     public List<PaymentRecord> listPayments(String search) throws SQLException {

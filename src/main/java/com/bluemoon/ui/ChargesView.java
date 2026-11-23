@@ -99,17 +99,25 @@ final class ChargesView extends VBox {
         });
         table.getColumns().add(status);
         table.getColumns().add(column("Hạn nộp", charge -> Ui.date(charge.dueDate())));
-        table.getColumns().add(Ui.actionColumn("Thao tác", charge -> {
+        var actions = Ui.<ChargeSummary>actionColumn("Thao tác", charge -> {
             Button statement = Ui.button("Bảng kê", false);
             statement.setOnAction(event -> showStatement(charge));
             Button printNotice = Ui.button("In", false);
             printNotice.setOnAction(event -> printNotice(charge));
+            if (user.role() == Role.RESIDENT && charge.basis() == CalculationBasis.EXTERNAL_BILL
+                    && charge.balance().signum() > 0) {
+                Button transfer = Ui.button("Báo chuyển khoản", true);
+                transfer.setOnAction(event -> TransferView.submit(getScene().getWindow(), services.transfers(), user, charge));
+                return new HBox(8, statement, printNotice, transfer);
+            }
             if (user.role() != Role.ACCOUNTANT) return new HBox(8, statement, printNotice);
             Button pay = Ui.button("Thu", true);
             pay.setDisable(charge.status() == ChargeStatus.PAID);
             pay.setOnAction(event -> recordPayment(charge));
             return new HBox(8, statement, printNotice, pay);
-        }));
+        });
+        if (user.role() == Role.RESIDENT) actions.setMinWidth(250);
+        table.getColumns().add(actions);
         table.setSelectionModel(null);
     }
 

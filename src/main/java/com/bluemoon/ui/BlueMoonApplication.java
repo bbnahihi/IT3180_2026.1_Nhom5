@@ -3,6 +3,8 @@ package com.bluemoon.ui;
 import com.bluemoon.config.Database;
 import com.bluemoon.config.DatabaseBootstrap;
 import com.bluemoon.dao.AppRepository;
+import com.bluemoon.dao.ExpenseRepository;
+import com.bluemoon.dao.TransferRepository;
 import com.bluemoon.service.ApartmentService;
 import com.bluemoon.service.AccountService;
 import com.bluemoon.service.AuthService;
@@ -10,10 +12,13 @@ import com.bluemoon.service.BillingService;
 import com.bluemoon.service.CollectionService;
 import com.bluemoon.service.ContributionService;
 import com.bluemoon.service.DashboardService;
+import com.bluemoon.service.ExpenseService;
 import com.bluemoon.service.FeeService;
+import com.bluemoon.service.MonthlyFinanceReportService;
 import com.bluemoon.service.ResidentService;
 import com.bluemoon.service.ResidentRequestService;
 import com.bluemoon.service.ResidenceChangeService;
+import com.bluemoon.service.TransferService;
 import com.bluemoon.service.VehicleService;
 import com.bluemoon.service.UtilityService;
 import javafx.application.Application;
@@ -32,12 +37,16 @@ public final class BlueMoonApplication extends Application {
         this.stage = stage;
         Database database = new Database();
         AppRepository repository = new AppRepository(database);
+        ExpenseRepository expenseRepository = new ExpenseRepository(database);
+        ExpenseService expenses = new ExpenseService(expenseRepository);
         services = new AppServices(new AuthService(repository), new AccountService(repository),
                 new ApartmentService(repository), new ResidentService(repository),
                 new FeeService(repository), new BillingService(repository),
                 new CollectionService(repository), new ContributionService(repository),
                 new DashboardService(repository), new VehicleService(repository), new UtilityService(repository),
-                new ResidentRequestService(repository), new ResidenceChangeService(repository));
+                new ResidentRequestService(repository), new ResidenceChangeService(repository),
+                expenses, new MonthlyFinanceReportService(repository, expenseRepository),
+                new TransferService(new TransferRepository(database)));
         stage.setTitle("BlueMoon | Quản lý thu phí");
         stage.setWidth(1280);
         stage.setHeight(820);

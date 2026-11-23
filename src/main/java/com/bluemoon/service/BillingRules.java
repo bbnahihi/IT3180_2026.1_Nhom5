@@ -60,14 +60,21 @@ public final class BillingRules {
     }
 
     public static void validatePayment(BigDecimal amount, BigDecimal balance) {
+        validatePaymentAmount(amount);
+        if (balance == null || balance.signum() <= 0) {
+            throw new IllegalArgumentException("Khoản phải thu không còn số dư cần thanh toán.");
+        }
+    }
+
+    static void validatePaymentAmount(BigDecimal amount) {
         if (amount == null || amount.signum() <= 0) {
             throw new IllegalArgumentException("Số tiền thu phải lớn hơn 0.");
         }
         if (amount.stripTrailingZeros().scale() > 0) {
             throw new IllegalArgumentException("Số tiền thu phải là số nguyên VND.");
         }
-        if (balance == null || balance.signum() <= 0) {
-            throw new IllegalArgumentException("Khoản phải thu không còn số dư cần thanh toán.");
+        if (amount.compareTo(new BigDecimal("999999999999999")) > 0) {
+            throw new IllegalArgumentException("Số tiền thu vượt quá giới hạn cho phép.");
         }
     }
 }

@@ -60,9 +60,12 @@ final class MainShell extends BorderPane {
             addNavigation("Đóng góp", () -> new ContributionView(services, user));
             addNavigation("Tài khoản", () -> new AccountView(services, user));
             addNavigation("Kỳ thu", () -> new BillingView(services, user, this::showCharges));
+            addNavigation("Báo cáo thu–chi", () -> new MonthlyReportView(services.reports(), user));
         } else if (user.role() == Role.ACCOUNTANT) {
             addNavigation("Cư dân", () -> new ResidentView(services, user));
             addNavigation("Đóng góp", () -> new ContributionView(services, user));
+            addNavigation("Sổ chi phí", () -> new ExpenseView(services.expenses(), user));
+            addNavigation("Báo cáo thu–chi", () -> new MonthlyReportView(services.reports(), user));
         } else {
             addNavigation("Căn hộ của tôi", () -> new ApartmentView(services, user));
             addNavigation("Cư dân trong hộ", () -> new ResidentView(services, user));
@@ -71,6 +74,11 @@ final class MainShell extends BorderPane {
         addNavigation("Công nợ", () -> new DebtView(services, user));
         addNavigation("Bảng kê phải thu", () -> new ChargesView(services, user));
         addNavigation("Lịch sử thu", () -> new TransactionsView(services, user));
+        if (user.role() == Role.ACCOUNTANT) {
+            addNavigation("Đối chiếu chuyển khoản", () -> new TransferView(services.transfers(), user));
+        } else if (user.role() == Role.RESIDENT) {
+            addNavigation("Chuyển khoản của căn hộ", () -> new TransferView(services.transfers(), user));
+        }
         ScrollPane navScroll = new ScrollPane(navItems);
         navScroll.setFitToWidth(true);
         navScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
