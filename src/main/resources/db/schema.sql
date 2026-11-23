@@ -55,6 +55,19 @@ CREATE TABLE IF NOT EXISTS residents (
     CONSTRAINT fk_resident_apartment FOREIGN KEY (apartment_id) REFERENCES apartments(id) ON DELETE RESTRICT
 );
 
+CREATE TABLE IF NOT EXISTS account_recovery (
+    user_id BIGINT NOT NULL PRIMARY KEY,
+    resident_id BIGINT NOT NULL UNIQUE,
+    verified_national_id VARCHAR(12) NOT NULL,
+    verified_phone VARCHAR(20) NOT NULL,
+    challenge_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL UNIQUE,
+    otp_mac BINARY(32) NULL,
+    requested_at TIMESTAMP NULL,
+    failed_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    CONSTRAINT fk_recovery_user FOREIGN KEY (user_id) REFERENCES app_users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_recovery_resident FOREIGN KEY (resident_id) REFERENCES residents(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS residence_changes (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     resident_id BIGINT NOT NULL,

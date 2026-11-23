@@ -12,6 +12,7 @@
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <javafx.version>25.0.2</javafx.version>
+        <bluemoon.mainClass>com.bluemoon.ui.BlueMoonApplication</bluemoon.mainClass>
         <junit.version>5.13.4</junit.version>
     </properties>
 
@@ -56,7 +57,7 @@
                 <artifactId>javafx-maven-plugin</artifactId>
                 <version>0.0.8</version>
                 <configuration>
-                    <mainClass>com.bluemoon.ui.BlueMoonApplication</mainClass>
+                    <mainClass>${bluemoon.mainClass}</mainClass>
                 </configuration>
             </plugin>
         </plugins>

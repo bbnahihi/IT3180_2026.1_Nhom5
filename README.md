@@ -40,7 +40,21 @@ Khi tạo volume mới, Docker nạp cấu trúc bảng từ `src/main/resources
 | Kế toán | `ngan@bluemoon.vn` | `0901000002` | `accountant123` |
 | Cư dân | `minhan@gmail.com` | `0901000003` | `resident123` |
 
-Màn hình đăng nhập nhận email hoặc số điện thoại. Tên tài khoản nội bộ `admin` được giữ cho Ban quản trị. Nếu quên mật khẩu, liên hệ Ban quản trị để xác minh danh tính. Quản trị viên đăng nhập, mở **Tài khoản**, chọn **Cấp lại mật khẩu** ở dòng tài khoản cần hỗ trợ và xác nhận bằng mật khẩu quản trị hiện tại. Người dùng nhận mật khẩu mới qua kênh riêng và dùng **Đổi mật khẩu** sau khi đăng nhập.
+Màn hình đăng nhập nhận email hoặc số điện thoại. Tên tài khoản nội bộ `admin` được giữ cho Ban quản trị. Cư dân đã được xác minh số điện thoại có thể chọn **Quên mật khẩu?**, nhập CCCD/CMND và số điện thoại, sau đó dùng mã OTP nhận qua SMS. Nếu cần hỗ trợ trực tiếp, quản trị viên mở **Tài khoản → Thao tác → Cấp lại mật khẩu**, xác minh danh tính và nhập lại mật khẩu quản trị.
+
+## Bật khôi phục mật khẩu qua SMS
+
+Mở **Tài khoản → Thao tác → Xác minh số nhận OTP** ở dòng tài khoản cư dân. Đối chiếu giấy tờ và xác nhận cư dân sở hữu số điện thoại hiển thị. Tài khoản và hồ sơ cư dân phải thuộc cùng căn hộ.
+
+Trên máy chủ, đặt `BLUEMOON_DB_URL`, `BLUEMOON_DB_USER` và `BLUEMOON_DB_PASSWORD` của cùng database, cùng các biến `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` và `BLUEMOON_RECOVERY_HMAC_KEY`. Khóa HMAC cần là ít nhất 32 byte ngẫu nhiên được mã hóa Base64. Chạy dịch vụ bằng JDK 25:
+
+```powershell
+.\mvnw.cmd '-Dbluemoon.mainClass=com.bluemoon.recovery.RecoveryServer' javafx:run
+```
+
+Dịch vụ nghe trên `127.0.0.1:8091`. Có thể đổi cổng qua `BLUEMOON_RECOVERY_PORT`. Khi máy cư dân kết nối từ xa, cấu hình reverse proxy HTTPS chuyển hai tuyến `POST /request` và `POST /complete` tới dịch vụ, giới hạn body ở 4 KB và đặt timeout đọc yêu cầu. Tránh ghi body chứa CCCD, OTP và mật khẩu vào log. Đặt `BLUEMOON_RECOVERY_URL` trên máy cư dân thành URL HTTPS của proxy, gồm tiền tố tuyến nếu có. Khi kiểm thử cùng máy, có thể dùng `http://127.0.0.1:8091`. Cấu hình Twilio và khóa HMAC chỉ đặt trên máy chủ.
+
+OTP có hiệu lực 5 phút, dùng một lần và bị khóa sau 5 lần nhập sai. Sau 5 phút có thể yêu cầu mã mới. Khi chưa cấu hình dịch vụ, **Quên mật khẩu?** hiển thị hướng dẫn liên hệ Ban quản trị. Chạy `MySqlRecoveryTest` để kiểm tra luồng bằng số tổng hợp và bộ gửi SMS giả lập.
 
 ## Khởi tạo lại dữ liệu
 
