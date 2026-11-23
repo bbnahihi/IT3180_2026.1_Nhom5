@@ -210,6 +210,48 @@ CREATE TABLE IF NOT EXISTS payments (
     CONSTRAINT fk_payment_user FOREIGN KEY (recorded_by) REFERENCES app_users(id) ON DELETE RESTRICT
 );
 
+CREATE TABLE IF NOT EXISTS expenses (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    expense_date DATE NOT NULL,
+    category VARCHAR(100) NOT NULL,
+    description VARCHAR(500) NOT NULL,
+    amount DECIMAL(15, 0) NOT NULL,
+    recorded_by BIGINT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY ix_expense_date (expense_date),
+    CONSTRAINT chk_expense_positive CHECK (amount > 0),
+    CONSTRAINT fk_expense_user FOREIGN KEY (recorded_by) REFERENCES app_users(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS transfer_submissions (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    charge_id BIGINT NOT NULL,
+    submitted_by BIGINT NOT NULL,
+    payer_name VARCHAR(50) NOT NULL,
+    transferred_on DATE NOT NULL,
+    amount DECIMAL(15, 0) NOT NULL,
+    reference VARCHAR(120) NOT NULL,
+    status ENUM('PENDING', 'CONFIRMED', 'REJECTED') NOT NULL DEFAULT 'PENDING',
+    active_reference VARCHAR(120) GENERATED ALWAYS AS (IF(status = 'REJECTED', NULL, reference)) STORED,
+    submitted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at TIMESTAMP NULL,
+    reviewed_by BIGINT NULL,
+    review_note VARCHAR(500) NULL,
+    payment_id BIGINT NULL UNIQUE,
+    UNIQUE KEY uq_transfer_active_charge_reference (charge_id, active_reference),
+    KEY ix_transfer_status (status, submitted_at),
+    CONSTRAINT chk_transfer_amount CHECK (amount > 0),
+    CONSTRAINT chk_transfer_review CHECK (
+        (status = 'PENDING' AND reviewed_at IS NULL AND reviewed_by IS NULL AND review_note IS NULL AND payment_id IS NULL)
+        OR (status = 'CONFIRMED' AND reviewed_at IS NOT NULL AND reviewed_by IS NOT NULL AND review_note IS NULL AND payment_id IS NOT NULL)
+        OR (status = 'REJECTED' AND reviewed_at IS NOT NULL AND reviewed_by IS NOT NULL AND review_note IS NOT NULL AND payment_id IS NULL)
+    ),
+    CONSTRAINT fk_transfer_charge FOREIGN KEY (charge_id) REFERENCES charges(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_transfer_submitter FOREIGN KEY (submitted_by) REFERENCES app_users(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_transfer_reviewer FOREIGN KEY (reviewed_by) REFERENCES app_users(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_transfer_payment FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE RESTRICT
+);
+
 CREATE TABLE IF NOT EXISTS apartment_credits (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     apartment_id BIGINT NOT NULL,
