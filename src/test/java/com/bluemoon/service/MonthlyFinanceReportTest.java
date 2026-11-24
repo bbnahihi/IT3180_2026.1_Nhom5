@@ -79,7 +79,7 @@ class MonthlyFinanceReportTest {
     }
 
     private static ChargeSummary charge(long amount, long paid, LocalDate dueDate) {
-        return new ChargeSummary(1, 1, "A101", "Hộ A", "Phí quản lý", "10/2026",
+        return new ChargeSummary(1, 1, 1, "A101", "Hộ A", "Phí quản lý", "10/2026",
                 CalculationBasis.FIXED, BigDecimal.ONE, BigDecimal.valueOf(amount), vnd(amount), vnd(paid),
                 vnd(amount - paid), ChargeStatus.UNPAID, dueDate);
     }

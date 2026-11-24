@@ -214,13 +214,51 @@ class MySqlSprint2BillingTest {
         assertThrows(SQLException.class, () -> utilities.delete(admin, electricity.id()));
     }
 
+    @Test
+    void keepsIssuedIdentityAndScopesHistoryByApartmentAfterACodeIsReused() throws Exception {
+        new com.bluemoon.config.DatabaseBootstrap(database).initialize();
+        long original = addApartment(TEST_APARTMENT);
+        utilities.save(admin, bill(null, MAY, original, UtilityType.WATER, 125_000));
+        BillingPeriod period = issue(MAY);
+        try (Connection connection = database.openConnection(); var rename = connection.prepareStatement("""
+                UPDATE apartments SET code = 'Q3999', household_name = 'Hộ mới' WHERE id = ?
+                """)) {
+            rename.setLong(1, original);
+            assertEquals(1, rename.executeUpdate());
+        }
+        long replacement = addApartment(TEST_APARTMENT, "HK-replacement");
+        var resident = new AppUser(0, "qa-original", "QA", Role.RESIDENT, original);
+        var otherResident = new AppUser(0, "qa-replacement", "QA", Role.RESIDENT, replacement);
+        var charges = collections.charges(resident, period.id(), "Q3999");
+        assertFalse(charges.isEmpty());
+        assertTrue(charges.stream().anyMatch(charge -> charge.basis() == CalculationBasis.EXTERNAL_BILL));
+        assertTrue(charges.stream().allMatch(charge -> TEST_APARTMENT.equals(charge.apartmentCode())
+                && "QA Sprint 2".equals(charge.householdName())));
+        assertTrue(collections.charges(otherResident, period.id(), "").isEmpty());
+        var summary = repository.dashboard(resident);
+        assertEquals(charges.size(), summary.openCharges() + summary.paidCharges());
+
+        var accountant = repository.findLoginCredential("le.thu.ngan").user();
+        var payable = charges.stream().filter(charge -> charge.balance().signum() > 0).findFirst().orElseThrow();
+        collections.recordPayment(accountant, payable.id(), BigDecimal.ONE, "QA", java.time.LocalDate.now(),
+                com.bluemoon.model.Domain.PaymentMethod.CASH, "QA-R04-IDENTITY", null);
+        var payment = collections.payments(resident, "QA-R04-IDENTITY").getFirst();
+        assertEquals(TEST_APARTMENT, payment.apartmentCode());
+        assertEquals("QA Sprint 2", payment.householdName());
+        assertTrue(collections.payments(otherResident, "QA-R04-IDENTITY").isEmpty());
+    }
+
     private long addApartment(String code) throws SQLException {
+        return addApartment(code, "HK-" + code);
+    }
+
+    private long addApartment(String code, String householdCode) throws SQLException {
         try (Connection connection = database.openConnection(); var insert = connection.prepareStatement("""
                 INSERT INTO apartments(code, household_code, area_m2, household_name, contact_phone, move_in_date)
                 VALUES (?, ?, 48, 'QA Sprint 2', '0900000000', '2020-01-01')
                 """, Statement.RETURN_GENERATED_KEYS)) {
             insert.setString(1, code);
-            insert.setString(2, "HK-" + code);
+            insert.setString(2, householdCode);
             insert.executeUpdate();
             try (var keys = insert.getGeneratedKeys()) {
                 assertTrue(keys.next());
@@ -283,6 +321,8 @@ class MySqlSprint2BillingTest {
             connection.setAutoCommit(false);
             try {
                 for (long id : periods) {
+                    delete(connection, "DELETE pm FROM payments pm JOIN charges c ON c.id = pm.charge_id "
+                            + "WHERE c.billing_period_id = ? AND pm.reference = 'QA-R04-IDENTITY'", id);
                     delete(connection, "DELETE FROM charges WHERE billing_period_id = ?", id);
                     delete(connection, "DELETE FROM billing_periods WHERE id = ?", id);
                 }
