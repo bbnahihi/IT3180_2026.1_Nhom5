@@ -18,7 +18,9 @@ Hai câu hỏi cần trả lời: nghiệp vụ thu phí có chạy đúng từ 
 - Ghi nhận thanh toán, xử lý nộp dư và theo dõi công nợ.
 - Xem tổng quan và lịch sử giao dịch.
 
-**Không kiểm tra trong đợt nghiệm thu này:** phương tiện và phí gửi xe, hóa đơn điện nước internet, yêu cầu cư dân, đóng góp tự nguyện, biến động cư trú. Các phần này có trong mã nguồn, nên chỉ chạy hồi quy để chắc chúng không làm hỏng luồng thu phí.
+**Bổ sung Sprint 2** gồm đăng ký và ngừng đăng ký phương tiện (US-028), phí gửi xe (US-029), lập khoản phải thu từ hóa đơn tiện ích (US-030) và báo chuyển khoản tiện ích để kế toán đối chiếu (US-031).
+
+Yêu cầu cư dân, đóng góp tự nguyện và biến động cư trú nằm ngoài đợt kiểm thử này.
 
 ## Cách làm
 
@@ -74,14 +76,27 @@ Chuyển sang nghiệm thu khi thỏa cả bốn điều:
 
 Còn lỗi mức trung bình thì PM quyết định chấp nhận và ghi lý do vào biên bản.
 
+## Kiểm thử Sprint 2
+
+Dùng tài khoản quản trị trên database demo được khởi tạo từ bản `database/demo-data.sql` mới. Nạp chồng bản seed mới lên dữ liệu cũ có thể giữ lại cả biển số cũ và biển số đã chuẩn hóa, làm sai số lượng xe. Nếu dữ liệu demo chưa đáp ứng điều kiện, ghi Bị chặn. Đặt các biến `BLUEMOON_IT_DB_*` và `BLUEMOON_IT_EXISTING_DB` theo [hướng dẫn kiểm thử](QA.md#chuẩn-bị-môi-trường), rồi chạy `.\mvnw.cmd '-Dtest=MySqlSprint2BillingTest' test` khi không có người khác dùng database demo. Các căn `Q3001`, `Q3002` và các kỳ thử 04, 05, 07, 08/2099 và 12/2026 phải còn trống, số dư nộp trước phải bằng 0. Test dọn các căn, phương tiện, hóa đơn và kỳ do nó tạo. Ghi kết quả từng case cùng log hoặc ảnh đối chiếu. Test bỏ qua vì thiếu cấu hình MySQL được ghi là Chưa chạy.
+
+| Mã | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| US-028 | Đăng ký xe cho một căn, nhập lại biển tương đương với định dạng khác ở căn khác, ngừng đăng ký xe cũ rồi đăng ký lại. Thử cả biển `51H-22233` đã có trong dữ liệu demo nhưng nhập dạng `51h 222.33`. | Biển được chuẩn hóa và chỉ có một đăng ký hoạt động. Biển sai định dạng hoặc trùng biển đang hoạt động bị từ chối. Sau khi ngừng, bản ghi cũ vẫn tra cứu được và biển có thể đăng ký lại. |
+| US-029 | Phát hành kỳ thử cho căn 48 m² có hai xe máy hoạt động, một xe máy đã ngừng và một ô tô hoạt động. Ngừng thêm một xe máy và ô tô rồi phát hành kỳ tiếp theo. | Kỳ đầu có phí xe máy 140.000 đồng và phí ô tô 1.200.000 đồng. Tổng phải thu của căn là 2.156.000 đồng. Kỳ sau còn 70.000 đồng phí xe máy, phí ô tô 0 đồng có trạng thái Đã thanh toán. Số liệu kỳ đầu giữ nguyên. |
+| US-030 | Nhập điện, nước, internet cho một căn và nhập thêm tiền điện cho kỳ khác. Nhập lần hai cùng căn, loại và kỳ với số tiền khác. Cập nhật hóa đơn hợp lệ trước khi phát hành, rồi thử sửa/xóa sau khi phát hành. | Mỗi căn, loại và kỳ chỉ có một hóa đơn. Lần nhập sau cập nhật hóa đơn đó theo [quy tắc nghiệp vụ](../guides/NGHIEP_VU.md). Chỉ hóa đơn thuộc kỳ phát hành sinh khoản `EXTERNAL_BILL`. Điện 375.000 đồng, nước 125.000 đồng và internet 200.000 đồng xuất hiện trong bảng kê. Tổng công nợ của căn 48 m² là 1.516.000 đồng. Hóa đơn của kỳ đã phát hành bị khóa sửa/xóa. |
+| US-031 | Cư dân mở một khoản tiện ích còn nợ và chọn **Báo chuyển khoản**. Gửi báo cáo với mã giao dịch thử, thử gửi trùng, kiểm tra trạng thái ở **Chuyển khoản của căn hộ**. Kế toán từ chối có lý do, cư dân gửi lại, rồi hai lượt xác nhận đồng thời trong `MySqlTransferSubmissionTest`. | Cư dân chỉ thao tác trong căn hộ của mình. Công nợ giữ nguyên khi chờ hoặc bị từ chối. Lý do hiện cho cư dân, và chỉ một phiếu thu được ghi sau khi xác nhận. |
+
+Đối chiếu thêm trên giao diện với dữ liệu demo chưa chỉnh sửa. Kỳ 11/2026 có 18 khoản, tổng phải thu 10.905.500 đồng, đã thu 4.512.000 đồng, còn 6.393.500 đồng. Sau khi phát hành kỳ 12/2026, bảng kê có 44 khoản, tổng phải thu 16.042.500 đồng. Căn A101 có phí gửi xe máy 70.000 đồng, tiền điện 356.000 đồng và tiền nước 182.000 đồng, tổng phải thu và còn nợ đều là 1.424.000 đồng. Xe máy đã ngừng của C1002 tạo phí 0 đồng.
+
 ## Rủi ro
 
-Cần hồi quy trước nghiệm thu: đăng nhập và phân quyền; hồ sơ và chủ hộ; phát hành kỳ và chống trùng; đơn giá giữa tháng (FUN-29); thanh toán, cấn trừ và gửi trùng/đồng thời (FUN-24, FUN-30); in chứng từ và thông tin lịch sử. Các tiêu chí Sprint 2 (US-028 đến US-031) chưa có test case trong repo nên chưa đưa vào đợt này. Ghi kết quả từng case vào biên bản; case chưa chạy không tính là đạt.
+Cần hồi quy trước nghiệm thu: đăng nhập và phân quyền; hồ sơ và chủ hộ; phát hành kỳ và chống trùng; đơn giá giữa tháng (FUN-29); thanh toán, cấn trừ và gửi trùng/đồng thời (FUN-24, FUN-30); in chứng từ và thông tin lịch sử. Ghi kết quả từng case vào biên bản; case chưa chạy không tính là đạt.
 
 | Rủi ro | Ảnh hưởng | Cách giảm |
 |---|---|---|
 | Máy kiểm tra thiếu JDK 25 | Không biên dịch được, không chạy được test | Kiểm tra `mvnw -version` trước mỗi lượt |
-| Trỏ nhầm database khi chạy test có ghi dữ liệu | Mất dữ liệu demo, kết quả sai | Kiểm tra URL trước mỗi lượt, chỉ trỏ tới `bluemoon` ở cổng 3307 |
+| Trỏ nhầm database khi chạy test có ghi dữ liệu | Mất dữ liệu demo, kết quả sai | Kiểm tra URL trước mỗi lượt, chỉ trỏ tới database kiểm thử riêng |
 | Không có máy in thật | Không kiểm tra được bản in giấy | Dùng máy in PDF, lưu tệp làm bằng chứng |
 | Dữ liệu thử lẫn với dữ liệu thật | Số liệu đối chiếu không khớp | Dùng bộ dữ liệu riêng trong [dữ liệu kiểm thử](QA_TEST_DATA.md) |
 | Cuối kỳ gấp thời gian | Bỏ sót case giao diện | Ưu tiên case mức 1 và kịch bản đầu cuối trước |

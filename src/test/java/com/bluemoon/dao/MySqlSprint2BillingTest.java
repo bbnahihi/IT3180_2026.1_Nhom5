@@ -1,0 +1,308 @@
+package com.bluemoon.dao;
+
+import com.bluemoon.config.Database;
+import com.bluemoon.model.Domain.AppUser;
+import com.bluemoon.model.Domain.BillingPeriod;
+import com.bluemoon.model.Domain.CalculationBasis;
+import com.bluemoon.model.Domain.ChargeStatus;
+import com.bluemoon.model.Domain.ChargeSummary;
+import com.bluemoon.model.Domain.Role;
+import com.bluemoon.model.Domain.UtilityBill;
+import com.bluemoon.model.Domain.UtilityBillInput;
+import com.bluemoon.model.Domain.UtilityType;
+import com.bluemoon.model.Domain.VehicleType;
+import com.bluemoon.service.BillingService;
+import com.bluemoon.service.CollectionService;
+import com.bluemoon.service.UtilityService;
+import com.bluemoon.service.VehicleService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+class MySqlSprint2BillingTest {
+    private static final String TEST_APARTMENT = "Q3001";
+    // Each test owns its months so test order cannot collide on the one-period-per-month rule.
+    private static final YearMonth APRIL = YearMonth.of(2099, 4);
+    private static final YearMonth MAY = YearMonth.of(2099, 5);
+    private static final YearMonth JULY = YearMonth.of(2099, 7);
+    private static final YearMonth AUGUST = YearMonth.of(2099, 8);
+
+    private final List<Long> apartments = new ArrayList<>();
+    private final List<Long> periods = new ArrayList<>();
+    private Database database;
+    private AppRepository repository;
+    private AppUser admin;
+    private VehicleService vehicles;
+    private UtilityService utilities;
+    private CollectionService collections;
+
+    @BeforeEach
+    void connectToDemo() throws SQLException {
+        String url = System.getenv("BLUEMOON_IT_DB_URL");
+        assumeTrue("true".equals(System.getenv("BLUEMOON_IT_EXISTING_DB")) && url != null && !url.isBlank(),
+                "Explicit opt-in required for the existing demo database.");
+        database = new Database(url, System.getenv("BLUEMOON_IT_DB_USER"), System.getenv("BLUEMOON_IT_DB_PASSWORD"));
+        repository = new AppRepository(database);
+        try (Connection connection = database.openConnection(); Statement query = connection.createStatement();
+             var result = query.executeQuery("SELECT id FROM app_users WHERE username = 'admin' AND role = 'ADMIN' AND active")) {
+            assertTrue(result.next(), "Seed the demo administrator before running Sprint 2 integration checks.");
+            admin = new AppUser(result.getLong(1), "admin", "QA", Role.ADMIN);
+        }
+        vehicles = new VehicleService(repository);
+        utilities = new UtilityService(repository);
+        collections = new CollectionService(repository);
+    }
+
+    @Test
+    void sprint2DemoFeeTypesAndDecemberBillsPreserveNovemberLedger() throws SQLException {
+        var fees = repository.listFeeTypes();
+        for (String code : List.of("MOTORCYCLE_PARKING", "CAR_PARKING")) {
+            var fee = fees.stream().filter(row -> row.code().equals(code)).findFirst().orElseThrow();
+            assertTrue(fee.active() && fee.required(), code);
+        }
+        try (Connection connection = database.openConnection(); var query = connection.prepareStatement("""
+                SELECT calculation_basis, active, required FROM fee_types WHERE code = ?
+                """)) {
+            for (UtilityType type : UtilityType.values()) {
+                query.setString(1, "UTILITY_" + type.name());
+                try (var fee = query.executeQuery()) {
+                    assertTrue(fee.next(), type.name());
+                    assertEquals("EXTERNAL_BILL", fee.getString("calculation_basis"));
+                    assertTrue(fee.getBoolean("active"), type.name());
+                    assertFalse(fee.getBoolean("required"), type.name());
+                }
+            }
+        }
+        var december = utilities.list(admin).stream().filter(bill -> bill.year() == 2026 && bill.month() == 12).toList();
+        assertEquals(8, december.size());
+        assertEquals(2_597_000, december.stream().mapToLong(bill -> bill.amount().longValueExact()).sum());
+
+        var november = repository.listBillingPeriods().stream().filter(period -> period.year() == 2026 && period.month() == 11)
+                .findFirst().orElseThrow();
+        assertEquals(18, november.chargeCount());
+        assertEquals(0, november.totalAmount().compareTo(BigDecimal.valueOf(10_905_500)));
+        assertDebt(november, "A101", 816_000, 436_000, 380_000);
+
+        var decemberPeriod = issue(YearMonth.of(2026, 12));
+        assertEquals(44, decemberPeriod.chargeCount());
+        assertEquals(0, decemberPeriod.totalAmount().compareTo(BigDecimal.valueOf(16_042_500)));
+        assertDebt(decemberPeriod, "A101", 1_424_000, 0, 1_424_000);
+    }
+
+    @Test
+    void canRegisterTheSamePlateAgainOnlyAfterDeactivation() throws SQLException {
+        long firstApartment = addApartment(TEST_APARTMENT);
+        long secondApartment = addApartment("Q3002");
+        String plate = "98QA-28001";
+        vehicles.register(admin, firstApartment, VehicleType.MOTORCYCLE, " 98qa 280.01 ");
+        var original = vehicles.list(admin).stream().filter(vehicle -> vehicle.apartmentId() == firstApartment)
+                .findFirst().orElseThrow();
+        assertEquals(plate, original.licensePlate());
+        assertTrue(original.active());
+        assertThrows(IllegalArgumentException.class, () -> vehicles.register(admin, secondApartment, VehicleType.CAR, plate));
+        assertThrows(IllegalArgumentException.class, () -> vehicles.register(admin, firstApartment, VehicleType.MOTORCYCLE, "invalid"));
+
+        vehicles.deactivate(admin, original.id());
+        vehicles.register(admin, secondApartment, VehicleType.CAR, plate);
+        var registrations = vehicles.list(admin).stream().filter(vehicle -> plate.equals(vehicle.licensePlate()))
+                .filter(vehicle -> apartments.contains(vehicle.apartmentId())).toList();
+        assertEquals(2, registrations.size());
+        assertTrue(registrations.stream().anyMatch(vehicle -> vehicle.id() == original.id() && !vehicle.active()));
+        assertTrue(registrations.stream().anyMatch(vehicle -> vehicle.apartmentId() == secondApartment
+                && vehicle.type() == VehicleType.CAR && vehicle.active()));
+    }
+
+    @Test
+    void rejectsAnActiveDemoPlateEvenWhenFormattingDiffers() throws SQLException {
+        long apartment = addApartment(TEST_APARTMENT);
+        assertTrue(vehicles.list(admin).stream().anyMatch(vehicle -> vehicle.active()
+                && vehicle.apartmentCode().equals("B809") && vehicle.licensePlate().equals("51H-22233")));
+        assertThrows(IllegalArgumentException.class, () ->
+                vehicles.register(admin, apartment, VehicleType.CAR, "51h 222.33"));
+    }
+
+    @Test
+    void parkingCountsOnlyActiveVehiclesAndPreservesIssuedSnapshots() throws SQLException {
+        long apartment = addApartment(TEST_APARTMENT);
+        vehicles.register(admin, apartment, VehicleType.MOTORCYCLE, "98QA-29001");
+        vehicles.register(admin, apartment, VehicleType.MOTORCYCLE, "98QA-29002");
+        vehicles.register(admin, apartment, VehicleType.MOTORCYCLE, "98QA-29003");
+        vehicles.register(admin, apartment, VehicleType.CAR, "98QA-29004");
+        var registrations = vehicles.list(admin).stream().filter(vehicle -> vehicle.apartmentId() == apartment).toList();
+        vehicles.deactivate(admin, registrations.stream().filter(vehicle -> vehicle.licensePlate().endsWith("29003"))
+                .findFirst().orElseThrow().id());
+
+        var april = issue(APRIL);
+        var motorcycle = charge(april, TEST_APARTMENT, "Phí gửi xe máy");
+        var car = charge(april, TEST_APARTMENT, "Phí gửi ô tô");
+        assertCharge(motorcycle, CalculationBasis.PER_MOTORCYCLE, 2, 70_000, 140_000, ChargeStatus.UNPAID);
+        assertCharge(car, CalculationBasis.PER_CAR, 1, 1_200_000, 1_200_000, ChargeStatus.UNPAID);
+        assertDebt(april, TEST_APARTMENT, 2_156_000, 0, 2_156_000);
+
+        for (var vehicle : registrations) {
+            if (vehicle.licensePlate().endsWith("29002") || vehicle.type() == VehicleType.CAR) {
+                vehicles.deactivate(admin, vehicle.id());
+            }
+        }
+        var may = issue(MAY);
+        assertCharge(charge(may, TEST_APARTMENT, "Phí gửi xe máy"), CalculationBasis.PER_MOTORCYCLE,
+                1, 70_000, 70_000, ChargeStatus.UNPAID);
+        assertCharge(charge(may, TEST_APARTMENT, "Phí gửi ô tô"), CalculationBasis.PER_CAR,
+                0, 1_200_000, 0, ChargeStatus.PAID);
+        assertCharge(charge(april, TEST_APARTMENT, "Phí gửi xe máy"), CalculationBasis.PER_MOTORCYCLE,
+                2, 70_000, 140_000, ChargeStatus.UNPAID);
+        assertCharge(charge(april, TEST_APARTMENT, "Phí gửi ô tô"), CalculationBasis.PER_CAR,
+                1, 1_200_000, 1_200_000, ChargeStatus.UNPAID);
+    }
+
+    @Test
+    void enteringTheSameHouseholdServiceAndPeriodTwiceKeepsOneBill() throws SQLException {
+        long apartment = addApartment(TEST_APARTMENT);
+        var original = bill(null, AUGUST, apartment, UtilityType.ELECTRICITY, 350_000);
+        utilities.save(admin, original);
+        var firstSave = utilityBills(AUGUST, apartment).getFirst();
+
+        utilities.save(admin, new UtilityBillInput(null, original.year(), original.month(), apartment, original.type(),
+                new BigDecimal("900000"), "Other provider", "QA-OTHER"));
+        var bills = utilityBills(AUGUST, apartment);
+        assertEquals(1, bills.size());
+        assertEquals(firstSave.id(), bills.getFirst().id());
+        assertEquals(0, bills.getFirst().amount().compareTo(new BigDecimal("900000")));
+        assertEquals("Other provider", bills.getFirst().provider());
+    }
+
+    @Test
+    void publishesOnlyMatchingUtilityBillsAndLocksThemAfterPublication() throws SQLException {
+        long apartment = addApartment(TEST_APARTMENT);
+        utilities.save(admin, bill(null, JULY, apartment, UtilityType.ELECTRICITY, 350_000));
+        utilities.save(admin, bill(null, JULY, apartment, UtilityType.WATER, 125_000));
+        utilities.save(admin, bill(null, JULY, apartment, UtilityType.INTERNET, 200_000));
+        utilities.save(admin, bill(null, AUGUST, apartment, UtilityType.ELECTRICITY, 800_000));
+        var electricity = utilityBills(JULY, apartment).stream().filter(bill -> bill.type() == UtilityType.ELECTRICITY)
+                .findFirst().orElseThrow();
+        assertFalse(electricity.issued());
+        utilities.save(admin, bill(electricity.id(), JULY, apartment, UtilityType.ELECTRICITY, 375_000));
+
+        var july = issue(JULY);
+        assertCharge(charge(july, TEST_APARTMENT, "Tiền điện"), CalculationBasis.EXTERNAL_BILL,
+                1, 375_000, 375_000, ChargeStatus.UNPAID);
+        assertCharge(charge(july, TEST_APARTMENT, "Tiền nước"), CalculationBasis.EXTERNAL_BILL,
+                1, 125_000, 125_000, ChargeStatus.UNPAID);
+        assertCharge(charge(july, TEST_APARTMENT, "Tiền internet"), CalculationBasis.EXTERNAL_BILL,
+                1, 200_000, 200_000, ChargeStatus.UNPAID);
+        assertEquals(3, collections.charges(admin, july.id(), TEST_APARTMENT).stream()
+                .filter(charge -> charge.basis() == CalculationBasis.EXTERNAL_BILL).count());
+        assertDebt(july, TEST_APARTMENT, 1_516_000, 0, 1_516_000);
+        assertEquals(3, utilityBills(JULY, apartment).stream().filter(UtilityBill::issued).count());
+        assertFalse(utilityBills(AUGUST, apartment).getFirst().issued());
+        assertThrows(SQLException.class, () -> utilities.save(admin,
+                bill(electricity.id(), JULY, apartment, UtilityType.ELECTRICITY, 900_000)));
+        assertThrows(SQLException.class, () -> utilities.delete(admin, electricity.id()));
+    }
+
+    private long addApartment(String code) throws SQLException {
+        try (Connection connection = database.openConnection(); var insert = connection.prepareStatement("""
+                INSERT INTO apartments(code, household_code, area_m2, household_name, contact_phone, move_in_date)
+                VALUES (?, ?, 48, 'QA Sprint 2', '0900000000', '2020-01-01')
+                """, Statement.RETURN_GENERATED_KEYS)) {
+            insert.setString(1, code);
+            insert.setString(2, "HK-" + code);
+            insert.executeUpdate();
+            try (var keys = insert.getGeneratedKeys()) {
+                assertTrue(keys.next());
+                long id = keys.getLong(1);
+                apartments.add(id);
+                return id;
+            }
+        }
+    }
+
+    private BillingPeriod issue(YearMonth month) throws SQLException {
+        try (Connection connection = database.openConnection(); Statement query = connection.createStatement();
+             var credits = query.executeQuery("SELECT 1 FROM apartment_credits WHERE remaining_amount > 0 LIMIT 1")) {
+            assertFalse(credits.next(), "Publication can consume existing credits. Run with a clean demo ledger.");
+        }
+        BillingPeriod period = new BillingService(repository).issue(admin, month.getYear(), month.getMonthValue(),
+                month.atDay(1), month.atEndOfMonth());
+        periods.add(period.id());
+        return period;
+    }
+
+    private ChargeSummary charge(BillingPeriod period, String apartment, String fee) throws SQLException {
+        return collections.charges(admin, period.id(), apartment).stream()
+                .filter(charge -> charge.apartmentCode().equals(apartment) && charge.feeName().equals(fee))
+                .findFirst().orElseThrow();
+    }
+
+    private void assertDebt(BillingPeriod period, String apartment, long totalDue, long paid, long balance) throws SQLException {
+        var debt = collections.debts(admin, period.id(), null, null, null).stream()
+                .filter(row -> row.apartmentCode().equals(apartment)).findFirst().orElseThrow();
+        assertEquals(0, debt.totalDue().compareTo(BigDecimal.valueOf(totalDue)));
+        assertEquals(0, debt.paid().compareTo(BigDecimal.valueOf(paid)));
+        assertEquals(0, debt.balance().compareTo(BigDecimal.valueOf(balance)));
+    }
+
+    private static void assertCharge(ChargeSummary charge, CalculationBasis basis, long quantity, long unitPrice,
+                                     long amount, ChargeStatus status) {
+        assertEquals(basis, charge.basis());
+        assertEquals(0, charge.quantity().compareTo(BigDecimal.valueOf(quantity)));
+        assertEquals(0, charge.unitPrice().compareTo(BigDecimal.valueOf(unitPrice)));
+        assertEquals(0, charge.amount().compareTo(BigDecimal.valueOf(amount)));
+        assertEquals(0, charge.balance().compareTo(BigDecimal.valueOf(amount)));
+        assertEquals(status, charge.status());
+    }
+
+    private static UtilityBillInput bill(Long id, YearMonth month, long apartment, UtilityType type, long amount) {
+        return new UtilityBillInput(id, month.getYear(), month.getMonthValue(), apartment,
+                type, BigDecimal.valueOf(amount), "QA provider", "QA-" + type);
+    }
+
+    private List<UtilityBill> utilityBills(YearMonth month, long apartment) throws SQLException {
+        return utilities.list(admin).stream().filter(bill -> bill.apartmentId() == apartment
+                && bill.year() == month.getYear() && bill.month() == month.getMonthValue()).toList();
+    }
+
+    @AfterEach
+    void removeTemporaryRows() throws SQLException {
+        if (apartments.isEmpty() && periods.isEmpty()) return;
+        try (Connection connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                for (long id : periods) {
+                    delete(connection, "DELETE FROM charges WHERE billing_period_id = ?", id);
+                    delete(connection, "DELETE FROM billing_periods WHERE id = ?", id);
+                }
+                for (long id : apartments) {
+                    delete(connection, "DELETE FROM utility_bills WHERE apartment_id = ?", id);
+                    delete(connection, "DELETE FROM vehicles WHERE apartment_id = ?", id);
+                    delete(connection, "DELETE FROM apartments WHERE id = ?", id);
+                }
+                connection.commit();
+            } catch (SQLException exception) {
+                connection.rollback();
+                throw exception;
+            }
+        }
+    }
+
+    private static void delete(Connection connection, String sql, long id) throws SQLException {
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, id);
+            statement.executeUpdate();
+        }
+    }
+}
