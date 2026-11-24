@@ -178,6 +178,8 @@ CREATE TABLE IF NOT EXISTS charges (
     billing_period_id BIGINT NOT NULL,
     apartment_id BIGINT NOT NULL,
     fee_type_id BIGINT NOT NULL,
+    apartment_code_snapshot VARCHAR(20) NULL,
+    household_name_snapshot VARCHAR(120) NULL,
     calculation_basis_snapshot ENUM('PER_M2', 'PER_RESIDENT', 'PER_MOTORCYCLE', 'PER_CAR', 'FIXED', 'EXTERNAL_BILL') NOT NULL,
     quantity_snapshot DECIMAL(10, 2) NOT NULL,
     unit_price_snapshot DECIMAL(15, 2) NOT NULL,

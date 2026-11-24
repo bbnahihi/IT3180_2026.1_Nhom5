@@ -56,7 +56,7 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 - Đơn giá của kỳ chọn theo ngày đầu tháng: lấy mức giá gần nhất có hiệu lực vào ngày đó.
 - Tiền làm tròn đến đồng theo quy tắc `HALF_UP`.
 - Phát hành kỳ và ghi nhận thanh toán phải xong cả hoặc không ghi gì.
-- Bản hiện tại chưa chụp đầy đủ thông tin căn hộ lên chứng từ cũ; xem điểm R-04 trong hướng dẫn nghiệp vụ.
+- Bảng kê và lịch sử thu dùng mã căn và tên hộ tại thời điểm phát hành khoản thu. Chứng từ đã phát hành trước khi lưu hai trường này dùng dữ liệu hồ sơ hiện tại.
 
 ## Yêu cầu chất lượng
 
