@@ -243,8 +243,7 @@ final class ResidentView extends VBox {
         List<BillingPeriod> periods = services.billing().list(user);
         if (periods.isEmpty()) return "Chưa có kỳ thu";
         BillingPeriod latest = periods.getFirst();
-        BigDecimal balance = services.collections().charges(user, latest.id(), apartment.code()).stream()
-                .filter(charge -> charge.apartmentCode().equals(apartment.code()))
+        BigDecimal balance = services.collections().chargesForApartment(user, latest.id(), apartment.id()).stream()
                 .map(charge -> charge.balance()).reduce(BigDecimal.ZERO, BigDecimal::add);
         return "Công nợ kỳ " + latest.label() + ": " + Ui.money(balance);
     }

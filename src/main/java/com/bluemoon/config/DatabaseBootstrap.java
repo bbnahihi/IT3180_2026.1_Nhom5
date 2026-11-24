@@ -31,7 +31,19 @@ public final class DatabaseBootstrap {
             ensureUserProfile(connection);
             ensureFeeCalculationBasis(connection);
             ensureFeeProfile(connection);
+            ensureChargeIdentity(connection);
             ensurePaymentProfile(connection);
+        }
+    }
+
+    private static void ensureChargeIdentity(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            if (!hasColumn(connection, "charges", "apartment_code_snapshot")) {
+                statement.executeUpdate("ALTER TABLE charges ADD COLUMN apartment_code_snapshot VARCHAR(20) NULL");
+            }
+            if (!hasColumn(connection, "charges", "household_name_snapshot")) {
+                statement.executeUpdate("ALTER TABLE charges ADD COLUMN household_name_snapshot VARCHAR(120) NULL");
+            }
         }
     }
 

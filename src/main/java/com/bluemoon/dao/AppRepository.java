@@ -833,7 +833,8 @@ public final class AppRepository {
                                      LocalDate dueDate, long userId) throws SQLException {
         String addPeriod = "INSERT INTO billing_periods(period_year, period_month, issue_date, due_date, created_by) VALUES (?, ?, ?, ?, ?)";
         String loadInputs = """
-                SELECT a.id AS apartment_id, a.area_m2, COALESCE(rc.resident_count, 0) AS resident_count,
+                SELECT a.id AS apartment_id, a.code, a.household_name, a.area_m2,
+                       COALESCE(rc.resident_count, 0) AS resident_count,
                        COALESCE(vc.motorcycle_count, 0) AS motorcycle_count, COALESCE(vc.car_count, 0) AS car_count,
                        f.id AS fee_id, f.calculation_basis, r.unit_price
                 FROM apartments a CROSS JOIN fee_types f
@@ -876,7 +877,8 @@ public final class AppRepository {
                     query.setDate(1, Date.valueOf(BillingRules.rateDate(year, month)));
                     try (ResultSet result = query.executeQuery()) {
                         while (result.next()) {
-                            inputs.add(new ChargeInput(result.getLong("apartment_id"), result.getBigDecimal("area_m2"),
+                            inputs.add(new ChargeInput(result.getLong("apartment_id"), result.getString("code"),
+                                    result.getString("household_name"), result.getBigDecimal("area_m2"),
                                     result.getInt("resident_count"), result.getInt("motorcycle_count"),
                                     result.getInt("car_count"), result.getLong("fee_id"),
                                     CalculationBasis.valueOf(result.getString("calculation_basis")),
@@ -888,8 +890,9 @@ public final class AppRepository {
 
                 String addCharge = """
                         INSERT INTO charges(billing_period_id, apartment_id, fee_type_id, calculation_basis_snapshot,
-                                            quantity_snapshot, unit_price_snapshot, amount)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                                            quantity_snapshot, unit_price_snapshot, amount,
+                                            apartment_code_snapshot, household_name_snapshot)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """;
                 BigDecimal total = BigDecimal.ZERO;
                 try (PreparedStatement insert = connection.prepareStatement(addCharge)) {
@@ -912,6 +915,8 @@ public final class AppRepository {
                         insert.setBigDecimal(5, quantity);
                         insert.setBigDecimal(6, input.unitPrice());
                         insert.setBigDecimal(7, amount);
+                        insert.setString(8, input.apartmentCode());
+                        insert.setString(9, input.householdName());
                         insert.addBatch();
                         total = total.add(amount);
                     }
@@ -933,7 +938,7 @@ public final class AppRepository {
     private static UtilityChargeTotal issueUtilityBills(Connection connection, long periodId,
                                                          int year, int month) throws SQLException {
         String querySql = """
-                SELECT b.apartment_id, b.utility_type, b.amount, f.id AS fee_id
+                SELECT b.apartment_id, b.utility_type, b.amount, f.id AS fee_id, a.code, a.household_name
                 FROM utility_bills b
                 JOIN apartments a ON a.id = b.apartment_id
                 LEFT JOIN fee_types f ON f.code = CONCAT('UTILITY_', b.utility_type)
@@ -942,8 +947,9 @@ public final class AppRepository {
                 """;
         String insertSql = """
                 INSERT INTO charges(billing_period_id, apartment_id, fee_type_id, calculation_basis_snapshot,
-                                    quantity_snapshot, unit_price_snapshot, amount)
-                VALUES (?, ?, ?, 'EXTERNAL_BILL', 1, ?, ?)
+                                    quantity_snapshot, unit_price_snapshot, amount,
+                                    apartment_code_snapshot, household_name_snapshot)
+                VALUES (?, ?, ?, 'EXTERNAL_BILL', 1, ?, ?, ?, ?)
                 """;
         BigDecimal total = BigDecimal.ZERO;
         int count = 0;
@@ -961,6 +967,8 @@ public final class AppRepository {
                     insert.setLong(3, feeId);
                     insert.setBigDecimal(4, amount);
                     insert.setBigDecimal(5, amount);
+                    insert.setString(6, result.getString("code"));
+                    insert.setString(7, result.getString("household_name"));
                     insert.addBatch();
                     total = total.add(amount);
                     count++;
@@ -1050,8 +1058,14 @@ public final class AppRepository {
     }
 
     public List<ChargeSummary> listCharges(Long periodId, String search) throws SQLException {
+        return listCharges(periodId, search, null);
+    }
+
+    public List<ChargeSummary> listCharges(Long periodId, String search, Long apartmentId) throws SQLException {
         String sql = """
-                SELECT c.id, c.billing_period_id, a.code, a.household_name, f.name AS fee_name,
+                SELECT c.id, c.billing_period_id, c.apartment_id,
+                       COALESCE(c.apartment_code_snapshot, a.code) AS code,
+                       COALESCE(c.household_name_snapshot, a.household_name) AS household_name, f.name AS fee_name,
                        CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period_label,
                        c.calculation_basis_snapshot, c.quantity_snapshot, c.unit_price_snapshot,
                        c.amount, p.due_date,
@@ -1062,8 +1076,10 @@ public final class AppRepository {
                 JOIN fee_types f ON f.id = c.fee_type_id
                 JOIN billing_periods p ON p.id = c.billing_period_id
                 WHERE (? IS NULL OR c.billing_period_id = ?)
-                  AND (? = '' OR a.code LIKE ? OR a.household_name LIKE ? OR f.name LIKE ?)
-                ORDER BY p.period_year DESC, p.period_month DESC, a.code, f.name
+                  AND (? IS NULL OR c.apartment_id = ?)
+                  AND (? = '' OR a.code LIKE ? OR a.household_name LIKE ? OR f.name LIKE ?
+                             OR c.apartment_code_snapshot LIKE ? OR c.household_name_snapshot LIKE ?)
+                ORDER BY p.period_year DESC, p.period_month DESC, code, f.name
                 """;
         List<ChargeSummary> charges = new ArrayList<>();
         String pattern = "%" + (search == null ? "" : search.trim()) + "%";
@@ -1075,16 +1091,17 @@ public final class AppRepository {
                 query.setLong(1, periodId);
                 query.setLong(2, periodId);
             }
-            query.setString(3, search == null ? "" : search.trim());
-            query.setString(4, pattern);
-            query.setString(5, pattern);
-            query.setString(6, pattern);
+            query.setObject(3, apartmentId, java.sql.Types.BIGINT);
+            query.setObject(4, apartmentId, java.sql.Types.BIGINT);
+            query.setString(5, search == null ? "" : search.trim());
+            for (int index = 6; index <= 10; index++) query.setString(index, pattern);
             try (ResultSet result = query.executeQuery()) {
                 while (result.next()) {
                     BigDecimal amount = result.getBigDecimal("amount");
                     BigDecimal paid = result.getBigDecimal("paid");
-                    charges.add(new ChargeSummary(result.getLong("id"), result.getLong("billing_period_id"), result.getString("code"),
-                            result.getString("household_name"), result.getString("fee_name"),
+                    charges.add(new ChargeSummary(result.getLong("id"), result.getLong("billing_period_id"),
+                            result.getLong("apartment_id"), result.getString("code"), result.getString("household_name"),
+                            result.getString("fee_name"),
                             result.getString("period_label"), CalculationBasis.valueOf(result.getString("calculation_basis_snapshot")),
                             result.getBigDecimal("quantity_snapshot"), result.getBigDecimal("unit_price_snapshot"),
                             amount, paid, amount.subtract(paid), BillingRules.status(amount, paid),
@@ -1263,8 +1280,13 @@ public final class AppRepository {
     }
 
     public List<PaymentRecord> listPayments(String search) throws SQLException {
+        return listPayments(search, null);
+    }
+
+    public List<PaymentRecord> listPayments(String search, Long apartmentId) throws SQLException {
         String sql = """
-                SELECT pm.id, a.code, a.household_name, f.name AS fee_name,
+                SELECT pm.id, COALESCE(c.apartment_code_snapshot, a.code) AS code,
+                       COALESCE(c.household_name_snapshot, a.household_name) AS household_name, f.name AS fee_name,
                        CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period_label,
                        pm.paid_at, pm.payer_name, pm.amount, pm.applied_amount,
                        pm.method, pm.reference, pm.note, u.display_name
@@ -1274,20 +1296,20 @@ public final class AppRepository {
                 JOIN fee_types f ON f.id = c.fee_type_id
                 JOIN billing_periods p ON p.id = c.billing_period_id
                 JOIN app_users u ON u.id = pm.recorded_by
-                WHERE (? = '' OR a.code LIKE ? OR a.household_name LIKE ? OR f.name LIKE ? OR pm.payer_name LIKE ? OR pm.reference LIKE ? OR pm.note LIKE ?)
+                WHERE (? IS NULL OR c.apartment_id = ?)
+                  AND (? = '' OR a.code LIKE ? OR a.household_name LIKE ? OR f.name LIKE ?
+                             OR pm.payer_name LIKE ? OR pm.reference LIKE ? OR pm.note LIKE ?
+                             OR c.apartment_code_snapshot LIKE ? OR c.household_name_snapshot LIKE ?)
                 ORDER BY pm.paid_at DESC, pm.id DESC
                 """;
         List<PaymentRecord> payments = new ArrayList<>();
         String term = search == null ? "" : search.trim();
         String pattern = "%" + term + "%";
         try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
-            query.setString(1, term);
-            query.setString(2, pattern);
-            query.setString(3, pattern);
-            query.setString(4, pattern);
-            query.setString(5, pattern);
-            query.setString(6, pattern);
-            query.setString(7, pattern);
+            query.setObject(1, apartmentId, java.sql.Types.BIGINT);
+            query.setObject(2, apartmentId, java.sql.Types.BIGINT);
+            query.setString(3, term);
+            for (int index = 4; index <= 11; index++) query.setString(index, pattern);
             try (ResultSet result = query.executeQuery()) {
                 while (result.next()) {
                     Timestamp paidAt = result.getTimestamp("paid_at");
@@ -1354,23 +1376,14 @@ public final class AppRepository {
         if (periods.isEmpty()) return new DashboardSummary("Chưa phát hành", BigDecimal.ZERO,
                 BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0);
         BillingPeriod current = periods.getFirst();
-        List<ChargeSummary> charges = listCharges(current.id(), "");
-        if (user != null && user.role() == Role.RESIDENT) {
-            if (user.apartmentId() == null) {
-                charges = List.of();
-            }
-        }
-        if (user != null && user.role() == Role.RESIDENT && user.apartmentId() != null) {
-            String apartmentCode = listApartments().stream()
-                    .filter(apartment -> apartment.id().equals(user.apartmentId()))
-                    .map(Apartment::code).findFirst().orElse("");
-            charges = charges.stream().filter(charge -> apartmentCode.equals(charge.apartmentCode())).toList();
-        }
+        boolean resident = user != null && user.role() == Role.RESIDENT;
+        List<ChargeSummary> charges = resident && user.apartmentId() == null
+                ? List.of() : listCharges(current.id(), "", resident ? user.apartmentId() : null);
         BigDecimal total = charges.stream().map(ChargeSummary::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal paid = charges.stream().map(ChargeSummary::paid).reduce(BigDecimal.ZERO, BigDecimal::add);
         long paidCount = charges.stream().filter(c -> c.status() == ChargeStatus.PAID).count();
         long openCount = charges.size() - paidCount;
-        int apartments = (int) charges.stream().map(ChargeSummary::apartmentCode).distinct().count();
+        int apartments = (int) charges.stream().mapToLong(ChargeSummary::apartmentId).distinct().count();
         return new DashboardSummary(current.label(), total, paid, total.subtract(paid), apartments,
                 Math.toIntExact(paidCount), Math.toIntExact(openCount));
     }
@@ -1386,7 +1399,8 @@ public final class AppRepository {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-    private record ChargeInput(long apartmentId, BigDecimal areaM2, int residentCount, int motorcycleCount,
+    private record ChargeInput(long apartmentId, String apartmentCode, String householdName,
+                               BigDecimal areaM2, int residentCount, int motorcycleCount,
                                int carCount, long feeId,
                                CalculationBasis basis, BigDecimal unitPrice) {}
 

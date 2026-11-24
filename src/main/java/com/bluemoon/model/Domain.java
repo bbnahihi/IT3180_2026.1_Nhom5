@@ -97,7 +97,7 @@ public final class Domain {
         }
     }
 
-    public record ChargeSummary(long id, long periodId, String apartmentCode, String householdName,
+    public record ChargeSummary(long id, long periodId, long apartmentId, String apartmentCode, String householdName,
                                 String feeName, String period, CalculationBasis basis,
                                 BigDecimal quantity, BigDecimal unitPrice, BigDecimal amount,
                                 BigDecimal paid, BigDecimal balance, ChargeStatus status,

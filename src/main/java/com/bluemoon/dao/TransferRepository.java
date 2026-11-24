@@ -16,7 +16,8 @@ import java.util.List;
 
 public final class TransferRepository {
     private static final String VIEW = """
-            SELECT s.id, a.code, f.name, CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period,
+            SELECT s.id, COALESCE(c.apartment_code_snapshot, a.code) AS code, f.name,
+                   CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period,
                    s.payer_name, s.transferred_on, s.amount, s.reference, s.status, s.review_note, s.payment_id
             FROM transfer_submissions s
             JOIN charges c ON c.id = s.charge_id

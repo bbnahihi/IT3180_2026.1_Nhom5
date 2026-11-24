@@ -167,8 +167,8 @@ final class ChargesView extends VBox {
 
     private void showStatement(ChargeSummary selected) {
         try {
-            List<ChargeSummary> items = services.collections().charges(user, selected.periodId(), selected.apartmentCode())
-                    .stream().filter(charge -> charge.apartmentCode().equals(selected.apartmentCode())).toList();
+            List<ChargeSummary> items = services.collections()
+                    .chargesForApartment(user, selected.periodId(), selected.apartmentId());
             TableView<ChargeSummary> statement = new TableView<>();
             statement.setPrefHeight(240);
             statement.setPlaceholder(new Label("Không có khoản thu trong kỳ."));
@@ -213,8 +213,8 @@ final class ChargesView extends VBox {
 
     private void printNotice(ChargeSummary selected) {
         try {
-            List<ChargeSummary> items = services.collections().charges(user, selected.periodId(), selected.apartmentCode())
-                    .stream().filter(charge -> charge.apartmentCode().equals(selected.apartmentCode())).toList();
+            List<ChargeSummary> items = services.collections()
+                    .chargesForApartment(user, selected.periodId(), selected.apartmentId());
             FeeNoticePrinter.print(getScene().getWindow(), List.of(items));
         } catch (SQLException exception) {
             Ui.error("Không tải được thông báo", exception);
@@ -228,9 +228,9 @@ final class ChargesView extends VBox {
             return;
         }
         try {
-            Map<String, List<ChargeSummary>> byApartment = new java.util.TreeMap<>();
+            Map<Long, List<ChargeSummary>> byApartment = new java.util.LinkedHashMap<>();
             for (ChargeSummary charge : services.collections().charges(user, periodId, "")) {
-                byApartment.computeIfAbsent(charge.apartmentCode(), ignored -> new java.util.ArrayList<>()).add(charge);
+                byApartment.computeIfAbsent(charge.apartmentId(), ignored -> new java.util.ArrayList<>()).add(charge);
             }
             FeeNoticePrinter.print(getScene().getWindow(), List.copyOf(byApartment.values()));
         } catch (SQLException exception) {

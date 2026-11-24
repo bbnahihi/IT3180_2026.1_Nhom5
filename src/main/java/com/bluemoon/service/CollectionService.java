@@ -24,10 +24,15 @@ public final class CollectionService {
 
     public List<ChargeSummary> charges(AppUser user, Long periodId, String search) throws SQLException {
         AccessRules.requireSignedIn(user);
-        String apartmentCode = residentApartmentCode(user);
-        return repository.listCharges(periodId, search).stream()
-                .filter(charge -> apartmentCode == null || apartmentCode.equals(charge.apartmentCode()))
-                .toList();
+        if (user.role() != Role.RESIDENT) return repository.listCharges(periodId, search);
+        if (user.apartmentId() == null) return List.of();
+        return repository.listCharges(periodId, search, user.apartmentId());
+    }
+
+    public List<ChargeSummary> chargesForApartment(AppUser user, long periodId, long apartmentId) throws SQLException {
+        AccessRules.requireSignedIn(user);
+        if (user.role() == Role.RESIDENT && !Long.valueOf(apartmentId).equals(user.apartmentId())) return List.of();
+        return repository.listCharges(periodId, "", apartmentId);
     }
 
     public List<HouseholdDebt> debts(AppUser user, long periodId, Integer floorFrom, Integer floorTo,
@@ -72,10 +77,9 @@ public final class CollectionService {
 
     public List<PaymentRecord> payments(AppUser user, String search) throws SQLException {
         AccessRules.requireSignedIn(user);
-        String apartmentCode = residentApartmentCode(user);
-        return repository.listPayments(search).stream()
-                .filter(payment -> apartmentCode == null || apartmentCode.equals(payment.apartmentCode()))
-                .toList();
+        if (user.role() != Role.RESIDENT) return repository.listPayments(search);
+        if (user.apartmentId() == null) return List.of();
+        return repository.listPayments(search, user.apartmentId());
     }
 
     private String residentApartmentCode(AppUser user) throws SQLException {
