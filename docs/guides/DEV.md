@@ -29,7 +29,7 @@ Luồng tạo quản trị ở trên vẫn cần thiết khi ai đó trỏ ứng
 
 Số tiền đã phát hành phải giữ nguyên khi hồ sơ hoặc đơn giá đổi. Mỗi charge lưu cách tính, số lượng, đơn giá và thành tiền. Tiền làm tròn về đồng với `HALF_UP`.
 
-Snapshot chưa có mã căn và tên hộ. Hai trường này vẫn join từ hồ sơ tại lúc đọc, nên đổi tên hộ sẽ đổi luôn chứng từ cũ (R-04).
+Khi phát hành khoản thu, hệ thống lưu mã căn và tên hộ cùng số tiền. Bảng kê, thông báo in lại và lịch sử thu dùng hai giá trị đã lưu. Các khoản thu có từ trước khi thêm tính năng này vẫn dùng hồ sơ hiện tại vì dữ liệu gốc tại lúc phát hành không còn sẵn.
 
 ## Transaction và khóa
 

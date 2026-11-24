@@ -32,7 +32,7 @@ Quyền được kiểm tra ở service, giao diện chỉ ẩn menu cho gọn. 
 | Yêu cầu cư dân | Căn hộ, người báo, phân loại, tiêu đề, mô tả, trạng thái và ghi chú xử lý. Yêu cầu mới ở trạng thái Tiếp nhận; bản ghi lưu thời điểm tạo và lần cập nhật gần nhất. Chưa có bảng lưu riêng từng lần chuyển trạng thái. |
 | Khoản thu | Mã duy nhất, tên, bắt buộc/tự nguyện, cách tính và trạng thái áp dụng. Khoản bắt buộc có lịch sử đơn giá dương kèm ngày hiệu lực, không trùng ngày bắt đầu trong cùng loại phí. Khoản tự nguyện không có đơn giá bắt buộc. |
 | Kỳ thu | Tháng/năm duy nhất; ngày phát hành thuộc tháng của kỳ; hạn nộp cùng ngày hoặc sau ngày phát hành. |
-| Bảng kê | Lưu cách tính, số lượng tính phí, đơn giá và số tiền tại thời điểm phát hành. Số đã thanh toán thay đổi khi thu tiền hoặc cấn trừ; thông tin nhận diện căn/hộ vẫn lấy từ hồ sơ hiện tại (R-04). |
+| Bảng kê | Lưu mã căn, tên hộ, cách tính, số lượng tính phí, đơn giá và số tiền tại thời điểm phát hành. Số đã thanh toán thay đổi khi thu tiền hoặc cấn trừ. |
 | Công nợ | Tổng hợp khoản phải thu, đã cấn trừ và còn nợ theo hộ trong kỳ; lọc được theo trạng thái và khoảng tầng. Diện tích, nhân khẩu và số dư nộp trước hiện ở đây là dữ liệu hiện tại, không phải snapshot lịch sử. |
 | Giao dịch | Người nộp 1-50 ký tự, ngày thu không ở tương lai, số tiền nguyên VND dương, hình thức tiền mặt/chuyển khoản, mã giao dịch bắt buộc tối đa 120 ký tự, ghi chú tối đa 500 ký tự và người ghi nhận. |
 | Đóng góp | Lưu từng lần nhận tiền nguyên VND dương, ngày không ở tương lai, căn hộ và loại đóng góp đang hoạt động. Không tạo khoản phải thu. |
@@ -73,7 +73,7 @@ Truy vấn hiện dùng ngày đầu kỳ. Case MySQL ngày 25/11 đã kiểm tr
 
 ### Dữ liệu giữ lại sau phát hành
 
-Cách tính, số lượng, đơn giá và số tiền của từng khoản không bị tính lại khi sửa hồ sơ hay thêm đơn giá. Chỉ số lượng gắn với cách tính của khoản đó được lưu trong `quantity_snapshot`, không phải bản chụp đầy đủ mọi trường của hộ. Mã căn và tên hộ không nằm trong snapshot nên chứng từ in lại lấy thông tin nhận diện theo hồ sơ tại thời điểm đọc (R-04).
+Cách tính, số lượng, đơn giá, số tiền, mã căn và tên hộ của từng khoản giữ nguyên sau khi phát hành. `quantity_snapshot` lưu số lượng đã dùng để tính khoản đó. Với kỳ phát hành trước khi hệ thống lưu mã căn và tên hộ, chứng từ in lại dùng hồ sơ hiện tại vì dữ liệu tại lúc phát hành không còn sẵn.
 
 ## Thu tiền, công nợ và nộp dư
 

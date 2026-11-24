@@ -147,9 +147,9 @@ FROM app_users WHERE username = 'admin'
 ON DUPLICATE KEY UPDATE issue_date = VALUES(issue_date), due_date = VALUES(due_date);
 
 INSERT INTO charges
-    (billing_period_id, apartment_id, fee_type_id, calculation_basis_snapshot,
-     quantity_snapshot, unit_price_snapshot, amount)
-SELECT p.id, a.id, f.id, 'PER_M2', a.area_m2, r.unit_price,
+    (billing_period_id, apartment_id, fee_type_id, apartment_code_snapshot, household_name_snapshot,
+     calculation_basis_snapshot, quantity_snapshot, unit_price_snapshot, amount)
+SELECT p.id, a.id, f.id, a.code, a.household_name, 'PER_M2', a.area_m2, r.unit_price,
        ROUND(a.area_m2 * r.unit_price)
 FROM billing_periods p
 JOIN apartments a ON a.active = TRUE

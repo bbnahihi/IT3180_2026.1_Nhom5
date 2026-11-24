@@ -71,7 +71,7 @@ Kết quả test tương đương và phạm vi kiểm tra nằm trong biên b�
 |---|---|---|---|---|
 | FUN-13 | 1 | Kỳ thu 10/2026 đã phát hành | Xem trước thông báo căn A101 | Tên hộ, mã căn, danh sách khoản, tổng tiền và hạn nộp khớp bảng kê |
 | FUN-27 | 2 | Kỳ thu có nhiều hộ | In cả kỳ ra PDF | Đủ số trang theo số hộ, giao diện không treo |
-| FUN-28 | 3 | Kỳ thu đã phát hành | Đổi tên hộ rồi in lại thông báo cũ | Ghi lại kết quả thực tế; chưa kết luận đạt cho tới khi chốt yêu cầu về thông tin lịch sử (R-04) |
+| FUN-28 | 3 | Kỳ thu phát hành sau khi thêm lưu mã căn và tên hộ | Đổi tên hộ và mã căn, cấp mã cũ cho một căn khác, rồi mở bảng kê, lịch sử thu và in lại thông báo | Chứng từ hiện mã căn và tên hộ đã lưu lúc phát hành. Tài khoản của căn được cấp lại mã cũ chỉ thấy dữ liệu của căn mình. |
 
 ## Quy ước ghi kết quả
 
