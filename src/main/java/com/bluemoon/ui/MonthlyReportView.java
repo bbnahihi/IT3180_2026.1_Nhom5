@@ -11,6 +11,7 @@ import javafx.scene.chart.BarChart;
 import javafx.scene.chart.CategoryAxis;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
@@ -33,6 +34,7 @@ final class MonthlyReportView extends VBox {
     private final AppUser user;
     private final ComboBox<YearMonth> month = new ComboBox<>();
     private final VBox body = new VBox(20);
+    private MonthlyFinanceReport current;
 
     MonthlyReportView(MonthlyFinanceReportService reports, AppUser user) {
         this.reports = reports;
@@ -55,9 +57,13 @@ final class MonthlyReportView extends VBox {
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         VBox.setVgrow(scroll, Priority.ALWAYS);
+        var exportExcel = exportButton("Xuất Excel tháng", MonthlyReportExporter::saveWorkbook);
+        var exportPdf = exportButton("Xuất PDF tháng", MonthlyReportExporter::saveMonthlyPdf);
+        var exportYear = Ui.button("Xuất PDF năm", false);
+        exportYear.setOnAction(ignored -> exportYear());
         getChildren().addAll(Ui.pageHeader("Báo cáo thu – chi – công nợ",
                 "Tiền thu và chi phí theo tháng; tỷ lệ thu hồi theo kỳ thu tương ứng."),
-                Ui.toolbar(month), scroll);
+                Ui.toolbar(month, exportExcel, exportPdf, exportYear), scroll);
         try {
             List<YearMonth> months = months(reports.periods(user));
             month.getItems().setAll(months);
@@ -68,9 +74,33 @@ final class MonthlyReportView extends VBox {
         }
     }
 
+    private Button exportButton(String text, MonthExport export) {
+        Button button = Ui.button(text, false);
+        button.setOnAction(ignored -> {
+            if (current != null) export.save(getScene().getWindow(), month.getValue(), current);
+        });
+        return button;
+    }
+
+    private void exportYear() {
+        YearMonth selected = month.getValue();
+        if (selected == null) return;
+        try {
+            List<MonthlyReportExporter.AnnualLine> lines = new ArrayList<>();
+            for (int index = 1; index <= 12; index++) {
+                YearMonth monthOfYear = YearMonth.of(selected.getYear(), index);
+                lines.add(new MonthlyReportExporter.AnnualLine(monthOfYear, reports.report(user, monthOfYear)));
+            }
+            MonthlyReportExporter.saveAnnualPdf(getScene().getWindow(), selected.getYear(), lines);
+        } catch (SQLException exception) {
+            Ui.error("Không tải được báo cáo năm", exception);
+        }
+    }
+
     private void load(YearMonth selected) {
         try {
             MonthlyFinanceReport report = reports.report(user, selected);
+            current = report;
             body.getChildren().setAll(
                     row(metric("Tiền thu trong tháng", Ui.money(report.cashReceived()), "summary-accent"),
                             metric("Chi phí trong tháng", Ui.money(report.expenses()), ""),
@@ -86,9 +116,15 @@ final class MonthlyReportView extends VBox {
                             + " chỉ tính một lần khi nhận. Đã thu hồi của kỳ gồm tiền áp dụng cho khoản phải thu"
                             + " và phần nộp trước được dùng sau, nên không cộng lại vào tiền thu tháng.", "muted"));
         } catch (SQLException exception) {
+            current = null;
             Ui.error("Không tải được báo cáo", exception);
             body.getChildren().setAll(Ui.label("Không tải được số liệu. Vui lòng thử lại.", "inline-error"));
         }
+    }
+
+    @FunctionalInterface
+    private interface MonthExport {
+        void save(javafx.stage.Window owner, YearMonth month, MonthlyFinanceReport report);
     }
 
     private static VBox recovery(MonthlyFinanceReport report, YearMonth selected) {

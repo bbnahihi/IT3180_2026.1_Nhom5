@@ -33,5 +33,7 @@
 - [x] **R-04:** Preserve apartment identity on issued charges and verify resident scoping after code reuse.
 - [ ] **Billing corrections:** Close outstanding validation and amount/proration gaps against confirmed rules.
 - [ ] **US-013-020 and US-014 extensions:** Delivery history and reminders, receipts and corrective transactions, QR and reconciliation. Verify side effects and retry behavior; distinguish external-provider dependencies.
-- [ ] **US-025-027:** Expense ledger, income-expense-debt report, exports and signing. Verify totals against independent test fixtures and only mark signing verified with an approved certificate configuration.
+- [x] **US-025-026:** Expense ledger and monthly income, expense and debt report. Verify cash and recovered amounts against independent fixtures.
+- [x] **US-027 (exports):** Monthly Excel and PDF, plus annual PDF. Verify the exported totals by reopening each file.
+- [ ] **US-027 (electronic seal):** Verify annual PDF signing with an approved certificate configuration.
 - [ ] **Acceptance and polish:** Map all available User Story criteria to code and evidence. Close remaining gaps, exercise desktop journeys at supported widths, and check diagrams/docs against the released app.
