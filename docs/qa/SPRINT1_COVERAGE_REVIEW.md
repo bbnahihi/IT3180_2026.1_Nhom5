@@ -19,7 +19,7 @@ Nguồn đối chiếu:
 | Năng lực | Bằng chứng | Trạng thái và phần còn thiếu |
 |---|---|---|
 | Đăng nhập | `AuthService`, `LoginView`, `account_login_state` | Có BCrypt, ngưỡng 5 lần sai và khóa 5 phút. Cần kiểm tra cả thời điểm hết khóa; thao tác DB vẫn chạy đồng bộ trên UI. |
-| Tài khoản/quyền | `AccountService`, `AccountView`, `AccessRules` | Có tạo tài khoản, xem trạng thái và tự đổi mật khẩu; chưa có thao tác quản trị khóa/mở tài khoản hay đổi role sau khi tạo. Test quyền chưa phủ hết service. |
+| Tài khoản/quyền | `AccountService`, `AccountView`, `AccessRules`, `MySqlAccountLifecycleTest` | Quản trị viên có thể khóa, mở khóa, đổi vai trò và xem lịch sử cấp lại mật khẩu. Phiên cũ bị thu hồi khi khóa, đổi vai trò hoặc cấp lại mật khẩu. |
 | Căn hộ/hộ | `ApartmentService`, `ApartmentView`, `apartments` | Có tạo/sửa, mã duy nhất, diện tích, ngày và cờ tính phí. Cần thống nhất tên liên hệ/chủ hộ (R-05). |
 | Nhân khẩu | `ResidentService`, `ResidentView`, `residents` | Có quan hệ, giấy tờ, tra cứu không dấu và thay chủ hộ có xác nhận; database mới không thêm cư dân mẫu. |
 | Loại phí/đơn giá | `FeeService`, `FeeView`, `fee_types`, `fee_rates` | Có lịch sử giá, chọn giá theo đầu kỳ; đã kiểm tra đổi giá giữa tháng trên MySQL ngày 25/11. |

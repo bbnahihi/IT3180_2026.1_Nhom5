@@ -88,6 +88,11 @@ class MySqlRecoveryTest {
             assertNotEquals(firstReset.get(4, TimeUnit.SECONDS), secondReset.get(4, TimeUnit.SECONDS));
             assertNull(auth.login(residentName, original));
             assertEquals(userId, auth.login(residentName, next).id());
+            var history = accounts.resetHistory(admin, userId);
+            assertEquals(1, history.size());
+            assertNull(history.getFirst().administrator());
+            assertThrows(com.bluemoon.service.SessionExpiredException.class,
+                    () -> new com.bluemoon.service.ApartmentService(repository).list(resident));
 
             expire(database, userId);
             UUID revoked = client.request(nationalId, phone).get(4, TimeUnit.SECONDS);
