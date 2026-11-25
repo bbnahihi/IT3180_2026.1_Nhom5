@@ -2,6 +2,7 @@ package com.bluemoon.ui;
 
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Apartment;
+import com.bluemoon.model.Domain.PasswordResetEvent;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.model.Domain.UserAccount;
 import com.bluemoon.model.RoleLabels;
@@ -50,13 +51,22 @@ final class AccountView extends VBox {
         table.getColumns().add(column("Email", account -> account.email() == null ? "" : account.email()));
         table.getColumns().add(column("Số điện thoại", account -> account.phone() == null ? "" : account.phone()));
         table.getColumns().add(column("Vai trò", account -> roleName(account.role())));
-        table.getColumns().add(column("Trạng thái", account -> !account.active() ? "Đã ngừng" :
+        table.getColumns().add(column("Trạng thái", account -> !account.active() ? "Đã khóa" :
                 account.loginLocked() ? "Tạm khóa" : "Đang hoạt động"));
         var actions = Ui.<UserAccount>actionColumn("Thao tác", account -> {
             var reset = new MenuItem("Cấp lại mật khẩu");
             reset.setDisable(!account.active() || account.id() == user.id());
             reset.setOnAction(event -> resetPassword(account));
-            var menu = new MenuButton("Thao tác", null, reset);
+            boolean self = account.id() == user.id();
+            var access = new MenuItem(accessAction(account));
+            access.setDisable(self);
+            access.setOnAction(event -> manage(account, false));
+            var role = new MenuItem("Đổi vai trò");
+            role.setDisable(self);
+            role.setOnAction(event -> manage(account, true));
+            var history = new MenuItem("Lịch sử cấp lại mật khẩu");
+            history.setOnAction(event -> showResetHistory(account));
+            var menu = new MenuButton("Thao tác", null, access, role, reset, history);
             if (account.role() == Role.RESIDENT) {
                 var verify = new MenuItem(account.recoveryVerified() ? "Xác minh lại số nhận OTP" : "Xác minh số nhận OTP");
                 verify.setDisable(!account.active() || account.phone() == null);
@@ -91,36 +101,9 @@ final class AccountView extends VBox {
         var username = Ui.textField("Tên đăng nhập");
         var email = Ui.textField("Email");
         var phone = Ui.textField("Số điện thoại");
-        var role = new ComboBox<Role>();
-        role.getItems().setAll(Role.ADMIN, Role.ACCOUNTANT, Role.RESIDENT);
+        var role = rolePicker();
         role.setValue(Role.ACCOUNTANT);
-        role.setConverter(new javafx.util.StringConverter<>() {
-            @Override public String toString(Role value) { return roleName(value); }
-            @Override public Role fromString(String value) { return Role.ACCOUNTANT; }
-        });
-        role.getStyleClass().add("form-field");
-        ComboBox<Apartment> apartment = new ComboBox<>();
-        apartment.getStyleClass().add("form-field");
-        apartment.setPromptText("Chọn căn hộ của người dùng");
-        apartment.setConverter(new javafx.util.StringConverter<>() {
-            @Override public String toString(Apartment value) {
-                return value == null ? "" : value.code() + " · " + value.householdName();
-            }
-            @Override public Apartment fromString(String value) { return null; }
-        });
-        try {
-            apartment.getItems().setAll(services.apartments().list(user).stream().filter(Apartment::active).toList());
-        } catch (Exception exception) {
-            Ui.error("Không tải được danh sách căn hộ", exception);
-        }
-        Runnable updateApartmentVisibility = () -> {
-            boolean resident = role.getValue() == Role.RESIDENT;
-            apartment.setVisible(resident);
-            apartment.setManaged(resident);
-            if (!resident) apartment.getSelectionModel().clearSelection();
-        };
-        role.valueProperty().addListener((observable, oldValue, newValue) -> updateApartmentVisibility.run());
-        updateApartmentVisibility.run();
+        var apartment = apartmentPicker(role);
         var password = new PasswordField();
         password.setPromptText("Mật khẩu");
         password.getStyleClass().add("form-field");
@@ -236,6 +219,118 @@ final class AccountView extends VBox {
         }
     }
 
+    private static String accessAction(UserAccount account) {
+        return account.active() && !account.loginLocked() ? "Khóa tài khoản" : "Mở khóa tài khoản";
+    }
+
+    private void manage(UserAccount account, boolean changeRole) {
+        String title = changeRole ? "Đổi vai trò" : accessAction(account);
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.initOwner(getScene().getWindow());
+        dialog.setTitle(title);
+        dialog.setHeaderText(account.displayName() + " · " + account.username());
+        ButtonType save = new ButtonType(title, ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
+        var current = new PasswordField();
+        current.getStyleClass().add("form-field");
+        var role = rolePicker();
+        var apartment = apartmentPicker(role);
+        var form = new GridPane();
+        form.setHgap(14);
+        form.setVgap(12);
+        if (changeRole) {
+            role.getItems().remove(account.role());
+            role.setPromptText("Chọn vai trò mới");
+            addRow(form, 0, "Vai trò mới", role);
+            addRow(form, 1, "Căn hộ", apartment);
+        }
+        addRow(form, 2, "Mật khẩu quản trị hiện tại", current);
+        Label feedback = Ui.label("", "inline-error");
+        feedback.setWrapText(true);
+        dialog.getDialogPane().setContent(new VBox(10, form, feedback));
+        dialog.getDialogPane().setMinWidth(500);
+        dialog.getDialogPane().lookupButton(save).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            try {
+                if (changeRole) {
+                    services.accounts().changeRole(user, account.id(), role.getValue(),
+                            apartment.getValue() == null ? null : apartment.getValue().id(), current.getText());
+                } else {
+                    services.accounts().setActive(user, account.id(), !account.active() || account.loginLocked(), current.getText());
+                }
+            } catch (IllegalArgumentException | SecurityException | com.bluemoon.service.AccountLockedException
+                     | com.bluemoon.service.SessionExpiredException exception) {
+                event.consume();
+                feedback.setText(exception.getMessage());
+            } catch (java.sql.SQLException exception) {
+                event.consume();
+                feedback.setText("Không cập nhật được tài khoản. Vui lòng thử lại.");
+            }
+        });
+        if (dialog.showAndWait().filter(save::equals).isPresent()) load();
+    }
+
+    private void showResetHistory(UserAccount account) {
+        try {
+            var history = new TableView<PasswordResetEvent>();
+            var time = new TableColumn<PasswordResetEvent, String>("Thời điểm");
+            var dateTime = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
+            time.setCellValueFactory(cell -> new ReadOnlyStringWrapper(cell.getValue().resetAt().format(dateTime)));
+            var actor = new TableColumn<PasswordResetEvent, String>("Người thực hiện");
+            actor.setCellValueFactory(cell -> new ReadOnlyStringWrapper(cell.getValue().administrator() == null
+                    ? "Cư dân qua OTP" : cell.getValue().administrator()));
+            history.getColumns().add(time);
+            history.getColumns().add(actor);
+            history.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+            history.setPlaceholder(new Label("Chưa có lần cấp lại mật khẩu."));
+            history.setPrefHeight(240);
+            history.getItems().setAll(services.accounts().resetHistory(user, account.id()));
+            Dialog<ButtonType> dialog = new Dialog<>();
+            dialog.initOwner(getScene().getWindow());
+            dialog.setTitle("Lịch sử cấp lại mật khẩu");
+            dialog.setHeaderText(account.displayName() + " · " + account.username());
+            dialog.getDialogPane().setContent(history);
+            dialog.getDialogPane().setMinWidth(500);
+            dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+            dialog.showAndWait();
+        } catch (Exception exception) {
+            Ui.error("Không tải được lịch sử cấp lại mật khẩu", exception);
+        }
+    }
+
+    private static ComboBox<Role> rolePicker() {
+        var role = new ComboBox<Role>();
+        role.getItems().setAll(Role.values());
+        role.setConverter(new javafx.util.StringConverter<>() {
+            @Override public String toString(Role value) { return roleName(value); }
+            @Override public Role fromString(String value) { return null; }
+        });
+        role.getStyleClass().add("form-field");
+        return role;
+    }
+
+    private ComboBox<Apartment> apartmentPicker(ComboBox<Role> role) {
+        var apartment = new ComboBox<Apartment>();
+        apartment.getStyleClass().add("form-field");
+        apartment.setPromptText("Chọn căn hộ của người dùng");
+        apartment.setConverter(new javafx.util.StringConverter<>() {
+            @Override public String toString(Apartment value) {
+                return value == null ? "" : value.code() + " · " + value.householdName();
+            }
+            @Override public Apartment fromString(String value) { return null; }
+        });
+        apartment.visibleProperty().bind(role.valueProperty().isEqualTo(Role.RESIDENT));
+        apartment.managedProperty().bind(apartment.visibleProperty());
+        apartment.setOnShowing(event -> {
+            if (!apartment.getItems().isEmpty()) return;
+            try {
+                apartment.getItems().setAll(services.apartments().list(user).stream().filter(Apartment::active).toList());
+            } catch (Exception exception) {
+                Ui.error("Không tải được danh sách căn hộ", exception);
+            }
+        });
+        return apartment;
+    }
+
     private static String roleName(Role role) {
         return role == null ? "" : RoleLabels.displayName(role);
     }
@@ -244,6 +339,8 @@ final class AccountView extends VBox {
         Label label = new Label(title);
         label.getStyleClass().add("form-label");
         label.setLabelFor(field);
+        label.visibleProperty().bind(field.visibleProperty());
+        label.managedProperty().bind(field.managedProperty());
         form.add(label, 0, row);
         form.add(field, 1, row);
         GridPane.setHgrow(field, Priority.ALWAYS);

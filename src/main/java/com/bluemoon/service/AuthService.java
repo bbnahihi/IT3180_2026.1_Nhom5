@@ -30,7 +30,9 @@ public final class AuthService {
             if (repository.recordLoginFailure(credential.user().id())) throw new AccountLockedException();
             return null;
         }
-        repository.resetLoginFailures(credential.user().id());
-        return credential.user();
+        AppUser user = credential.user();
+        if (!user.session().validator().isCurrent(user)) return null;
+        repository.resetLoginFailures(user.id());
+        return user;
     }
 }

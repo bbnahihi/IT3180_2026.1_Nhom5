@@ -2,6 +2,7 @@ package com.bluemoon.service;
 
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.model.Domain.AppUser;
+import com.bluemoon.model.Domain.PasswordResetEvent;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.model.Domain.UserAccount;
 import org.mindrot.jbcrypt.BCrypt;
@@ -127,8 +128,28 @@ public final class AccountService {
             throw new IllegalArgumentException("Dùng Đổi mật khẩu cho tài khoản của bạn.");
         }
         validatePassword(newPassword, confirmation);
-        requireAdministratorPassword(user, currentPassword);
-        repository.updatePassword(targetUserId, BCrypt.hashpw(newPassword, BCrypt.gensalt(10)));
+        AppUser administrator = requireAdministratorPassword(user, currentPassword);
+        repository.resetPassword(administrator, targetUserId, BCrypt.hashpw(newPassword, BCrypt.gensalt(10)));
+    }
+
+    public void setActive(AppUser user, long targetUserId, boolean active, String currentPassword) throws SQLException {
+        AppUser administrator = requireAdministratorPassword(user, currentPassword);
+        repository.setUserActive(administrator, targetUserId, active);
+    }
+
+    public void changeRole(AppUser user, long targetUserId, Role role, Long apartmentId,
+                           String currentPassword) throws SQLException {
+        AppUser administrator = requireAdministratorPassword(user, currentPassword);
+        if (role == null) throw new IllegalArgumentException("Chọn vai trò cho tài khoản.");
+        if (role == Role.RESIDENT && apartmentId == null) {
+            throw new IllegalArgumentException("Tài khoản cư dân phải gắn với một căn hộ.");
+        }
+        repository.changeUserRole(administrator, targetUserId, role, role == Role.RESIDENT ? apartmentId : null);
+    }
+
+    public List<PasswordResetEvent> resetHistory(AppUser user, long targetUserId) throws SQLException {
+        AccessRules.requireRole(user, Role.ADMIN);
+        return repository.listPasswordResets(targetUserId);
     }
 
     public void verifyRecoveryPhone(AppUser user, long targetUserId, String nationalId, String phone,
@@ -146,13 +167,17 @@ public final class AccountService {
         repository.revokeRecoveryPhone(targetUserId);
     }
 
-    private void requireAdministratorPassword(AppUser user, String currentPassword) throws SQLException {
+    private AppUser requireAdministratorPassword(AppUser user, String currentPassword) throws SQLException {
         AccessRules.requireRole(user, Role.ADMIN);
         AppUser verified = new AuthService(repository).reauthenticate(user.id(), currentPassword);
         if (verified == null) {
             throw new IllegalArgumentException("Mật khẩu quản trị chưa đúng.");
         }
         AccessRules.requireRole(verified, Role.ADMIN);
+        if (user.session() != null && user.session().version() != verified.session().version()) {
+            throw new SecurityException("Phiên quản trị đã hết hiệu lực. Vui lòng đăng nhập lại.");
+        }
+        return verified;
     }
 
     public static void validatePassword(String password, String confirmation) {

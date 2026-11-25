@@ -71,7 +71,8 @@ public final class AppRepository {
                     state.executeUpdate();
                 }
                 connection.commit();
-                return new AppUser(userId, username, displayName, Role.ADMIN, null, email, phone);
+                return new AppUser(userId, username, displayName, Role.ADMIN, null, email, phone,
+                        new AccountSession(0, this::isCurrentSession));
             } catch (SQLException | RuntimeException exception) {
                 connection.rollback();
                 throw exception;
@@ -98,7 +99,7 @@ public final class AppRepository {
     private LoginCredential findLoginCredential(String predicate, Object... parameters) throws SQLException {
         String sql = """
                 SELECT u.id, u.username, u.display_name, u.email, u.phone, u.role, u.apartment_id, u.password_hash,
-                       COALESCE(s.locked_until > CURRENT_TIMESTAMP, FALSE) AS login_locked
+                       u.session_version, COALESCE(s.locked_until > CURRENT_TIMESTAMP, FALSE) AS login_locked
                 FROM app_users u LEFT JOIN account_login_state s ON s.user_id = u.id
                 WHERE (%s) AND u.active = TRUE
                 """.formatted(predicate);
@@ -110,8 +111,24 @@ public final class AppRepository {
                 if (!result.next()) return null;
                 AppUser user = new AppUser(result.getLong("id"), result.getString("username"),
                         result.getString("display_name"), Role.valueOf(result.getString("role")),
-                        (Long) result.getObject("apartment_id"), result.getString("email"), result.getString("phone"));
+                        (Long) result.getObject("apartment_id"), result.getString("email"), result.getString("phone"),
+                        new AccountSession(result.getLong("session_version"), this::isCurrentSession));
                 return new LoginCredential(user, result.getString("password_hash"), result.getBoolean("login_locked"));
+            }
+        }
+    }
+
+    private boolean isCurrentSession(AppUser user) throws SQLException {
+        try (var connection = database.openConnection(); var query = connection.prepareStatement("""
+                SELECT 1 FROM app_users WHERE id = ? AND active = TRUE AND session_version = ?
+                    AND role = ? AND apartment_id <=> ?
+                """)) {
+            query.setLong(1, user.id());
+            query.setLong(2, user.session().version());
+            query.setString(3, user.role().name());
+            query.setObject(4, user.apartmentId(), Types.BIGINT);
+            try (var result = query.executeQuery()) {
+                return result.next();
             }
         }
     }
@@ -177,6 +194,113 @@ public final class AppRepository {
                 connection.rollback();
                 throw exception;
             }
+        }
+    }
+
+    public void setUserActive(AppUser administrator, long userId, boolean active) throws SQLException {
+        manageAccount(administrator, userId, connection -> {
+            executeAccountUpdate(connection, """
+                    UPDATE app_users SET session_version = session_version + (active <> ?), active = ? WHERE id = ?
+                    """, active, active, userId);
+            if (active) {
+                executeAccountUpdate(connection, """
+                        UPDATE account_login_state SET failed_attempts = 0, locked_until = NULL WHERE user_id = ?
+                        """, userId);
+            } else {
+                executeAccountUpdate(connection, """
+                        UPDATE account_recovery SET challenge_id = NULL, otp_mac = NULL WHERE user_id = ?
+                        """, userId);
+            }
+        });
+    }
+
+    public void changeUserRole(AppUser administrator, long userId, Role role, Long apartmentId) throws SQLException {
+        manageAccount(administrator, userId, connection -> {
+            if (apartmentId != null) {
+                try (var query = connection.prepareStatement("SELECT id FROM apartments WHERE id = ? AND active FOR SHARE")) {
+                    query.setLong(1, apartmentId);
+                    try (var result = query.executeQuery()) {
+                        if (!result.next()) throw new IllegalArgumentException("Chọn một căn hộ đang hoạt động.");
+                    }
+                }
+            }
+            int changed = executeAccountUpdate(connection, """
+                    UPDATE app_users SET role = ?, apartment_id = ?, session_version = session_version + 1
+                    WHERE id = ? AND (role <> ? OR NOT (apartment_id <=> ?))
+                    """, role.name(), apartmentId, userId, role.name(), apartmentId);
+            if (changed > 0) executeAccountUpdate(connection, "DELETE FROM account_recovery WHERE user_id = ?", userId);
+        });
+    }
+
+    public void resetPassword(AppUser administrator, long userId, String passwordHash) throws SQLException {
+        manageAccount(administrator, userId, connection ->
+                recordPasswordReset(connection, userId, passwordHash, administrator.username()));
+    }
+
+    static void recordPasswordReset(Connection connection, long userId, String passwordHash,
+                                    String administrator) throws SQLException {
+        updatePassword(connection, userId, passwordHash);
+        executeAccountUpdate(connection, "UPDATE app_users SET session_version = session_version + 1 WHERE id = ?", userId);
+        executeAccountUpdate(connection, """
+                INSERT INTO password_reset_events (user_id, administrator_username) VALUES (?, ?)
+                """, userId, administrator);
+    }
+
+    public List<PasswordResetEvent> listPasswordResets(long userId) throws SQLException {
+        List<PasswordResetEvent> history = new ArrayList<>();
+        try (var connection = database.openConnection(); var query = connection.prepareStatement("""
+                SELECT reset_at, administrator_username FROM password_reset_events WHERE user_id = ? ORDER BY id DESC
+                """)) {
+            query.setLong(1, userId);
+            try (var result = query.executeQuery()) {
+                while (result.next()) {
+                    history.add(new PasswordResetEvent(result.getTimestamp(1).toLocalDateTime(), result.getString(2)));
+                }
+            }
+        }
+        return history;
+    }
+
+    private void manageAccount(AppUser administrator, long userId, AccountUpdate action) throws SQLException {
+        if (administrator.id() == userId) throw new IllegalArgumentException("Chọn một tài khoản khác.");
+        try (var connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                boolean authorized = false;
+                boolean targetExists = false;
+                try (var query = connection.prepareStatement("""
+                        SELECT id, role, active, session_version FROM app_users WHERE id IN (?, ?) ORDER BY id FOR UPDATE
+                        """)) {
+                    query.setLong(1, administrator.id());
+                    query.setLong(2, userId);
+                    try (var result = query.executeQuery()) {
+                        while (result.next()) {
+                            if (result.getLong("id") == userId) targetExists = true;
+                            else authorized = result.getBoolean("active") && "ADMIN".equals(result.getString("role"))
+                                    && administrator.session().version() == result.getLong("session_version");
+                        }
+                    }
+                }
+                if (!authorized) throw new SecurityException("Phiên quản trị đã hết hiệu lực. Vui lòng đăng nhập lại.");
+                if (!targetExists) throw new IllegalArgumentException("Tài khoản không tồn tại.");
+                action.run(connection);
+                connection.commit();
+            } catch (SQLException | RuntimeException exception) {
+                connection.rollback();
+                throw exception;
+            }
+        }
+    }
+
+    @FunctionalInterface
+    private interface AccountUpdate {
+        void run(Connection connection) throws SQLException;
+    }
+
+    private static int executeAccountUpdate(Connection connection, String sql, Object... values) throws SQLException {
+        try (var statement = connection.prepareStatement(sql)) {
+            for (int i = 0; i < values.length; i++) statement.setObject(i + 1, values[i]);
+            return statement.executeUpdate();
         }
     }
 

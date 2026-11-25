@@ -21,15 +21,24 @@ public final class Domain {
     public enum ChargeStatus { UNPAID, PARTIALLY_PAID, PAID }
 
     public record AppUser(long id, String username, String displayName, Role role, Long apartmentId,
-                          String email, String phone) {
+                          String email, String phone, AccountSession session) {
         public AppUser(long id, String username, String displayName, Role role) {
-            this(id, username, displayName, role, null, null, null);
+            this(id, username, displayName, role, null, null, null, null);
         }
 
         public AppUser(long id, String username, String displayName, Role role, Long apartmentId) {
-            this(id, username, displayName, role, apartmentId, null, null);
+            this(id, username, displayName, role, apartmentId, null, null, null);
         }
     }
+
+    public record AccountSession(long version, SessionValidator validator) {}
+
+    @FunctionalInterface
+    public interface SessionValidator {
+        boolean isCurrent(AppUser user) throws java.sql.SQLException;
+    }
+
+    public record PasswordResetEvent(LocalDateTime resetAt, String administrator) {}
 
     public record UserAccount(long id, String username, String displayName, Role role,
                               boolean active, boolean loginLocked, String email, String phone,

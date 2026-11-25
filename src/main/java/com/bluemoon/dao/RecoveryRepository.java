@@ -95,7 +95,7 @@ public final class RecoveryRepository {
                 execute(connection, "UPDATE account_recovery SET failed_attempts = failed_attempts + 1 WHERE user_id = ?", userId);
                 return false;
             }
-            AppRepository.updatePassword(connection, userId, passwordHash.get());
+            AppRepository.recordPasswordReset(connection, userId, passwordHash.get(), null);
             return true;
         });
     }

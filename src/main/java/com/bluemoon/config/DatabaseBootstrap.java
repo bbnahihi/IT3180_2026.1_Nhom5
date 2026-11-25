@@ -98,6 +98,11 @@ public final class DatabaseBootstrap {
     }
 
     private static void ensureUserProfile(Connection connection) throws SQLException {
+        if (!hasColumn(connection, "app_users", "session_version")) {
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("ALTER TABLE app_users ADD COLUMN session_version BIGINT NOT NULL DEFAULT 0");
+            }
+        }
         String roleType = columnType(connection, "app_users", "role");
         if (!roleType.contains("RESIDENT")) {
             try (Statement statement = connection.createStatement()) {
