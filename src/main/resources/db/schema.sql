@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS app_users (
     role ENUM('ADMIN', 'ACCOUNTANT', 'RESIDENT') NOT NULL,
     apartment_id BIGINT NULL,
     active BOOLEAN NOT NULL DEFAULT TRUE,
+    session_version BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_app_users_email (email),
     UNIQUE KEY uq_app_users_phone (phone)
@@ -18,6 +19,15 @@ CREATE TABLE IF NOT EXISTS account_login_state (
     failed_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
     locked_until DATETIME NULL,
     CONSTRAINT fk_login_state_user FOREIGN KEY (user_id) REFERENCES app_users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS password_reset_events (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    administrator_username VARCHAR(64) NULL,
+    reset_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY ix_password_reset_user (user_id, id),
+    CONSTRAINT fk_password_reset_user FOREIGN KEY (user_id) REFERENCES app_users(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS apartments (
