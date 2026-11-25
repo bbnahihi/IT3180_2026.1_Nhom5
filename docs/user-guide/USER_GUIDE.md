@@ -32,7 +32,8 @@ Mỗi tháng chỉ phát hành được một kỳ, nên kiểm tra hồ sơ, đ
 - **Yêu cầu cư dân:** xem yêu cầu mới, phân loại, cập nhật trạng thái và ghi chú xử lý.
 - **Biến động cư trú:** lưu trạng thái, thời gian và lý do để tra cứu.
 - **Đóng góp:** tạo loại đóng góp rồi ghi số tiền thực nhận. Khoản này theo dõi riêng, không nhập vào công nợ.
-- Trong **Tài khoản**, mở **Thao tác → Xác minh số nhận OTP** sau khi đối chiếu giấy tờ và xác minh cư dân sở hữu số điện thoại hiển thị. Nếu cần hỗ trợ trực tiếp, chọn **Cấp lại mật khẩu**, nhập mật khẩu quản trị hiện tại rồi đặt mật khẩu mới. Gửi mật khẩu mới qua kênh riêng và nhắc người dùng đổi mật khẩu sau khi đăng nhập.
+- Trong **Tài khoản**, mở **Thao tác** ở dòng tài khoản cần quản lý. Chọn **Khóa tài khoản**, **Mở khóa tài khoản** hoặc **Đổi vai trò**, rồi nhập mật khẩu quản trị để xác nhận. Khi đổi sang vai trò cư dân, chọn căn hộ đang hoạt động. Sau khi bị khóa hoặc đổi vai trò, người dùng cần đăng nhập lại để sử dụng tài khoản với trạng thái mới.
+- Chọn **Xác minh số nhận OTP** sau khi đối chiếu giấy tờ và xác minh cư dân sở hữu số điện thoại hiển thị. Nếu cần hỗ trợ trực tiếp, chọn **Cấp lại mật khẩu**, nhập mật khẩu quản trị hiện tại rồi đặt mật khẩu mới. Gửi mật khẩu mới qua kênh riêng và nhắc người dùng đổi mật khẩu sau khi đăng nhập. Mục **Lịch sử cấp lại mật khẩu** cho biết thời điểm và người thực hiện các lần cấp lại thành công, kể cả qua SMS.
 
 ## Kế toán
 

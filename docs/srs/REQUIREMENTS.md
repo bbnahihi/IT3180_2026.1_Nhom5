@@ -22,7 +22,9 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 
 - Đăng nhập bằng email hoặc số điện thoại đã đăng ký; tạo tài khoản quản trị đầu tiên khi hệ thống chưa có tài khoản.
 - Phân quyền theo ba vai trò trên, cho người dùng tự đổi mật khẩu và khóa đăng nhập tạm thời sau nhiều lần nhập sai.
-- Quản trị viên xác minh danh tính người yêu cầu và xác nhận lại mật khẩu quản trị trước khi cấp lại mật khẩu cho tài khoản khác đang hoạt động.
+- Quản trị viên có thể khóa, mở khóa và đổi vai trò tài khoản khác sau khi nhập lại mật khẩu. Vai trò cư dân cần liên kết với căn hộ đang hoạt động.
+- Quản trị viên xác minh danh tính người yêu cầu và xác nhận lại mật khẩu quản trị trước khi cấp lại mật khẩu cho tài khoản khác đang hoạt động. Cư dân đã xác minh có thể đặt lại mật khẩu bằng CCCD/CMND, số điện thoại và mã OTP qua SMS khi dịch vụ khôi phục được cấu hình.
+- Khóa thủ công, đổi vai trò và cấp lại mật khẩu thu hồi phiên cũ. Quản trị viên xem được thời điểm và người thực hiện mỗi lần cấp lại mật khẩu thành công.
 - Cư dân chỉ xem được thông tin thuộc căn hộ của mình.
 
 ### Hồ sơ chung cư
@@ -75,7 +77,5 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 
 ## Những việc bản hiện tại chưa làm
 
-- Không gửi mã xác minh qua email hay SMS khi đặt lại mật khẩu.
 - Biến động cư trú chưa dùng trong phép tính số nhân khẩu.
-- Quản trị viên chưa có thao tác chủ động khóa tài khoản hay đổi vai trò sau khi tạo.
 - Đây là bản desktop phục vụ đồ án và demo; cấu hình mẫu trong repo không dành cho dữ liệu thật.

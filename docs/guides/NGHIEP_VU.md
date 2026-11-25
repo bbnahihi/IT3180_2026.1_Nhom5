@@ -19,7 +19,7 @@ Tài liệu mô tả luồng quản lý thu phí và các quy tắc đang áp d�
 | Xem danh sách và tạo tài khoản | Có | Không |
 | Tự đổi mật khẩu | Có | Có |
 
-Quyền được kiểm tra ở service, giao diện chỉ ẩn menu cho gọn. Phần tài khoản hiện có tạo, xem trạng thái và tự đổi mật khẩu. Chưa có thao tác quản trị để chủ động khóa/mở tài khoản hay đổi vai trò sau khi tạo; việc khóa 5 phút sau 5 lần sai mật khẩu là cơ chế tự động riêng.
+Tầng nghiệp vụ kiểm tra quyền và hiệu lực của phiên đăng nhập. Quản trị viên có thể khóa, mở khóa hoặc đổi vai trò của tài khoản khác sau khi nhập lại mật khẩu. Chuyển sang vai trò cư dân cần chọn căn hộ đang hoạt động. Đổi vai trò thu hồi xác minh số nhận OTP trước đó. Khóa thủ công có hiệu lực đến khi quản trị viên mở lại. Tài khoản bị khóa tạm thời sau 5 lần nhập sai tự mở lại sau 5 phút, hoặc có thể được quản trị viên mở khóa sớm.
 
 ## Thông tin quản lý
 
