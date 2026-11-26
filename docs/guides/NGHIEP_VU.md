@@ -39,7 +39,7 @@ Tầng nghiệp vụ kiểm tra quyền và hiệu lực của phiên đăng nh�
 | CSV | Xuất các dòng đang hiện trên bảng. Tệp UTF-8 có BOM và dòng `sep=,` để Excel mở đúng; số tiền để dạng số, không kèm ký hiệu tiền. Ghi đè thì có xác nhận trước. |
 | Tài khoản | Tên tài khoản nội bộ 3-64 ký tự, tên hiển thị 2-120 ký tự. Tài khoản mới cần email hoặc số điện thoại duy nhất để đăng nhập. Email chuẩn hóa chữ thường, số điện thoại Việt Nam chuẩn hóa về dạng 10 số. Mật khẩu ít nhất 8 ký tự, tối đa 72 byte UTF-8 và được băm bằng BCrypt. Đổi mật khẩu yêu cầu mật khẩu hiện tại và mật khẩu mới khác mật khẩu cũ. Cấp lại mật khẩu yêu cầu quản trị viên xác minh danh tính người dùng, nhập lại mật khẩu quản trị và xác nhận mật khẩu mới cho tài khoản khác đang hoạt động. |
 
-Trường `apartments.household_name` nhập dưới nhãn Người liên hệ nhưng lại hiện dưới nhãn Chủ hộ trên các bảng tài chính. Lưu nhân khẩu là chủ hộ thì hệ thống ghi tên này sang căn hộ; sửa căn hộ riêng có thể làm hai nguồn tên lệch nhau. Đây là R-05, cần thống nhất mô hình và nhãn trước khi nghiệm thu.
+Người liên hệ được quản lý trong hồ sơ căn hộ (`apartments.household_name`). Chủ hộ là nhân khẩu có quan hệ `HEAD`. Đổi chủ hộ trong hồ sơ cư dân giữ nguyên tên và số điện thoại liên hệ. Bảng kê, công nợ và lịch sử thu dùng mã căn và tên người liên hệ đã lưu khi phát hành, hoặc dùng hồ sơ hiện tại với chứng từ cũ chưa có thông tin này.
 
 ## Tính phí
 
@@ -54,7 +54,7 @@ Trường `apartments.household_name` nhập dưới nhãn Người liên hệ n
 | Theo hóa đơn (`EXTERNAL_BILL`) | Số tiền nhập trên hóa đơn nhà cung cấp của căn/kỳ |
 | Tự nguyện (`VOLUNTARY`) | Ghi số thực nhận, không phát hành công nợ |
 
-Phí định kỳ làm tròn đến đồng bằng `HALF_UP`. Phí theo số người/số xe bằng 0 khi số lượng bằng 0; khoản 0 đồng có trạng thái Đã thanh toán. Biến động thường trú/tạm trú/tạm vắng hiện chỉ lưu lịch sử, chưa dùng để cộng/trừ số người tính phí.
+Phí định kỳ làm tròn đến đồng bằng `HALF_UP`. Phí theo số người hoặc số xe bằng 0 khi số lượng bằng 0. Bảng kê giữ dòng 0 đồng với trạng thái Không phát sinh để đối chiếu cách tính. Các dòng này không được tính vào số khoản đã thu hoặc còn nợ. Biến động thường trú, tạm trú và tạm vắng hiện chỉ lưu lịch sử.
 
 Lúc phát hành, code lấy các căn có `active=TRUE` và các khoản thu có `active=TRUE`, `required=TRUE`. Cờ này độc lập với tình trạng căn hộ trống/đang ở/cho thuê. Hóa đơn tiện ích đã nhập cho tháng đó vẫn vào kỳ, kể cả khi các khoản phí định kỳ khác bị tắt.
 
@@ -79,9 +79,9 @@ Cách tính, số lượng, đơn giá, số tiền, mã căn và tên hộ củ
 
 1. Đăng nhập bằng tài khoản kế toán, chọn một khoản còn nợ trong Bảng kê phải thu.
 2. Nhập người nộp, ngày thu, số tiền nhận, hình thức và thông tin đối chiếu.
-3. Số cấn vào khoản thu bằng `min(số tiền nhận, số còn nợ)`. Phần còn lại lưu thành số dư nộp trước của căn hộ.
+3. Số cấn vào khoản thu bằng `min(số tiền nhận, số còn nợ)`. Khi nhập số tiền vượt dư nợ, kế toán xác nhận số tiền cấn và số dư nộp trước trước khi lưu. Nếu dư nợ đã thay đổi, mở lại phiếu để kiểm tra số mới.
 4. Một khoản thu nhiều lần được. Khoản đã đủ tiền không nhận thêm phiếu; chưa có màn hình nộp trước độc lập.
-5. Số đã thanh toán của khoản gồm phần cấn từ phiếu thu và phần cấn từ số dư. Trạng thái lần lượt là Chưa thu, Thu một phần hoặc Đã thanh toán.
+5. Số đã thanh toán của khoản gồm phần cấn từ phiếu thu và phần cấn từ số dư. Khoản có số tiền dương có trạng thái Chưa thu, Thu một phần hoặc Đã thanh toán. Khoản 0 đồng hiển thị Không phát sinh.
 6. Số dư tự động được dùng khi phát hành kỳ có tháng/năm sau kỳ nguồn của phiếu thu. Thứ tự xử lý theo danh sách khoản và bản ghi số dư; số dư phát sinh sau không phân bổ ngược vào kỳ đã phát hành.
 7. Trên màn hình công nợ, số dư nộp trước là số còn lại của hộ tại thời điểm xem, kể cả khi đang chọn kỳ cũ. Cột Đã thanh toán là số cấn vào kỳ đang chọn, không phải toàn bộ tiền mặt/chuyển khoản đã nhận.
 8. Phiếu thu lưu ngày thu do người dùng chọn; `paid_at` ghi ở đầu ngày. Đừng lấy giờ 00:00 đó làm bằng chứng về giờ nhận tiền thực tế.

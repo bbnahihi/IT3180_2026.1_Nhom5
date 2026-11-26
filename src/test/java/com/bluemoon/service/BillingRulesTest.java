@@ -36,7 +36,7 @@ class BillingRulesTest {
                 CalculationBasis.PER_RESIDENT, new BigDecimal("80"), new BigDecimal("6000"), 4));
         assertEquals(BigDecimal.ZERO, BillingRules.calculate(
                 CalculationBasis.PER_RESIDENT, new BigDecimal("80"), new BigDecimal("6000"), 0));
-        assertEquals(ChargeStatus.PAID, BillingRules.status(BigDecimal.ZERO, BigDecimal.ZERO));
+        assertEquals(ChargeStatus.NO_CHARGE, BillingRules.status(BigDecimal.ZERO, BigDecimal.ZERO));
         assertThrows(IllegalArgumentException.class, () -> BillingRules.calculate(
                 CalculationBasis.VOLUNTARY, BigDecimal.ONE, BigDecimal.ONE, 1));
     }

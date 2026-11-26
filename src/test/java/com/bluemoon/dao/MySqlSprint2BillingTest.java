@@ -162,7 +162,7 @@ class MySqlSprint2BillingTest {
         assertCharge(charge(may, TEST_APARTMENT, "Phí gửi xe máy"), CalculationBasis.PER_MOTORCYCLE,
                 1, 70_000, 70_000, ChargeStatus.UNPAID);
         assertCharge(charge(may, TEST_APARTMENT, "Phí gửi ô tô"), CalculationBasis.PER_CAR,
-                0, 1_200_000, 0, ChargeStatus.PAID);
+                0, 1_200_000, 0, ChargeStatus.NO_CHARGE);
         assertCharge(charge(april, TEST_APARTMENT, "Phí gửi xe máy"), CalculationBasis.PER_MOTORCYCLE,
                 2, 70_000, 140_000, ChargeStatus.UNPAID);
         assertCharge(charge(april, TEST_APARTMENT, "Phí gửi ô tô"), CalculationBasis.PER_CAR,
@@ -235,8 +235,14 @@ class MySqlSprint2BillingTest {
         assertTrue(charges.stream().allMatch(charge -> TEST_APARTMENT.equals(charge.apartmentCode())
                 && "QA Sprint 2".equals(charge.householdName())));
         assertTrue(collections.charges(otherResident, period.id(), "").isEmpty());
+        var debts = collections.debts(resident, period.id(), 30, 30, null);
+        assertEquals(1, debts.size());
+        assertEquals(TEST_APARTMENT, debts.getFirst().apartmentCode());
+        assertEquals("QA Sprint 2", debts.getFirst().householdName());
+        assertTrue(collections.debts(otherResident, period.id(), null, null, null).isEmpty());
         var summary = repository.dashboard(resident);
-        assertEquals(charges.size(), summary.openCharges() + summary.paidCharges());
+        assertEquals(charges.stream().filter(charge -> charge.amount().signum() > 0).count(),
+                summary.openCharges() + summary.paidCharges());
 
         var accountant = repository.findLoginCredential("le.thu.ngan").user();
         var payable = charges.stream().filter(charge -> charge.balance().signum() > 0).findFirst().orElseThrow();
@@ -246,6 +252,37 @@ class MySqlSprint2BillingTest {
         assertEquals(TEST_APARTMENT, payment.apartmentCode());
         assertEquals("QA Sprint 2", payment.householdName());
         assertTrue(collections.payments(otherResident, "QA-R04-IDENTITY").isEmpty());
+    }
+
+    @Test
+    void checksTheConfirmedBalanceBeforePostingAnOverpayment() throws Exception {
+        addApartment(TEST_APARTMENT);
+        var period = issue(YearMonth.of(2099, 6));
+        var accountant = repository.findLoginCredential("le.thu.ngan").user();
+        var payable = collections.charges(accountant, period.id(), TEST_APARTMENT).stream()
+                .filter(charge -> charge.balance().signum() > 0).findFirst().orElseThrow();
+        var paidOn = java.time.LocalDate.now();
+        var cash = com.bluemoon.model.Domain.PaymentMethod.CASH;
+        collections.recordPayment(accountant, payable.id(), BigDecimal.ONE, "QA", paidOn,
+                cash, "QA-BALANCE-INITIAL", null);
+        assertThrows(IllegalStateException.class, () -> collections.recordPayment(accountant, payable.id(),
+                payable.balance(), "QA", paidOn, cash, "QA-BALANCE-CONFIRM", null, payable.balance()));
+        assertTrue(collections.payments(accountant, "QA-BALANCE-CONFIRM").isEmpty());
+        var currentBalance = payable.balance().subtract(BigDecimal.ONE);
+        var receipt = collections.recordPayment(accountant, payable.id(), payable.balance(), "QA", paidOn,
+                cash, "QA-BALANCE-CONFIRM", null, currentBalance);
+        assertEquals(0, BigDecimal.ONE.compareTo(receipt.credit()));
+    }
+
+    @Test
+    void changingTheHeadPreservesTheApartmentContact() throws Exception {
+        long apartmentId = addApartment(TEST_APARTMENT);
+        var head = new com.bluemoon.model.Domain.Resident(null, apartmentId, "QA Chủ hộ",
+                java.time.LocalDate.of(1980, 1, 1), com.bluemoon.model.Domain.Gender.MALE,
+                null, com.bluemoon.model.Domain.HouseholdRelationship.HEAD, java.time.LocalDate.of(2020, 1, 1));
+        repository.saveResident(head, false);
+        assertEquals("QA Sprint 2", repository.listApartments().stream()
+                .filter(apartment -> apartment.id().equals(apartmentId)).findFirst().orElseThrow().householdName());
     }
 
     private long addApartment(String code) throws SQLException {
@@ -321,14 +358,19 @@ class MySqlSprint2BillingTest {
             connection.setAutoCommit(false);
             try {
                 for (long id : periods) {
+                    delete(connection, "DELETE cr FROM apartment_credits cr JOIN payments pm ON pm.id = cr.source_payment_id "
+                            + "JOIN charges c ON c.id = pm.charge_id WHERE c.billing_period_id = ? "
+                            + "AND pm.reference = 'QA-BALANCE-CONFIRM'", id);
                     delete(connection, "DELETE pm FROM payments pm JOIN charges c ON c.id = pm.charge_id "
-                            + "WHERE c.billing_period_id = ? AND pm.reference = 'QA-R04-IDENTITY'", id);
+                            + "WHERE c.billing_period_id = ? "
+                            + "AND pm.reference IN ('QA-R04-IDENTITY', 'QA-BALANCE-INITIAL', 'QA-BALANCE-CONFIRM')", id);
                     delete(connection, "DELETE FROM charges WHERE billing_period_id = ?", id);
                     delete(connection, "DELETE FROM billing_periods WHERE id = ?", id);
                 }
                 for (long id : apartments) {
                     delete(connection, "DELETE FROM utility_bills WHERE apartment_id = ?", id);
                     delete(connection, "DELETE FROM vehicles WHERE apartment_id = ?", id);
+                    delete(connection, "DELETE FROM residents WHERE apartment_id = ?", id);
                     delete(connection, "DELETE FROM apartments WHERE id = ?", id);
                 }
                 connection.commit();
