@@ -31,7 +31,8 @@
 - [x] **US-028-031:** Prove plate uniqueness and active vehicle counts; verify electrical/water/internet charges at issuance. Implement resident transfer submissions, accountant confirmation/rejection and scoped status. Test duplicate/concurrent confirmation and unchanged debt while pending.
 - [x] **US-002:** Add account lifecycle, session revocation and password reset history. Verify active and temporary locks, role changes and administrator/OTP resets on MySQL.
 - [x] **R-04:** Preserve apartment identity on issued charges and verify resident scoping after code reuse.
-- [ ] **Billing corrections:** Close outstanding validation and amount/proration gaps against confirmed rules.
+- [x] **Billing corrections:** Keep historical debt scoped by apartment ID, separate the apartment contact from the head of household, show zero-value rows as no charge, and require confirmation before saving an overpayment.
+- [ ] **RAW-011:** Reconcile the requested daily proration with the missing workbook criteria for eligible fees, move-in and move-out dates, and temporary absence.
 - [ ] **US-013-020 and US-014 extensions:** Delivery history and reminders, receipts and corrective transactions, QR and reconciliation. Verify side effects and retry behavior; distinguish external-provider dependencies.
 - [x] **US-025-026:** Expense ledger and monthly income, expense and debt report. Verify cash and recovered amounts against independent fixtures.
 - [x] **US-027 (exports):** Monthly Excel and PDF, plus annual PDF. Verify the exported totals by reopening each file.
