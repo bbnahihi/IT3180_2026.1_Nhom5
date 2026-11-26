@@ -4,7 +4,7 @@
 
 1. Mở ứng dụng và đăng nhập bằng email hoặc số điện thoại đã đăng ký.
 2. Database chưa có tài khoản thì tạo tài khoản quản trị theo hướng dẫn trên màn hình.
-3. Các mục ở thanh bên thay đổi theo vai trò. Xong việc thì **Đăng xuất**; muốn đổi mật khẩu thì chọn **Đổi mật khẩu**.
+3. Thanh bên nhóm các chức năng theo vai trò. Thanh trên hiển thị nhóm và trang đang mở. Xong việc thì chọn **Đăng xuất**. Muốn đổi mật khẩu thì chọn **Đổi mật khẩu**.
 
 Ứng dụng mẫu có sẵn tài khoản trong `database/demo-data.sql`, mật khẩu ban đầu ghi trong README gốc. Chỉ dùng với dữ liệu demo, và đổi mật khẩu nếu tiếp tục dùng.
 
@@ -37,8 +37,8 @@ Mỗi tháng chỉ phát hành được một kỳ, nên kiểm tra hồ sơ, đ
 
 ## Kế toán
 
-1. Mở **Bảng kê phải thu** hoặc **Công nợ** để tìm căn hộ và khoản còn phải thu.
-2. Chọn khoản cần thu, nhập người nộp, ngày thu, số tiền, hình thức thanh toán và mã đối chiếu.
+1. Trong nhóm **Tài chính**, mở **Thu nợ** để tìm các khoản còn nợ theo căn hộ hoặc kỳ thu.
+2. Bấm **Thu** ở dòng cần ghi nhận, rồi nhập người nộp, ngày thu, số tiền, hình thức thanh toán và mã đối chiếu.
 3. Kiểm tra lại rồi lưu. Tiền nhận nhiều hơn số còn nợ thì phần chênh được giữ làm số dư của căn hộ.
 4. Mở **Lịch sử thu** để đối chiếu phiếu đã ghi. Màn hình hỗ trợ in thông báo và xuất CSV.
 
@@ -50,7 +50,7 @@ Mở **Sổ chi phí** để ghi ngày chi, loại chi phí, nội dung và số
 
 - **Căn hộ của tôi** và **Cư dân trong hộ** hiện thông tin thuộc hộ của tài khoản đang đăng nhập.
 - **Bảng kê phải thu**, **Công nợ** và **Lịch sử thu** để theo dõi khoản cần nộp và khoản đã ghi nhận.
-- Khi khoản tiện ích còn nợ, chọn **Báo chuyển khoản** trong bảng kê. Chuyển tiền qua ngân hàng, rồi nhập tên, ngày, số tiền và mã giao dịch. Mở **Chuyển khoản của căn hộ** để theo dõi kết quả. Công nợ giảm sau khi kế toán xác nhận. Nếu báo cáo bị từ chối, xem lý do trước khi gửi lại.
+- Mở **Tài chính → Thanh toán** để xem các khoản tiện ích còn nợ của căn hộ, rồi chọn **Báo chuyển khoản**. Chuyển tiền qua ngân hàng, rồi nhập tên, ngày, số tiền và mã giao dịch. Mở **Chuyển khoản của căn hộ** để theo dõi kết quả. Công nợ giảm sau khi kế toán xác nhận. Nếu báo cáo bị từ chối, xem lý do trước khi gửi lại.
 - Mở **Yêu cầu cư dân** để gửi nội dung cần hỗ trợ và theo dõi trạng thái.
 
 ## In, xuất và xem số liệu

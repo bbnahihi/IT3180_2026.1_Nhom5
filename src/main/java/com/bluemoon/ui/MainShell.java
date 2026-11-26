@@ -30,6 +30,8 @@ final class MainShell extends BorderPane {
     private final Runnable logout;
     private final ToggleGroup navigation = new ToggleGroup();
     private final VBox navItems = new VBox(5);
+    private final Label location = Ui.label("", "navigation-location");
+    private String section = "";
 
     MainShell(AppServices services, AppUser user, Runnable logout) {
         this.services = services;
@@ -49,35 +51,46 @@ final class MainShell extends BorderPane {
         navItems.getStyleClass().add("sidebar-nav");
         sidebar.getChildren().add(brand);
         addNavigation("Tổng quan", () -> new DashboardView(services, user, () -> select("Kỳ thu")));
-        if (user.role() == Role.ADMIN) {
-            addNavigation("Căn hộ", () -> new ApartmentView(services, user));
-            addNavigation("Phương tiện", () -> new VehicleView(services, user));
-            addNavigation("Điện, nước, internet", () -> new UtilityView(services, user));
-            addNavigation("Yêu cầu cư dân", () -> new ResidentRequestView(services, user));
-            addNavigation("Cư dân", () -> new ResidentView(services, user));
-            addNavigation("Biến động cư trú", () -> new ResidenceChangeView(services, user));
-            addNavigation("Khoản thu", () -> new FeeView(services, user));
-            addNavigation("Đóng góp", () -> new ContributionView(services, user));
-            addNavigation("Tài khoản", () -> new AccountView(services, user));
-            addNavigation("Kỳ thu", () -> new BillingView(services, user, this::showCharges));
-            addNavigation("Báo cáo thu–chi", () -> new MonthlyReportView(services.reports(), user));
-        } else if (user.role() == Role.ACCOUNTANT) {
-            addNavigation("Cư dân", () -> new ResidentView(services, user));
-            addNavigation("Đóng góp", () -> new ContributionView(services, user));
-            addNavigation("Sổ chi phí", () -> new ExpenseView(services.expenses(), user));
-            addNavigation("Báo cáo thu–chi", () -> new MonthlyReportView(services.reports(), user));
-        } else {
-            addNavigation("Căn hộ của tôi", () -> new ApartmentView(services, user));
-            addNavigation("Cư dân trong hộ", () -> new ResidentView(services, user));
-            addNavigation("Yêu cầu cư dân", () -> new ResidentRequestView(services, user));
+        addSection("Tài chính");
+        switch (user.role()) {
+            case ADMIN -> {
+                addNavigation("Khoản thu", () -> new FeeView(services, user));
+                addNavigation("Kỳ thu", () -> new BillingView(services, user, this::showCharges));
+            }
+            case ACCOUNTANT -> addNavigation("Thu nợ", () -> new ChargesView(services, user, true));
+            case RESIDENT -> addNavigation("Thanh toán", () -> new ChargesView(services, user, true));
         }
         addNavigation("Công nợ", () -> new DebtView(services, user));
         addNavigation("Bảng kê phải thu", () -> new ChargesView(services, user));
         addNavigation("Lịch sử thu", () -> new TransactionsView(services, user));
         if (user.role() == Role.ACCOUNTANT) {
             addNavigation("Đối chiếu chuyển khoản", () -> new TransferView(services.transfers(), user));
+            addNavigation("Sổ chi phí", () -> new ExpenseView(services.expenses(), user));
         } else if (user.role() == Role.RESIDENT) {
             addNavigation("Chuyển khoản của căn hộ", () -> new TransferView(services.transfers(), user));
+        }
+        if (user.role() != Role.RESIDENT) {
+            addNavigation("Đóng góp", () -> new ContributionView(services, user));
+            addNavigation("Báo cáo thu–chi", () -> new MonthlyReportView(services.reports(), user));
+        }
+
+        addSection(user.role() == Role.RESIDENT ? "Hồ sơ căn hộ" : "Hồ sơ cư dân");
+        if (user.role() == Role.ADMIN) {
+            addNavigation("Căn hộ", () -> new ApartmentView(services, user));
+            addNavigation("Cư dân", () -> new ResidentView(services, user));
+            addNavigation("Biến động cư trú", () -> new ResidenceChangeView(services, user));
+            addSection("Vận hành");
+            addNavigation("Phương tiện", () -> new VehicleView(services, user));
+            addNavigation("Điện, nước, internet", () -> new UtilityView(services, user));
+            addNavigation("Yêu cầu cư dân", () -> new ResidentRequestView(services, user));
+            addSection("Quản trị");
+            addNavigation("Tài khoản", () -> new AccountView(services, user));
+        } else if (user.role() == Role.ACCOUNTANT) {
+            addNavigation("Cư dân", () -> new ResidentView(services, user));
+        } else {
+            addNavigation("Căn hộ của tôi", () -> new ApartmentView(services, user));
+            addNavigation("Cư dân trong hộ", () -> new ResidentView(services, user));
+            addNavigation("Yêu cầu cư dân", () -> new ResidentRequestView(services, user));
         }
         ScrollPane navScroll = new ScrollPane(navItems);
         navScroll.setFitToWidth(true);
@@ -97,7 +110,7 @@ final class MainShell extends BorderPane {
         changePassword.setOnAction(event -> changePassword());
         var signOut = Ui.button("Đăng xuất", false);
         signOut.setOnAction(event -> logout.run());
-        HBox bar = new HBox(12, spacer, changePassword, signOut);
+        HBox bar = new HBox(12, location, spacer, changePassword, signOut);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.getStyleClass().add("app-topbar");
         return bar;
@@ -155,29 +168,39 @@ final class MainShell extends BorderPane {
         GridPane.setHgrow(field, Priority.ALWAYS);
     }
 
+    private void addSection(String title) {
+        section = title;
+        navItems.getChildren().add(Ui.label(title, "sidebar-section"));
+    }
+
     private void addNavigation(String title, Supplier<Node> page) {
+        String path = section.isEmpty() ? title : section + " / " + title;
         ToggleButton button = new ToggleButton(title);
         button.setToggleGroup(navigation);
         button.setMaxWidth(Double.MAX_VALUE);
         button.getStyleClass().add("nav-button");
-        button.setOnAction(event -> setCenter(page.get()));
-        button.setUserData(title);
-        navItems.getChildren().add(button);
-        if ("Tổng quan".equals(title)) {
+        button.selectedProperty().addListener((observable, previous, selected) -> {
+            if (selected) location.setText(path);
+        });
+        button.setOnAction(event -> {
             button.setSelected(true);
             setCenter(page.get());
-        }
+        });
+        navItems.getChildren().add(button);
+        if ("Tổng quan".equals(title)) button.fire();
     }
 
-    private void select(String label) {
-        navItems.getChildren().stream().filter(ToggleButton.class::isInstance).map(ToggleButton.class::cast)
-                .filter(button -> label.equals(button.getUserData())).findFirst().ifPresent(ToggleButton::fire);
+    private java.util.Optional<ToggleButton> navigationButton(String title) {
+        return navigation.getToggles().stream().map(ToggleButton.class::cast)
+                .filter(button -> title.equals(button.getText())).findFirst();
+    }
+
+    private void select(String title) {
+        navigationButton(title).ifPresent(ToggleButton::fire);
     }
 
     private void showCharges(long periodId) {
         setCenter(new ChargesView(services, user, periodId));
-        navItems.getChildren().stream().filter(ToggleButton.class::isInstance).map(ToggleButton.class::cast)
-                .filter(button -> "Bảng kê phải thu".equals(button.getUserData()))
-                .findFirst().ifPresent(button -> button.setSelected(true));
+        navigationButton("Bảng kê phải thu").ifPresent(button -> button.setSelected(true));
     }
 }

@@ -35,6 +35,7 @@ final class ChargesView extends VBox {
     private final AppServices services;
     private final AppUser user;
     private final Long initialPeriodId;
+    private final boolean paymentPage;
     private final ComboBox<String> periodFilter = new ComboBox<>();
     private final Map<String, Long> periodIds = new HashMap<>();
     private final javafx.scene.control.TextField search = Ui.textField("Tìm mã căn, chủ hộ, khoản thu");
@@ -47,9 +48,18 @@ final class ChargesView extends VBox {
     }
 
     ChargesView(AppServices services, AppUser user, Long initialPeriodId) {
+        this(services, user, initialPeriodId, false);
+    }
+
+    ChargesView(AppServices services, AppUser user, boolean paymentPage) {
+        this(services, user, null, paymentPage);
+    }
+
+    private ChargesView(AppServices services, AppUser user, Long initialPeriodId, boolean paymentPage) {
         this.services = services;
         this.user = user;
         this.initialPeriodId = initialPeriodId;
+        this.paymentPage = paymentPage;
         setSpacing(18);
         setPadding(new Insets(28, 32, 32, 32));
         getStyleClass().add("page");
@@ -65,8 +75,24 @@ final class ChargesView extends VBox {
         table.setPlaceholder(new Label("Không có khoản phải thu phù hợp."));
         periodFilter.valueProperty().addListener((observable, oldValue, value) ->
                 printAll.setDisable(value == null || periodIds.get(value) == null));
-        getChildren().addAll(Ui.pageHeader("Bảng kê phải thu", ""),
-                Ui.toolbar(periodFilter, search, refresh, printAll, exportCsv), table);
+        String title = "Bảng kê phải thu";
+        String description = "";
+        search.setAccessibleText("Tìm mã căn, chủ hộ hoặc khoản thu");
+        var toolbar = Ui.toolbar(periodFilter, search, refresh);
+        if (paymentPage) {
+            search.setPromptText("Tìm khoản thu");
+            if (user.role() == Role.RESIDENT) {
+                title = "Thanh toán";
+                description = "Chọn khoản tiện ích còn nợ để báo chuyển khoản.";
+            } else {
+                title = "Thu nợ";
+                description = "Tìm các khoản còn nợ và ghi nhận phiếu thu.";
+            }
+            table.setPlaceholder(new Label("Không có khoản còn nợ phù hợp."));
+        } else {
+            toolbar.getChildren().addAll(printAll, exportCsv);
+        }
+        getChildren().addAll(Ui.pageHeader(title, description), toolbar, table);
         VBox.setVgrow(table, Priority.ALWAYS);
         configureTable();
         loadPeriods();
@@ -78,45 +104,54 @@ final class ChargesView extends VBox {
         table.getColumns().add(column("Căn hộ", ChargeSummary::apartmentCode));
         table.getColumns().add(column("Khoản thu", ChargeSummary::feeName));
         table.getColumns().add(column("Kỳ", ChargeSummary::period));
-        table.getColumns().add(column("Cách tính", ChargesView::formula));
-        table.getColumns().add(column("Phải thu", charge -> Ui.money(charge.amount())));
-        table.getColumns().add(column("Đã thanh toán", charge -> Ui.money(charge.paid())));
+        if (!paymentPage) {
+            table.getColumns().add(column("Cách tính", ChargesView::formula));
+            table.getColumns().add(column("Phải thu", charge -> Ui.money(charge.amount())));
+            table.getColumns().add(column("Đã thanh toán", charge -> Ui.money(charge.paid())));
+        }
         table.getColumns().add(column("Còn nợ", charge -> Ui.money(charge.balance())));
-        TableColumn<ChargeSummary, String> status = column("Trạng thái", charge -> status(charge.status()));
-        status.setCellFactory(column -> new TableCell<>() {
-            @Override protected void updateItem(String value, boolean empty) {
-                super.updateItem(value, empty);
-                setText(empty ? null : value);
-                getStyleClass().removeAll("status-paid", "status-partial", "status-unpaid");
-                if (empty) return;
-                ChargeSummary item = getTableRow() == null ? null : getTableRow().getItem();
-                if (item != null) getStyleClass().add(switch (item.status()) {
-                    case PAID -> "status-paid";
-                    case PARTIALLY_PAID -> "status-partial";
-                    case UNPAID -> "status-unpaid";
-                });
-            }
-        });
-        table.getColumns().add(status);
+        if (!paymentPage) {
+            TableColumn<ChargeSummary, String> status = column("Trạng thái", charge -> status(charge.status()));
+            status.setCellFactory(column -> new TableCell<>() {
+                @Override protected void updateItem(String value, boolean empty) {
+                    super.updateItem(value, empty);
+                    setText(empty ? null : value);
+                    getStyleClass().removeAll("status-paid", "status-partial", "status-unpaid");
+                    if (empty) return;
+                    ChargeSummary item = getTableRow() == null ? null : getTableRow().getItem();
+                    if (item != null) getStyleClass().add(switch (item.status()) {
+                        case PAID -> "status-paid";
+                        case PARTIALLY_PAID -> "status-partial";
+                        case UNPAID -> "status-unpaid";
+                    });
+                }
+            });
+            table.getColumns().add(status);
+        }
         table.getColumns().add(column("Hạn nộp", charge -> Ui.date(charge.dueDate())));
         var actions = Ui.<ChargeSummary>actionColumn("Thao tác", charge -> {
             Button statement = Ui.button("Bảng kê", false);
             statement.setOnAction(event -> showStatement(charge));
-            Button printNotice = Ui.button("In", false);
-            printNotice.setOnAction(event -> printNotice(charge));
-            if (user.role() == Role.RESIDENT && charge.basis() == CalculationBasis.EXTERNAL_BILL
-                    && charge.balance().signum() > 0) {
+            HBox buttons = new HBox(8, statement);
+            if (!paymentPage) {
+                Button printNotice = Ui.button("In", false);
+                printNotice.setOnAction(event -> printNotice(charge));
+                buttons.getChildren().add(printNotice);
+            }
+            if (user.role() == Role.RESIDENT && payableUtility(charge)) {
                 Button transfer = Ui.button("Báo chuyển khoản", true);
                 transfer.setOnAction(event -> TransferView.submit(getScene().getWindow(), services.transfers(), user, charge));
-                return new HBox(8, statement, printNotice, transfer);
+                buttons.getChildren().add(transfer);
+            } else if (user.role() == Role.ACCOUNTANT) {
+                Button pay = Ui.button("Thu", true);
+                pay.setDisable(charge.status() == ChargeStatus.PAID);
+                pay.setOnAction(event -> recordPayment(charge));
+                buttons.getChildren().add(pay);
             }
-            if (user.role() != Role.ACCOUNTANT) return new HBox(8, statement, printNotice);
-            Button pay = Ui.button("Thu", true);
-            pay.setDisable(charge.status() == ChargeStatus.PAID);
-            pay.setOnAction(event -> recordPayment(charge));
-            return new HBox(8, statement, printNotice, pay);
+            return buttons;
         });
         if (user.role() == Role.RESIDENT) actions.setMinWidth(250);
+        else if (paymentPage) actions.setMinWidth(165);
         table.getColumns().add(actions);
         table.setSelectionModel(null);
     }
@@ -143,11 +178,20 @@ final class ChargesView extends VBox {
     private void load() {
         try {
             Long periodId = periodIds.get(periodFilter.getValue());
-            table.getItems().setAll(services.collections().charges(user, periodId, search.getText()));
+            var charges = services.collections().charges(user, periodId, search.getText());
+            if (paymentPage) {
+                charges = charges.stream().filter(charge -> user.role() == Role.RESIDENT
+                        ? payableUtility(charge) : charge.balance().signum() > 0).toList();
+            }
+            table.getItems().setAll(charges);
             exportCsv.setDisable(table.getItems().isEmpty());
         } catch (SQLException exception) {
             Ui.error("Không tải được bảng kê", exception);
         }
+    }
+
+    private static boolean payableUtility(ChargeSummary charge) {
+        return charge.basis() == CalculationBasis.EXTERNAL_BILL && charge.balance().signum() > 0;
     }
 
     private void exportVisibleRows() {

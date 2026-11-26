@@ -33,6 +33,12 @@
 .sidebar-scroll > .scroll-bar:vertical { -fx-background-color: transparent; -fx-pref-width: 8px; }
 .sidebar-scroll > .scroll-bar:vertical .thumb { -fx-background-color: #4865a6; -fx-background-radius: 8px; }
 .sidebar-nav { -fx-spacing: 4px; }
+.sidebar-section {
+    -fx-padding: 12px 12px 2px 12px;
+    -fx-text-fill: #b6c5ef;
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+}
 .nav-button {
     -fx-background-color: transparent;
     -fx-background-radius: 8px;
@@ -56,6 +62,7 @@
     -fx-border-color: transparent transparent #e5e9f2 transparent;
     -fx-padding: 14px 24px;
 }
+.navigation-location { -fx-text-fill: #344054; -fx-font-weight: 600; }
 .page { -fx-padding: 28px 32px 32px 32px; }
 .page-title { -fx-text-fill: #172033; -fx-font-size: 25px; -fx-font-weight: 700; }
 .page-subtitle, .summary-label, .muted { -fx-text-fill: #667085; }
