@@ -79,6 +79,10 @@ $env:BLUEMOON_DB_PASSWORD = 'mat-khau-cua-ban'
 
 Để dùng MySQL riêng, tạo database và cấp quyền cho user trước, sau đó đặt các biến trên trong cùng cửa sổ PowerShell chạy ứng dụng. Thay biến kết nối không đổi mật khẩu của MySQL trong Docker.
 
+### VietQR chuyển khoản tiện ích
+
+Đặt `BLUEMOON_BANK_NAME`, `BLUEMOON_BANK_HOLDER`, `BLUEMOON_BANK_ACCOUNT` và `BLUEMOON_BANK_BIN` trong môi trường chạy ứng dụng. Dùng tài khoản nhận tiền của ban quản trị và BIN sáu chữ số do ngân hàng công bố. BlueMoon tạo QR trên máy và điền mã khoản thu `BM` kèm ID để đối chiếu. Khi chưa cấu hình đủ, cư dân vẫn có thể báo một giao dịch đã chuyển qua ngân hàng.
+
 ## Kiểm tra và tài liệu
 
 Xem [mục lục tài liệu](docs/README.md) để tìm hướng dẫn, kiểm thử và sơ đồ hệ thống.
@@ -104,4 +108,4 @@ Các tài liệu hay dùng:
 
 Chi tiết từng file nằm trong [mục lục tài liệu](docs/README.md).
 
-Các điểm còn mở gồm thông tin hộ trên chứng từ cũ (R-04), đồng bộ tên chủ hộ (R-05) và độ trễ khi truy cập MySQL (R-06). Chống gửi trùng (R-02) dựa vào mã giao dịch; thử lại thì giữ nguyên mã. Chi tiết tại [đối chiếu yêu cầu](docs/qa/SPRINT1_COVERAGE_REVIEW.md).
+Chứng từ mới dùng mã căn và tên người liên hệ đã lưu lúc phát hành (R-04, R-05). Chứng từ cũ thiếu dữ liệu này dùng hồ sơ hiện tại. Độ trễ khi truy cập MySQL vẫn là mục theo dõi R-06. Chống gửi trùng (R-02) dựa vào mã giao dịch ngân hàng. Chi tiết tại [đối chiếu yêu cầu](docs/qa/SPRINT1_COVERAGE_REVIEW.md).

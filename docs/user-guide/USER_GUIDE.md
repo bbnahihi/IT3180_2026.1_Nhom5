@@ -50,7 +50,8 @@ Mở **Sổ chi phí** để ghi ngày chi, loại chi phí, nội dung và số
 
 - **Căn hộ của tôi** và **Cư dân trong hộ** hiện thông tin thuộc hộ của tài khoản đang đăng nhập.
 - **Bảng kê phải thu**, **Công nợ** và **Lịch sử thu** để theo dõi khoản cần nộp và khoản đã ghi nhận.
-- Mở **Tài chính → Thanh toán** để xem các khoản tiện ích còn nợ của căn hộ, rồi chọn **Báo chuyển khoản**. Chuyển tiền qua ngân hàng, rồi nhập tên, ngày, số tiền và mã giao dịch. Mở **Chuyển khoản của căn hộ** để theo dõi kết quả. Công nợ giảm sau khi kế toán xác nhận. Nếu báo cáo bị từ chối, xem lý do trước khi gửi lại.
+- Mở **Tài chính → Thanh toán** để xem các khoản tiện ích còn nợ, rồi chọn **Báo chuyển khoản**. Khi có nút **Xem mã QR**, quét bằng ứng dụng ngân hàng để điền số tiền còn nợ và nội dung của khoản đang xem. Kiểm tra tên người nhận, số tài khoản và số tiền trước khi chuyển.
+- Sau khi chuyển tiền, nhập tên người chuyển, ngày, số tiền và mã giao dịch do ngân hàng cấp. Mở **Chuyển khoản của căn hộ** để theo dõi kết quả. Công nợ giảm sau khi kế toán xác nhận. Nếu báo cáo bị từ chối, xem lý do trước khi gửi lại.
 - Mở **Yêu cầu cư dân** để gửi nội dung cần hỗ trợ và theo dõi trạng thái.
 
 ## In, xuất và xem số liệu

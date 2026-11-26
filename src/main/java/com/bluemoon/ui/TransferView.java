@@ -1,5 +1,6 @@
 package com.bluemoon.ui;
 
+import com.google.zxing.WriterException;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.ChargeSummary;
 import com.bluemoon.model.Domain.Role;
@@ -8,6 +9,7 @@ import com.bluemoon.model.TransferSubmission.Status;
 import com.bluemoon.service.TransferService;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Insets;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
@@ -19,6 +21,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextInputControl;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -103,10 +106,16 @@ final class TransferView extends VBox {
         Label bank = Ui.label(FeeNoticePrinter.bankInformation(), "muted");
         bank.setWrapText(true);
         dialog.getDialogPane().setPrefWidth(500);
-        dialog.getDialogPane().setContent(new VBox(10, bank,
-                Ui.label("Nội dung chuyển khoản " + FeeNoticePrinter.transferDescription(charge), "muted"), instructions,
-                field("Tên người chuyển", payer), field("Số tiền đã chuyển (VND)", amount), new HBox(12, dateLabel, date),
-                field("Mã giao dịch ngân hàng", reference), error));
+        VBox content = new VBox(10, bank,
+                Ui.label("Nội dung chuyển khoản " + PaymentQr.reference(charge.id()), "muted"));
+        PaymentQr.configured().filter(qr -> PaymentQr.supportsAmount(charge.balance())).ifPresent(qr -> {
+            Button showQr = Ui.button("Xem mã QR", false);
+            showQr.setOnAction(event -> showPaymentQr(dialog.getDialogPane().getScene().getWindow(), charge, qr));
+            content.getChildren().add(showQr);
+        });
+        content.getChildren().addAll(instructions, field("Tên người chuyển", payer), field("Số tiền đã chuyển (VND)", amount),
+                new HBox(12, dateLabel, date), field("Mã giao dịch ngân hàng", reference), error);
+        dialog.getDialogPane().setContent(content);
         dialog.getDialogPane().lookupButton(send).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
             try {
                 String value = amount.getText().strip();
@@ -123,6 +132,32 @@ final class TransferView extends VBox {
         if (dialog.showAndWait().filter(send::equals).isPresent()) {
             Ui.info("Đã gửi đối chiếu", "Xem trạng thái trong mục Chuyển khoản của căn hộ.");
         }
+    }
+
+    private static void showPaymentQr(Window owner, ChargeSummary charge, PaymentQr qr) {
+        ImageView image = new ImageView();
+        try {
+            image.setImage(qr.image(charge.id(), charge.balance()));
+        } catch (WriterException exception) {
+            Ui.error("Không tạo được mã QR", exception);
+            return;
+        }
+        image.setAccessibleText("Mã QR chuyển khoản " + PaymentQr.reference(charge.id()));
+        Label recipient = new Label(FeeNoticePrinter.bankInformation());
+        recipient.setWrapText(true);
+        Label transfer = new Label(Ui.money(charge.balance()) + " · Nội dung " + PaymentQr.reference(charge.id()));
+        Label instructions = new Label("Quét bằng ứng dụng ngân hàng rồi kiểm tra người nhận và số tiền trước khi chuyển.");
+        instructions.setWrapText(true);
+        ButtonType close = new ButtonType("Đóng", ButtonBar.ButtonData.CANCEL_CLOSE);
+        Alert dialog = new Alert(Alert.AlertType.NONE, "", close);
+        dialog.initOwner(owner);
+        dialog.setTitle("Mã QR chuyển khoản");
+        dialog.setHeaderText(charge.apartmentCode() + " · " + charge.feeName() + " · " + charge.period());
+        VBox content = new VBox(10, image, recipient, transfer, instructions);
+        content.setAlignment(javafx.geometry.Pos.CENTER);
+        dialog.getDialogPane().setPrefWidth(420);
+        dialog.getDialogPane().setContent(content);
+        dialog.showAndWait();
     }
 
     private void load() {

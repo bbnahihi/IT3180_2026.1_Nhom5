@@ -33,7 +33,8 @@
 - [x] **R-04:** Preserve apartment identity on issued charges and verify resident scoping after code reuse.
 - [x] **Billing corrections:** Keep historical debt scoped by apartment ID, separate the apartment contact from the head of household, show zero-value rows as no charge, and require confirmation before saving an overpayment.
 - [ ] **RAW-011:** Reconcile the requested daily proration with the missing workbook criteria for eligible fees, move-in and move-out dates, and temporary absence.
-- [ ] **US-013-020 and US-014 extensions:** Delivery history and reminders, receipts and corrective transactions, QR and reconciliation. Verify side effects and retry behavior; distinguish external-provider dependencies.
+- [x] **US-015:** Generate VietQR for an individual unpaid utility charge, with a stable transfer description and the configured beneficiary.
+- [ ] **US-013, US-016-020 and US-014 extensions:** Delivery history and reminders, receipts and corrective transactions, and bank reconciliation. Verify side effects and retry behavior and identify external-provider dependencies.
 - [x] **US-025-026:** Expense ledger and monthly income, expense and debt report. Verify cash and recovered amounts against independent fixtures.
 - [x] **US-027 (exports):** Monthly Excel and PDF, plus annual PDF. Verify the exported totals by reopening each file.
 - [ ] **US-027 (electronic seal):** Verify annual PDF signing with an approved certificate configuration.
