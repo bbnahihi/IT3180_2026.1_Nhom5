@@ -44,9 +44,9 @@ public final class CollectionService {
                 || (floorFrom != null && floorTo != null && floorFrom > floorTo)) {
             throw new IllegalArgumentException("Khoảng tầng phải nằm trong tầng 1 đến 30 và có thứ tự hợp lệ.");
         }
-        String apartmentCode = residentApartmentCode(user);
-        return repository.listHouseholdDebts(periodId).stream()
-                .filter(debt -> apartmentCode == null || apartmentCode.equals(debt.apartmentCode()))
+        Long apartmentId = user.role() == Role.RESIDENT ? user.apartmentId() : null;
+        if (user.role() == Role.RESIDENT && apartmentId == null) return List.of();
+        return repository.listHouseholdDebts(periodId, apartmentId).stream()
                 .filter(debt -> floorFrom == null || debt.floor() >= floorFrom)
                 .filter(debt -> floorTo == null || debt.floor() <= floorTo)
                 .filter(debt -> status == null || debt.status() == status)
@@ -56,6 +56,12 @@ public final class CollectionService {
     public PaymentReceipt recordPayment(AppUser user, long chargeId, BigDecimal amount, String payerName,
                                         LocalDate paidOn, PaymentMethod method, String reference, String note)
             throws SQLException {
+        return recordPayment(user, chargeId, amount, payerName, paidOn, method, reference, note, null);
+    }
+
+    public PaymentReceipt recordPayment(AppUser user, long chargeId, BigDecimal amount, String payerName,
+                                        LocalDate paidOn, PaymentMethod method, String reference, String note,
+                                        BigDecimal expectedBalance) throws SQLException {
         AccessRules.requireRole(user, Role.ACCOUNTANT);
         String payer = payerName == null ? "" : payerName.strip().replaceAll("\\s+", " ");
         if (payer.isEmpty() || payer.length() > 50) {
@@ -72,7 +78,8 @@ public final class CollectionService {
         if (note != null && note.length() > 500) {
             throw new IllegalArgumentException("Ghi chú không được quá 500 ký tự.");
         }
-        return repository.recordPayment(chargeId, amount, payer, paidOn, method, paymentReference, note, user.id());
+        return repository.recordPayment(chargeId, amount, payer, paidOn, method, paymentReference, note,
+                user.id(), expectedBalance);
     }
 
     public List<PaymentRecord> payments(AppUser user, String search) throws SQLException {
@@ -80,14 +87,5 @@ public final class CollectionService {
         if (user.role() != Role.RESIDENT) return repository.listPayments(search);
         if (user.apartmentId() == null) return List.of();
         return repository.listPayments(search, user.apartmentId());
-    }
-
-    private String residentApartmentCode(AppUser user) throws SQLException {
-        if (user.role() != Role.RESIDENT) return null;
-        if (user.apartmentId() == null) return "";
-        return repository.listApartments().stream()
-                .filter(apartment -> apartment.id().equals(user.apartmentId()))
-                .map(apartment -> apartment.code())
-                .findFirst().orElse("");
     }
 }

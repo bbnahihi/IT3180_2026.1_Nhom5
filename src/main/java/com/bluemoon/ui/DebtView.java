@@ -43,7 +43,7 @@ final class DebtView extends VBox {
         getStyleClass().add("page");
         periodFilter.setPromptText("Chọn kỳ thu");
         periodFilter.getStyleClass().add("form-field");
-        statusFilter.getItems().setAll("Tất cả trạng thái", "Còn nợ", "Chưa đóng", "Đóng thiếu", "Đã đóng đủ");
+        statusFilter.getItems().setAll("Tất cả trạng thái", "Còn nợ", "Chưa đóng", "Đóng thiếu", "Đã đóng đủ", "Không phát sinh");
         statusFilter.setValue("Tất cả trạng thái");
         statusFilter.getStyleClass().add("form-field");
         var filter = Ui.button("Lọc công nợ", true);
@@ -66,7 +66,7 @@ final class DebtView extends VBox {
     private void configureTable() {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Căn hộ", HouseholdDebt::apartmentCode));
-        table.getColumns().add(column("Chủ hộ", HouseholdDebt::householdName));
+        table.getColumns().add(column("Người liên hệ", HouseholdDebt::householdName));
         table.getColumns().add(column("Tầng", row -> Integer.toString(row.floor())));
         table.getColumns().add(column("Diện tích", row -> row.areaM2().stripTrailingZeros().toPlainString() + " m²"));
         table.getColumns().add(column("Nhân khẩu", row -> Integer.toString(row.residentCount())));
@@ -119,12 +119,13 @@ final class DebtView extends VBox {
         BigDecimal paid = sum(debts, HouseholdDebt::paid);
         BigDecimal balance = sum(debts, HouseholdDebt::balance);
         long complete = debts.stream().filter(row -> row.status() == ChargeStatus.PAID).count();
-        BigDecimal rate = debts.isEmpty() ? BigDecimal.ZERO : totalDue.signum() == 0 ? new BigDecimal("100")
-                : paid.multiply(BigDecimal.valueOf(100)).divide(totalDue, 1, RoundingMode.HALF_UP);
+        long billed = debts.stream().filter(row -> row.totalDue().signum() > 0).count();
+        String rate = totalDue.signum() == 0 ? "" : " · "
+                + paid.multiply(BigDecimal.valueOf(100)).divide(totalDue, 1, RoundingMode.HALF_UP).toPlainString() + "%";
         setMetric(0, "Tổng phải thu", Ui.money(totalDue), "");
-        setMetric(1, "Đã thanh toán", Ui.money(paid) + " · " + rate.toPlainString() + "%", "summary-accent");
+        setMetric(1, "Đã thanh toán", Ui.money(paid) + rate, "summary-accent");
         setMetric(2, "Còn nợ", Ui.money(balance), "summary-warn");
-        setMetric(3, "Hộ đã hoàn tất", complete + "/" + debts.size(), "");
+        setMetric(3, "Hộ đã hoàn tất", complete + "/" + billed, "");
         footer.setText(debts.stream().filter(row -> row.balance().signum() > 0).count()
                 + " hộ còn nợ · Tổng số dư " + Ui.money(balance));
     }
@@ -139,6 +140,7 @@ final class DebtView extends VBox {
             case "Chưa đóng" -> ChargeStatus.UNPAID;
             case "Đóng thiếu" -> ChargeStatus.PARTIALLY_PAID;
             case "Đã đóng đủ" -> ChargeStatus.PAID;
+            case "Không phát sinh" -> ChargeStatus.NO_CHARGE;
             default -> null;
         };
     }
@@ -173,6 +175,7 @@ final class DebtView extends VBox {
 
     private static String status(ChargeStatus status) {
         return switch (status) {
+            case NO_CHARGE -> "Không phát sinh";
             case UNPAID -> "Chưa đóng";
             case PARTIALLY_PAID -> "Đóng thiếu";
             case PAID -> "Đã đóng đủ";

@@ -781,14 +781,6 @@ public final class AppRepository {
                         if (update.executeUpdate() != 1) throw new SQLException("Không tìm thấy nhân khẩu cần cập nhật.");
                     }
                 }
-                if (resident.relationship() == HouseholdRelationship.HEAD) {
-                    try (PreparedStatement updateHousehold = connection.prepareStatement(
-                            "UPDATE apartments SET household_name = ? WHERE id = ?")) {
-                        updateHousehold.setString(1, resident.fullName());
-                        updateHousehold.setLong(2, resident.apartmentId());
-                        updateHousehold.executeUpdate();
-                    }
-                }
                 connection.commit();
             } catch (SQLException | RuntimeException exception) {
                 connection.rollback();
@@ -1237,6 +1229,10 @@ public final class AppRepository {
     }
 
     public List<HouseholdDebt> listHouseholdDebts(long periodId) throws SQLException {
+        return listHouseholdDebts(periodId, null);
+    }
+
+    public List<HouseholdDebt> listHouseholdDebts(long periodId, Long apartmentId) throws SQLException {
         String sql = """
                 WITH charge_activity AS (
                     SELECT charge_id, SUM(paid) AS paid, MAX(last_paid) AS last_paid
@@ -1252,26 +1248,30 @@ public final class AppRepository {
                     FROM apartment_credits GROUP BY apartment_id
                 ), resident_counts AS (
                     SELECT apartment_id, COUNT(*) AS resident_count FROM residents GROUP BY apartment_id
+                ), debts AS (
+                    SELECT COALESCE(MAX(c.apartment_code_snapshot), MAX(a.code)) AS code,
+                           COALESCE(MAX(c.household_name_snapshot), MAX(a.household_name)) AS household_name,
+                           MAX(a.area_m2) AS area_m2, MAX(COALESCE(r.resident_count, 0)) AS resident_count,
+                           SUM(c.amount) AS total_due, SUM(COALESCE(p.paid, 0)) AS paid,
+                           MAX(COALESCE(cr.credit_balance, 0)) AS credit_balance, MAX(p.last_paid) AS last_paid
+                    FROM charges c
+                    JOIN apartments a ON a.id = c.apartment_id
+                    LEFT JOIN charge_activity p ON p.charge_id = c.id
+                    LEFT JOIN credit_balances cr ON cr.apartment_id = a.id
+                    LEFT JOIN resident_counts r ON r.apartment_id = a.id
+                    WHERE c.billing_period_id = ? AND (? IS NULL OR a.id = ?)
+                    GROUP BY a.id
                 )
-                SELECT a.id, MAX(a.code) AS code, MAX(a.household_name) AS household_name,
-                       MAX(a.area_m2) AS area_m2,
-                       MAX(CASE WHEN a.code REGEXP '^[A-Z][0-9]{3,4}$'
-                                THEN CAST(SUBSTRING(a.code, 2, CHAR_LENGTH(a.code) - 3) AS UNSIGNED)
-                                ELSE 0 END) AS floor,
-                       MAX(COALESCE(r.resident_count, 0)) AS resident_count,
-                       SUM(c.amount) AS total_due, SUM(COALESCE(p.paid, 0)) AS paid,
-                       MAX(COALESCE(cr.credit_balance, 0)) AS credit_balance, MAX(p.last_paid) AS last_paid
-                FROM charges c
-                JOIN apartments a ON a.id = c.apartment_id
-                LEFT JOIN charge_activity p ON p.charge_id = c.id
-                LEFT JOIN credit_balances cr ON cr.apartment_id = a.id
-                LEFT JOIN resident_counts r ON r.apartment_id = a.id
-                WHERE c.billing_period_id = ?
-                GROUP BY a.id ORDER BY code
+                SELECT debts.*, CASE WHEN code REGEXP '^[A-Z][0-9]{3,4}$'
+                                     THEN CAST(SUBSTRING(code, 2, CHAR_LENGTH(code) - 3) AS UNSIGNED)
+                                     ELSE 0 END AS floor
+                FROM debts ORDER BY code
                 """;
         List<HouseholdDebt> debts = new ArrayList<>();
         try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
             query.setLong(1, periodId);
+            query.setObject(2, apartmentId, java.sql.Types.BIGINT);
+            query.setObject(3, apartmentId, java.sql.Types.BIGINT);
             try (ResultSet result = query.executeQuery()) {
                 while (result.next()) {
                     BigDecimal totalDue = result.getBigDecimal("total_due");
@@ -1289,13 +1289,14 @@ public final class AppRepository {
     }
 
     public PaymentReceipt recordPayment(long chargeId, BigDecimal amount, String payerName, LocalDate paidOn,
-                                        PaymentMethod method, String reference, String note, long userId) throws SQLException {
+                                        PaymentMethod method, String reference, String note, long userId,
+                                        BigDecimal expectedBalance) throws SQLException {
         String paymentReference = reference == null ? "" : reference.strip();
         if (paymentReference.isEmpty() || paymentReference.length() > 120) {
             throw new IllegalArgumentException("Mã giao dịch phải có từ 1 đến 120 ký tự.");
         }
         return inPaymentTransaction(database, connection -> postPayment(connection, chargeId, amount,
-                payerName, paidOn, method, paymentReference, note, userId).receipt());
+                payerName, paidOn, method, paymentReference, note, userId, expectedBalance).receipt());
     }
 
     static <T> T inPaymentTransaction(Database database, PaymentTransaction<T> action) throws SQLException {
@@ -1343,7 +1344,7 @@ public final class AppRepository {
 
     static PostedPayment postPayment(Connection connection, long chargeId, BigDecimal amount, String payerName,
                                      LocalDate paidOn, PaymentMethod method, String paymentReference,
-                                     String note, long userId) throws SQLException {
+                                     String note, long userId, BigDecimal expectedBalance) throws SQLException {
         requireUnpostedReference(connection, paymentReference);
         long apartmentId;
         BigDecimal chargeAmount;
@@ -1368,6 +1369,9 @@ public final class AppRepository {
             }
         }
         BigDecimal balance = chargeAmount.subtract(paid);
+        if (expectedBalance != null && balance.compareTo(expectedBalance) != 0) {
+            throw new IllegalStateException("Dư nợ đã thay đổi. Hãy mở lại phiếu thu để kiểm tra số tiền còn nợ.");
+        }
         BillingRules.validatePayment(amount, balance);
         BigDecimal applied = amount.min(balance);
         BigDecimal credit = amount.subtract(applied);
@@ -1506,7 +1510,7 @@ public final class AppRepository {
         BigDecimal total = charges.stream().map(ChargeSummary::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal paid = charges.stream().map(ChargeSummary::paid).reduce(BigDecimal.ZERO, BigDecimal::add);
         long paidCount = charges.stream().filter(c -> c.status() == ChargeStatus.PAID).count();
-        long openCount = charges.size() - paidCount;
+        long openCount = charges.stream().filter(c -> c.balance().signum() > 0).count();
         int apartments = (int) charges.stream().mapToLong(ChargeSummary::apartmentId).distinct().count();
         return new DashboardSummary(current.label(), total, paid, total.subtract(paid), apartments,
                 Math.toIntExact(paidCount), Math.toIntExact(openCount));

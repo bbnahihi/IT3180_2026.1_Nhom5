@@ -47,7 +47,7 @@ final class TransactionsView extends VBox {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Ngày thu", payment -> payment.paidAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
         table.getColumns().add(column("Căn hộ", PaymentRecord::apartmentCode));
-        table.getColumns().add(column("Chủ hộ", PaymentRecord::householdName));
+        table.getColumns().add(column("Người liên hệ", PaymentRecord::householdName));
         table.getColumns().add(column("Người nộp", PaymentRecord::payerName));
         table.getColumns().add(column("Khoản thu", PaymentRecord::feeName));
         table.getColumns().add(column("Kỳ", PaymentRecord::period));
@@ -80,7 +80,7 @@ final class TransactionsView extends VBox {
                 payment.method() == PaymentMethod.CASH ? "Tiền mặt" : "Chuyển khoản", empty(payment.reference()),
                 empty(payment.note()), payment.recordedBy())).toList();
         CsvExporter.save(getScene().getWindow(), "Xuất lịch sử thu", "lich-su-thu.csv",
-                List.of("Ngày thu", "Căn hộ", "Chủ hộ", "Người nộp", "Khoản thu", "Kỳ", "Số tiền nhận (VND)",
+                List.of("Ngày thu", "Căn hộ", "Người liên hệ", "Người nộp", "Khoản thu", "Kỳ", "Số tiền nhận (VND)",
                         "Đã cấn trừ (VND)", "Nộp dư (VND)", "Hình thức", "Mã giao dịch", "Ghi chú", "Người ghi nhận"), rows);
     }
 

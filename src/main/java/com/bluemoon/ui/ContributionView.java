@@ -60,7 +60,7 @@ final class ContributionView extends VBox {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Ngày nhận", row -> row.receivedOn().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
         table.getColumns().add(column("Căn hộ", ContributionRecord::apartmentCode));
-        table.getColumns().add(column("Chủ hộ", ContributionRecord::householdName));
+        table.getColumns().add(column("Người liên hệ", ContributionRecord::householdName));
         table.getColumns().add(column("Khoản đóng góp", ContributionRecord::feeName));
         table.getColumns().add(column("Số tiền", row -> Ui.money(row.amount())));
         table.getColumns().add(column("Hình thức", row -> method(row.method())));
@@ -87,7 +87,7 @@ final class ContributionView extends VBox {
                 row.householdName(), row.feeName(), row.amount().toPlainString(), method(row.method()),
                 empty(row.reference()), empty(row.note()), row.recordedBy())).toList();
         CsvExporter.save(getScene().getWindow(), "Xuất khoản đóng góp", "dong-gop.csv",
-                List.of("Ngày nhận", "Căn hộ", "Chủ hộ", "Khoản đóng góp", "Số tiền (VND)",
+                List.of("Ngày nhận", "Căn hộ", "Người liên hệ", "Khoản đóng góp", "Số tiền (VND)",
                         "Hình thức", "Mã giao dịch", "Ghi chú", "Người ghi nhận"), rows);
     }
 

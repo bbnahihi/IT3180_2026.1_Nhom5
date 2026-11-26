@@ -18,7 +18,7 @@ public final class Domain {
     public enum Gender { MALE, FEMALE }
     public enum HouseholdRelationship { HEAD, WIFE, HUSBAND, CHILD, PARENT, TENANT, OTHER }
     public enum PaymentMethod { CASH, BANK_TRANSFER }
-    public enum ChargeStatus { UNPAID, PARTIALLY_PAID, PAID }
+    public enum ChargeStatus { NO_CHARGE, UNPAID, PARTIALLY_PAID, PAID }
 
     public record AppUser(long id, String username, String displayName, Role role, Long apartmentId,
                           String email, String phone, AccountSession session) {

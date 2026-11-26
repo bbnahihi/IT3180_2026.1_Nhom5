@@ -29,7 +29,7 @@ import java.util.function.Function;
 final class VehicleView extends VBox {
     private final AppServices services;
     private final AppUser user;
-    private final TextField search = Ui.textField("Tìm biển số, căn hộ hoặc chủ hộ");
+    private final TextField search = Ui.textField("Tìm biển số, căn hộ hoặc người liên hệ");
     private final TableView<Vehicle> table = new TableView<>();
 
     VehicleView(AppServices services, AppUser user) {
@@ -56,7 +56,7 @@ final class VehicleView extends VBox {
         table.getColumns().add(column("Biển số", Vehicle::licensePlate));
         table.getColumns().add(column("Loại xe", vehicle -> typeName(vehicle.type())));
         table.getColumns().add(column("Căn hộ", Vehicle::apartmentCode));
-        table.getColumns().add(column("Chủ hộ", Vehicle::householdName));
+        table.getColumns().add(column("Người liên hệ", Vehicle::householdName));
         table.getColumns().add(column("Trạng thái", vehicle -> vehicle.active() ? "Đang đăng ký" : "Đã ngừng"));
         table.getColumns().add(Ui.actionColumn("Thao tác", vehicle -> {
             Button deactivate = Ui.button("Ngừng", false);

@@ -54,7 +54,7 @@ public final class BillingRules {
         if (amount == null || amount.signum() < 0 || paid == null || paid.signum() < 0 || paid.compareTo(amount) > 0) {
             throw new IllegalArgumentException("Dữ liệu khoản phải thu không hợp lệ.");
         }
-        if (amount.signum() == 0) return ChargeStatus.PAID;
+        if (amount.signum() == 0) return ChargeStatus.NO_CHARGE;
         if (paid.signum() == 0) return ChargeStatus.UNPAID;
         return paid.compareTo(amount) == 0 ? ChargeStatus.PAID : ChargeStatus.PARTIALLY_PAID;
     }

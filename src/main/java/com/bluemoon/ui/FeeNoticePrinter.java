@@ -96,7 +96,7 @@ final class FeeNoticePrinter {
         Label title = label("GIẤY THÔNG BÁO THU PHÍ THÁNG " + first.period(), "notice-title");
         title.setAlignment(Pos.CENTER);
         title.setMaxWidth(Double.MAX_VALUE);
-        Label household = label("Căn hộ " + first.apartmentCode() + "    Chủ hộ: " + first.householdName(), "notice-heading");
+        Label household = label("Căn hộ " + first.apartmentCode() + "    Người liên hệ:" + first.householdName(), "notice-heading");
         String detailsText = "Diện tích tính phí: " + area + " m²";
         if (!residents.equals("—")) detailsText += "    Nhân khẩu tính phí: " + residents + " người";
         Label details = label(detailsText, "notice-body");

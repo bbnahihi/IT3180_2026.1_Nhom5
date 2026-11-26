@@ -218,7 +218,7 @@ final class ResidentView extends VBox {
             members.getColumns().add(column("Chuyển đến", resident -> Ui.date(resident.moveInDate())));
             members.getItems().setAll(residents);
             String headName = residents.stream().filter(resident -> resident.relationship() == HouseholdRelationship.HEAD)
-                    .map(Resident::fullName).findFirst().orElse(apartment.householdName());
+                    .map(Resident::fullName).findFirst().orElse("Chưa đăng ký chủ hộ");
             Label title = Ui.label(apartment.code() + " · " + headName, "section-title");
             Label summary = Ui.label("Mã hộ " + apartment.householdCode() + " · Tầng " + floorName(apartment)
                     + " · " + apartment.areaM2().stripTrailingZeros().toPlainString() + " m² · "

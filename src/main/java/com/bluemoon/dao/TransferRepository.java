@@ -115,7 +115,7 @@ public final class TransferRepository {
                     var payment = AppRepository.postPayment(connection, result.getLong("charge_id"),
                             result.getBigDecimal("amount"), result.getString("payer_name"),
                             result.getObject("transferred_on", LocalDate.class), PaymentMethod.BANK_TRANSFER,
-                            result.getString("reference"), "Đối chiếu chuyển khoản cư dân", reviewerId);
+                            result.getString("reference"), "Đối chiếu chuyển khoản cư dân", reviewerId, null);
                     try (var update = connection.prepareStatement("""
                             UPDATE transfer_submissions SET status = 'CONFIRMED', reviewed_at = CURRENT_TIMESTAMP,
                                 reviewed_by = ?, payment_id = ? WHERE id = ? AND status = 'PENDING'

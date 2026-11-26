@@ -7,6 +7,7 @@ import com.bluemoon.model.Domain.ChargeStatus;
 import com.bluemoon.model.Domain.ChargeSummary;
 import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.Role;
+import com.bluemoon.service.BillingRules;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Insets;
 import javafx.scene.control.Alert;
@@ -38,7 +39,7 @@ final class ChargesView extends VBox {
     private final boolean paymentPage;
     private final ComboBox<String> periodFilter = new ComboBox<>();
     private final Map<String, Long> periodIds = new HashMap<>();
-    private final javafx.scene.control.TextField search = Ui.textField("Tìm mã căn, chủ hộ, khoản thu");
+    private final javafx.scene.control.TextField search = Ui.textField("Tìm mã căn, người liên hệ, khoản thu");
     private final TableView<ChargeSummary> table = new TableView<>();
     private final Button printAll = Ui.button("In cả kỳ", false);
     private final Button exportCsv = Ui.button("Xuất CSV", false);
@@ -77,7 +78,7 @@ final class ChargesView extends VBox {
                 printAll.setDisable(value == null || periodIds.get(value) == null));
         String title = "Bảng kê phải thu";
         String description = "";
-        search.setAccessibleText("Tìm mã căn, chủ hộ hoặc khoản thu");
+        search.setAccessibleText("Tìm mã căn, người liên hệ hoặc khoản thu");
         var toolbar = Ui.toolbar(periodFilter, search, refresh);
         if (paymentPage) {
             search.setPromptText("Tìm khoản thu");
@@ -116,10 +117,11 @@ final class ChargesView extends VBox {
                 @Override protected void updateItem(String value, boolean empty) {
                     super.updateItem(value, empty);
                     setText(empty ? null : value);
-                    getStyleClass().removeAll("status-paid", "status-partial", "status-unpaid");
+                    getStyleClass().removeAll("muted", "status-paid", "status-partial", "status-unpaid");
                     if (empty) return;
                     ChargeSummary item = getTableRow() == null ? null : getTableRow().getItem();
                     if (item != null) getStyleClass().add(switch (item.status()) {
+                        case NO_CHARGE -> "muted";
                         case PAID -> "status-paid";
                         case PARTIALLY_PAID -> "status-partial";
                         case UNPAID -> "status-unpaid";
@@ -144,7 +146,7 @@ final class ChargesView extends VBox {
                 buttons.getChildren().add(transfer);
             } else if (user.role() == Role.ACCOUNTANT) {
                 Button pay = Ui.button("Thu", true);
-                pay.setDisable(charge.status() == ChargeStatus.PAID);
+                pay.setDisable(charge.balance().signum() <= 0);
                 pay.setOnAction(event -> recordPayment(charge));
                 buttons.getChildren().add(pay);
             }
@@ -205,7 +207,7 @@ final class ChargesView extends VBox {
                 charge.unitPrice().toPlainString(), charge.amount().toPlainString(), charge.paid().toPlainString(),
                 charge.balance().toPlainString(), status(charge.status()), Ui.date(charge.dueDate()))).toList();
         CsvExporter.save(getScene().getWindow(), "Xuất bảng kê", fileName,
-                List.of("Kỳ", "Căn hộ", "Chủ hộ", "Khoản thu", "Cách tính", "Số lượng", "Đơn giá (VND)",
+                List.of("Kỳ", "Căn hộ", "Người liên hệ", "Khoản thu", "Cách tính", "Số lượng", "Đơn giá (VND)",
                         "Phải thu (VND)", "Đã thanh toán (VND)", "Còn nợ (VND)", "Trạng thái", "Hạn nộp"), rows);
     }
 
@@ -283,8 +285,8 @@ final class ChargesView extends VBox {
     }
 
     private void recordPayment(ChargeSummary charge) {
-        if (charge.status() == ChargeStatus.PAID) {
-            Ui.info("Đã thanh toán đủ", "Khoản này không còn công nợ.");
+        if (charge.balance().signum() <= 0) {
+            Ui.info("Không có khoản cần thu", "Khoản này không còn công nợ.");
             return;
         }
         Dialog<ButtonType> dialog = new Dialog<>();
@@ -332,8 +334,17 @@ final class ChargesView extends VBox {
         saveButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
             try {
                 BigDecimal received = new BigDecimal(amount.getText().trim().replace(',', '.'));
+                BillingRules.validatePayment(received, charge.balance());
+                if (received.compareTo(charge.balance()) > 0 && !confirmOverpayment(dialog, charge.balance(), received)) {
+                    event.consume();
+                    return;
+                }
                 receipt.set(services.collections().recordPayment(user, charge.id(), received, payer.getText(),
-                        paidOn.getValue(), method.getValue(), reference.getText(), note.getText()));
+                        paidOn.getValue(), method.getValue(), reference.getText(), note.getText(), charge.balance()));
+            } catch (IllegalStateException exception) {
+                event.consume();
+                Ui.error("Không ghi nhận được thanh toán", exception);
+                dialog.close();
             } catch (Exception exception) {
                 event.consume();
                 Ui.error("Không ghi nhận được thanh toán", exception);
@@ -345,6 +356,22 @@ final class ChargesView extends VBox {
                     Ui.money(receipt.get().credit()) + " sẽ được trừ vào khoản thu của hộ ở kỳ tiếp theo.");
         }
         load();
+    }
+
+    private static boolean confirmOverpayment(Dialog<?> payment, BigDecimal balance, BigDecimal received) {
+        ButtonType confirm = new ButtonType("Lưu và ghi số dư", ButtonBar.ButtonData.OK_DONE);
+        Alert warning = new Alert(Alert.AlertType.CONFIRMATION,
+                "Cấn " + Ui.money(balance) + " vào khoản đang thu. Lưu "
+                        + Ui.money(received.subtract(balance)) + " làm số dư nộp trước cho kỳ sau.",
+                confirm, ButtonType.CANCEL);
+        warning.setTitle("Xác nhận nộp dư");
+        warning.setHeaderText("Số tiền nhận vượt dư nợ");
+        warning.initOwner(payment.getDialogPane().getScene().getWindow());
+        ((Button) warning.getDialogPane().lookupButton(confirm)).setDefaultButton(false);
+        Button cancel = (Button) warning.getDialogPane().lookupButton(ButtonType.CANCEL);
+        cancel.setText("Quay lại");
+        cancel.setDefaultButton(true);
+        return warning.showAndWait().orElse(ButtonType.CANCEL) == confirm;
     }
 
     static String formula(ChargeSummary charge) {
@@ -361,6 +388,7 @@ final class ChargesView extends VBox {
 
     private static String status(ChargeStatus status) {
         return switch (status) {
+            case NO_CHARGE -> "Không phát sinh";
             case UNPAID -> "Chưa thu";
             case PARTIALLY_PAID -> "Thu một phần";
             case PAID -> "Đã thanh toán";
