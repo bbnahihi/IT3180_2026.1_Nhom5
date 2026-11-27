@@ -3,9 +3,14 @@ package com.bluemoon.ui;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.PaymentRecord;
+import javafx.beans.binding.Bindings;
+import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.scene.control.Label;
+import javafx.scene.control.SelectionMode;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.Priority;
@@ -35,9 +40,19 @@ final class TransactionsView extends VBox {
         exportCsv.setDisable(true);
         exportCsv.setOnAction(event -> exportVisibleRows());
         table.setPlaceholder(new Label("Chưa có giao dịch phù hợp."));
+        table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        var selection = table.getSelectionModel().getSelectedItems();
+        var selectedCount = Bindings.size(selection);
+        var downloadReceipt = Ui.button("Xuất PDF biên lai", false);
+        downloadReceipt.disableProperty().bind(selectedCount.isNotEqualTo(1));
+        downloadReceipt.setOnAction(event -> ReceiptExporter.save(getScene().getWindow(), selection.getFirst()));
+
+        var printing = new SimpleBooleanProperty();
+        var printReceipts = Ui.button("In biên lai đã chọn", false);
+        printReceipts.disableProperty().bind(selectedCount.isEqualTo(0).or(printing));
+        printReceipts.setOnAction(event -> printReceipts(List.copyOf(selection), printing));
         getChildren().addAll(Ui.pageHeader("Lịch sử thu", ""),
-                Ui.toolbar(search, find, exportCsv), table);
-        table.setSelectionModel(null);
+                Ui.toolbar(search, find, exportCsv, downloadReceipt, printReceipts), table);
         VBox.setVgrow(table, Priority.ALWAYS);
         configureTable();
         load();
@@ -63,11 +78,29 @@ final class TransactionsView extends VBox {
     private void load() {
         try {
             List<PaymentRecord> rows = services.collections().payments(user, search.getText());
+            table.getSelectionModel().clearSelection();
             table.getItems().setAll(rows);
             exportCsv.setDisable(rows.isEmpty());
         } catch (SQLException exception) {
             Ui.error("Không tải được lịch sử thu", exception);
         }
+    }
+
+    private static void printReceipts(List<PaymentRecord> payments, BooleanProperty printing) {
+        Task<Void> task = new Task<>() {
+            @Override
+            protected Void call() throws Exception {
+                ReceiptExporter.print(payments);
+                return null;
+            }
+        };
+        task.setOnSucceeded(event -> printing.set(false));
+        task.setOnFailed(event -> {
+            printing.set(false);
+            Ui.error("Không in được biên lai", task.getException());
+        });
+        printing.set(true);
+        Thread.ofPlatform().daemon().name("bluemoon-receipt-print").start(task);
     }
 
     private void exportVisibleRows() {

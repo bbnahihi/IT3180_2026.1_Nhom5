@@ -5,6 +5,7 @@ import com.bluemoon.config.DatabaseBootstrap;
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.dao.BankTransactionRepository;
 import com.bluemoon.dao.ExpenseRepository;
+import com.bluemoon.dao.ResidentNoticeRepository;
 import com.bluemoon.dao.TransferRepository;
 import com.bluemoon.service.ApartmentService;
 import com.bluemoon.service.AccountService;
@@ -18,6 +19,7 @@ import com.bluemoon.service.ExpenseService;
 import com.bluemoon.service.FeeService;
 import com.bluemoon.service.MonthlyFinanceReportService;
 import com.bluemoon.service.ResidentService;
+import com.bluemoon.service.ResidentNoticeService;
 import com.bluemoon.service.ResidentRequestService;
 import com.bluemoon.service.ResidenceChangeService;
 import com.bluemoon.service.TransferService;
@@ -33,6 +35,7 @@ import javafx.stage.Stage;
 public final class BlueMoonApplication extends Application {
     private Stage stage;
     private AppServices services;
+    private java.util.concurrent.ScheduledExecutorService reminderScheduler;
 
     @Override
     public void start(Stage stage) {
@@ -49,7 +52,8 @@ public final class BlueMoonApplication extends Application {
                 new ResidentRequestService(repository), new ResidenceChangeService(repository),
                 expenses, new MonthlyFinanceReportService(repository, expenseRepository),
                 new TransferService(new TransferRepository(database)),
-                new BankReconciliationService(new BankTransactionRepository(database)));
+                new BankReconciliationService(new BankTransactionRepository(database)),
+                new ResidentNoticeService(new ResidentNoticeRepository(database)));
         stage.setTitle("BlueMoon | Quản lý thu phí");
         stage.setWidth(1280);
         stage.setHeight(820);
@@ -73,14 +77,34 @@ public final class BlueMoonApplication extends Application {
                 return repository.hasUsers();
             }
         };
-        task.setOnSucceeded(event -> setRoot(task.getValue()
-                ? new LoginView(services, this::openApp)
-                : new InitialAdminView(services.accounts(), this::openApp)));
+        task.setOnSucceeded(event -> {
+            startReminderScheduler();
+            setRoot(task.getValue() ? new LoginView(services, this::openApp)
+                    : new InitialAdminView(services.accounts(), this::openApp));
+        });
         task.setOnFailed(event -> setRoot(new ConnectionView(
                 "Không kết nối được MySQL", task.getException(), this::connect)));
         Thread thread = new Thread(task, "bluemoon-database-bootstrap");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    private void startReminderScheduler() {
+        reminderScheduler = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
+                Thread.ofPlatform().daemon().name("bluemoon-reminders").factory());
+        reminderScheduler.scheduleWithFixedDelay(() -> {
+            try {
+                services.notices().runScheduledReminders();
+            } catch (java.sql.SQLException exception) {
+                System.getLogger(getClass().getName()).log(System.Logger.Level.WARNING,
+                        "Lịch nhắc nợ chưa chạy được. BlueMoon sẽ thử lại.");
+            }
+        }, 0, 1, java.util.concurrent.TimeUnit.MINUTES);
+    }
+
+    @Override
+    public void stop() {
+        if (reminderScheduler != null) reminderScheduler.shutdownNow();
     }
 
     private void openApp(com.bluemoon.model.Domain.AppUser user) {

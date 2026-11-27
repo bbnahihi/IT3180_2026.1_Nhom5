@@ -13,6 +13,7 @@ import com.bluemoon.service.FeeService;
 import com.bluemoon.service.MonthlyFinanceReportService;
 import com.bluemoon.service.ResidentService;
 import com.bluemoon.service.ResidentRequestService;
+import com.bluemoon.service.ResidentNoticeService;
 import com.bluemoon.service.ResidenceChangeService;
 import com.bluemoon.service.TransferService;
 import com.bluemoon.service.VehicleService;
@@ -25,4 +26,5 @@ record AppServices(AuthService auth, AccountService accounts, ApartmentService a
                    VehicleService vehicles, UtilityService utilities,
                    ResidentRequestService residentRequests, ResidenceChangeService residenceChanges,
                    ExpenseService expenses, MonthlyFinanceReportService reports,
-                   TransferService transfers, BankReconciliationService bankReconciliation) {}
+                   TransferService transfers, BankReconciliationService bankReconciliation,
+                   ResidentNoticeService notices) {}

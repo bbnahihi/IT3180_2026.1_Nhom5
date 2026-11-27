@@ -61,6 +61,7 @@ final class MainShell extends BorderPane {
             case RESIDENT -> addNavigation("Thanh toán", () -> new ChargesView(services, user, true));
         }
         addNavigation("Công nợ", () -> new DebtView(services, user));
+        addNavigation("Thông báo thu phí", () -> new ResidentNoticeView(services, user));
         addNavigation("Bảng kê phải thu", () -> new ChargesView(services, user));
         addNavigation("Lịch sử thu", () -> new TransactionsView(services, user));
         if (user.role() == Role.ACCOUNTANT) {

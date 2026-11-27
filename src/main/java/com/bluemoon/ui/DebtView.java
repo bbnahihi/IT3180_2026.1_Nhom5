@@ -27,7 +27,7 @@ final class DebtView extends VBox {
     private final AppServices services;
     private final AppUser user;
     private final ComboBox<String> periodFilter = new ComboBox<>();
-    private final Map<String, Long> periodIds = new HashMap<>();
+    private final Map<String, BillingPeriod> periodsByLabel = new HashMap<>();
     private final ComboBox<String> statusFilter = new ComboBox<>();
     private final ComboBox<String> floorFrom = floorPicker();
     private final ComboBox<String> floorTo = floorPicker();
@@ -43,7 +43,7 @@ final class DebtView extends VBox {
         getStyleClass().add("page");
         periodFilter.setPromptText("Chọn kỳ thu");
         periodFilter.getStyleClass().add("form-field");
-        statusFilter.getItems().setAll("Tất cả trạng thái", "Còn nợ", "Chưa đóng", "Đóng thiếu", "Đã đóng đủ", "Không phát sinh");
+        statusFilter.getItems().setAll("Tất cả trạng thái", "Còn nợ", "Quá hạn", "Chưa đóng", "Đóng thiếu", "Đã đóng đủ", "Không phát sinh");
         statusFilter.setValue("Tất cả trạng thái");
         statusFilter.getStyleClass().add("form-field");
         var filter = Ui.button("Lọc công nợ", true);
@@ -82,11 +82,11 @@ final class DebtView extends VBox {
     private void loadPeriods() {
         try {
             List<BillingPeriod> periods = services.billing().list(user);
-            periodIds.clear();
+            periodsByLabel.clear();
             periodFilter.getItems().clear();
             for (BillingPeriod period : periods) {
                 periodFilter.getItems().add(period.label());
-                periodIds.put(period.label(), period.id());
+                periodsByLabel.put(period.label(), period);
             }
             if (periods.isEmpty()) {
                 footer.setText("Chưa có kỳ thu để theo dõi.");
@@ -100,13 +100,18 @@ final class DebtView extends VBox {
     }
 
     private void load() {
-        Long periodId = periodIds.get(periodFilter.getValue());
-        if (periodId == null) return;
+        BillingPeriod period = periodsByLabel.get(periodFilter.getValue());
+        if (period == null) return;
+        String filter = statusFilter.getValue();
+        boolean overdue = period.dueDate().isBefore(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
         try {
-            List<HouseholdDebt> debts = services.collections().debts(user, periodId,
+            List<HouseholdDebt> debts = services.collections().debts(user, period.id(),
                     floorValue(floorFrom), floorValue(floorTo), selectedStatus()).stream()
-                    .filter(row -> !"Còn nợ".equals(statusFilter.getValue()) || row.balance().signum() > 0)
-                    .toList();
+                    .filter(row -> switch (filter) {
+                        case "Quá hạn" -> overdue && row.balance().signum() > 0;
+                        case "Còn nợ" -> row.balance().signum() > 0;
+                        default -> true;
+                    }).toList();
             table.getItems().setAll(debts);
             updateSummary(debts);
         } catch (Exception exception) {
