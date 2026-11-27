@@ -36,6 +36,13 @@ Các trường `_snapshot` trong `charges` lưu dữ liệu dùng để tính ti
 | `credit_applications` | Lần dùng số dư để thanh toán khoản phải thu. | Nối một khoản dư với một khoản phải thu và lưu số tiền đã dùng. |
 | `contributions` | Tiền đóng góp tự nguyện đã nhận. | Gắn với căn hộ, loại đóng góp và người ghi nhận; không tạo công nợ bắt buộc. |
 
+## Thông báo cư dân
+
+| Bảng | Lưu gì | Liên hệ chính |
+|---|---|---|
+| `resident_notices` | Loại thông báo trong ứng dụng, mã căn và số tiền lúc gửi, người gửi và thời điểm gửi. | Gắn với căn hộ và kỳ thu. Khóa gửi phân biệt thông báo kỳ thu (`ISSUED`) và nhắc nợ theo ngày (`YYYY-MM-DD`). |
+| `reminder_schedule` | Trạng thái bật, số ngày giữa các lần nhắc và ngày chạy gần nhất. | Một dòng cấu hình chung cho toàn bộ căn hộ. |
+
 ## Yêu cầu cư dân
 
 | Bảng | Lưu gì | Liên hệ chính |

@@ -85,6 +85,8 @@ $env:BLUEMOON_DB_PASSWORD = 'mat-khau-cua-ban'
 
 Kế toán có thể nhập giao dịch tiền vào và xử lý giao dịch chưa tự khớp tại **Tài chính → Sao kê ngân hàng**. Xem [định dạng CSV và cách kiểm tra kết quả](docs/user-guide/USER_GUIDE.md#nhập-và-đối-chiếu-sao-kê).
 
+Quản trị viên và kế toán có thể gửi thông báo kỳ thu, nhắc nợ quá hạn và đặt lịch gửi trong BlueMoon. Cư dân mở **Thông báo thu phí** để xem thông báo của căn mình và **Lịch sử thu** để tải PDF hoặc in biên lai. Xem [hướng dẫn sử dụng](docs/user-guide/USER_GUIDE.md#thông-báo-thu-phí-và-nhắc-nợ).
+
 ## Kiểm tra và tài liệu
 
 Xem [mục lục tài liệu](docs/README.md) để tìm hướng dẫn, kiểm thử và sơ đồ hệ thống.
