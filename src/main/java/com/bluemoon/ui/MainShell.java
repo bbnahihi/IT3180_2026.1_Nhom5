@@ -65,6 +65,7 @@ final class MainShell extends BorderPane {
         addNavigation("Lịch sử thu", () -> new TransactionsView(services, user));
         if (user.role() == Role.ACCOUNTANT) {
             addNavigation("Đối chiếu chuyển khoản", () -> new TransferView(services.transfers(), user));
+            addNavigation("Sao kê ngân hàng", () -> new BankReconciliationView(services, user));
             addNavigation("Sổ chi phí", () -> new ExpenseView(services.expenses(), user));
         } else if (user.role() == Role.RESIDENT) {
             addNavigation("Chuyển khoản của căn hộ", () -> new TransferView(services.transfers(), user));

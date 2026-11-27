@@ -1295,8 +1295,11 @@ public final class AppRepository {
         if (paymentReference.isEmpty() || paymentReference.length() > 120) {
             throw new IllegalArgumentException("Mã giao dịch phải có từ 1 đến 120 ký tự.");
         }
-        return inPaymentTransaction(database, connection -> postPayment(connection, chargeId, amount,
-                payerName, paidOn, method, paymentReference, note, userId, expectedBalance).receipt());
+        return inPaymentTransaction(database, connection -> {
+            BankTransactionRepository.requireOutsideStatement(connection, paymentReference);
+            return postPayment(connection, chargeId, amount, payerName, paidOn, method, paymentReference,
+                    note, userId, expectedBalance).receipt();
+        });
     }
 
     static <T> T inPaymentTransaction(Database database, PaymentTransaction<T> action) throws SQLException {
@@ -1307,6 +1310,7 @@ public final class AppRepository {
                     throw new SQLException("Không thể khóa kiểm tra mã giao dịch; vui lòng thử lại.");
                 }
             }
+            connection.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             connection.setAutoCommit(false);
             try {
                 T result = action.run(connection);
@@ -1346,13 +1350,40 @@ public final class AppRepository {
                                      LocalDate paidOn, PaymentMethod method, String paymentReference,
                                      String note, long userId, BigDecimal expectedBalance) throws SQLException {
         requireUnpostedReference(connection, paymentReference);
+        ChargeLedger ledger = lockChargeLedger(connection, chargeId);
+        if (ledger == null) throw new IllegalArgumentException("Không tìm thấy khoản phải thu.");
+        BigDecimal balance = ledger.balance();
+        if (expectedBalance != null && balance.compareTo(expectedBalance) != 0) {
+            throw new IllegalStateException("Dư nợ đã thay đổi. Hãy mở lại phiếu thu để kiểm tra số tiền còn nợ.");
+        }
+        BillingRules.validatePayment(amount, balance);
+        BigDecimal applied = amount.min(balance);
+        BigDecimal credit = amount.subtract(applied);
+        long paymentId = insertPayment(connection, chargeId, amount, payerName, paidOn, method, paymentReference,
+                note, userId, applied);
+        if (credit.signum() > 0) {
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO apartment_credits(apartment_id, source_payment_id, amount, remaining_amount) VALUES (?, ?, ?, ?)")) {
+                insert.setLong(1, ledger.apartmentId());
+                insert.setLong(2, paymentId);
+                insert.setBigDecimal(3, credit);
+                insert.setBigDecimal(4, credit);
+                insert.executeUpdate();
+            }
+        }
+        return new PostedPayment(paymentId, new PaymentReceipt(amount, applied, credit));
+    }
+
+    record ChargeLedger(long apartmentId, BigDecimal balance) {}
+
+    static ChargeLedger lockChargeLedger(Connection connection, long chargeId) throws SQLException {
         long apartmentId;
         BigDecimal chargeAmount;
         try (PreparedStatement lock = connection.prepareStatement(
                 "SELECT apartment_id, amount FROM charges WHERE id = ? FOR UPDATE")) {
             lock.setLong(1, chargeId);
             try (ResultSet result = lock.executeQuery()) {
-                if (!result.next()) throw new SQLException("Kh\u00f4ng t\u00ecm th\u1ea5y kho\u1ea3n ph\u1ea3i thu.");
+                if (!result.next()) return null;
                 apartmentId = result.getLong("apartment_id");
                 chargeAmount = result.getBigDecimal("amount");
             }
@@ -1368,16 +1399,14 @@ public final class AppRepository {
                 paid = result.getBigDecimal(1);
             }
         }
-        BigDecimal balance = chargeAmount.subtract(paid);
-        if (expectedBalance != null && balance.compareTo(expectedBalance) != 0) {
-            throw new IllegalStateException("Dư nợ đã thay đổi. Hãy mở lại phiếu thu để kiểm tra số tiền còn nợ.");
-        }
-        BillingRules.validatePayment(amount, balance);
-        BigDecimal applied = amount.min(balance);
-        BigDecimal credit = amount.subtract(applied);
+        return new ChargeLedger(apartmentId, chargeAmount.subtract(paid));
+    }
+
+    private static long insertPayment(Connection connection, long chargeId, BigDecimal amount, String payerName,
+                                      LocalDate paidOn, PaymentMethod method, String paymentReference,
+                                      String note, long userId, BigDecimal applied) throws SQLException {
         String sql = "INSERT INTO payments(charge_id, payer_name, paid_at, amount, applied_amount, method, reference, note, recorded_by)"
                 + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        long paymentId;
         try (PreparedStatement insert = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             insert.setLong(1, chargeId);
             insert.setString(2, payerName);
@@ -1391,20 +1420,9 @@ public final class AppRepository {
             insert.executeUpdate();
             try (ResultSet keys = insert.getGeneratedKeys()) {
                 if (!keys.next()) throw new SQLException("Kh\u00f4ng t\u1ea1o \u0111\u01b0\u1ee3c phi\u1ebfu thu.");
-                paymentId = keys.getLong(1);
+                return keys.getLong(1);
             }
         }
-        if (credit.signum() > 0) {
-            try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT INTO apartment_credits(apartment_id, source_payment_id, amount, remaining_amount) VALUES (?, ?, ?, ?)")) {
-                insert.setLong(1, apartmentId);
-                insert.setLong(2, paymentId);
-                insert.setBigDecimal(3, credit);
-                insert.setBigDecimal(4, credit);
-                insert.executeUpdate();
-            }
-        }
-        return new PostedPayment(paymentId, new PaymentReceipt(amount, applied, credit));
     }
 
     public List<PaymentRecord> listPayments(String search) throws SQLException {

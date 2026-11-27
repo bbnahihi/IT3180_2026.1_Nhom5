@@ -3,11 +3,13 @@ package com.bluemoon.ui;
 import com.bluemoon.config.Database;
 import com.bluemoon.config.DatabaseBootstrap;
 import com.bluemoon.dao.AppRepository;
+import com.bluemoon.dao.BankTransactionRepository;
 import com.bluemoon.dao.ExpenseRepository;
 import com.bluemoon.dao.TransferRepository;
 import com.bluemoon.service.ApartmentService;
 import com.bluemoon.service.AccountService;
 import com.bluemoon.service.AuthService;
+import com.bluemoon.service.BankReconciliationService;
 import com.bluemoon.service.BillingService;
 import com.bluemoon.service.CollectionService;
 import com.bluemoon.service.ContributionService;
@@ -46,7 +48,8 @@ public final class BlueMoonApplication extends Application {
                 new DashboardService(repository), new VehicleService(repository), new UtilityService(repository),
                 new ResidentRequestService(repository), new ResidenceChangeService(repository),
                 expenses, new MonthlyFinanceReportService(repository, expenseRepository),
-                new TransferService(new TransferRepository(database)));
+                new TransferService(new TransferRepository(database)),
+                new BankReconciliationService(new BankTransactionRepository(database)));
         stage.setTitle("BlueMoon | Quản lý thu phí");
         stage.setWidth(1280);
         stage.setHeight(820);

@@ -112,6 +112,7 @@ public final class TransferRepository {
                     Status status = Status.valueOf(result.getString("status"));
                     if (status == Status.CONFIRMED) return result.getLong("payment_id");
                     if (status != Status.PENDING) throw new IllegalArgumentException("Yêu cầu đã bị từ chối.");
+                    BankTransactionRepository.requireOutsideStatement(connection, result.getString("reference"));
                     var payment = AppRepository.postPayment(connection, result.getLong("charge_id"),
                             result.getBigDecimal("amount"), result.getString("payer_name"),
                             result.getObject("transferred_on", LocalDate.class), PaymentMethod.BANK_TRANSFER,
