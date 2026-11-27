@@ -222,6 +222,28 @@ CREATE TABLE IF NOT EXISTS payments (
     CONSTRAINT fk_payment_user FOREIGN KEY (recorded_by) REFERENCES app_users(id) ON DELETE RESTRICT
 );
 
+CREATE TABLE IF NOT EXISTS bank_transactions (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    reference VARCHAR(120) NOT NULL UNIQUE,
+    booked_on DATE NOT NULL,
+    amount DECIMAL(15, 0) NOT NULL,
+    payer_name VARCHAR(50) NOT NULL,
+    description VARCHAR(500) NOT NULL,
+    imported_by BIGINT NOT NULL,
+    imported_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    payment_id BIGINT NULL UNIQUE,
+    matched_by BIGINT NULL,
+    matched_at TIMESTAMP NULL,
+    CONSTRAINT chk_bank_amount CHECK (amount > 0),
+    CONSTRAINT chk_bank_match CHECK (
+        (payment_id IS NULL AND matched_by IS NULL AND matched_at IS NULL)
+        OR (payment_id IS NOT NULL AND matched_by IS NOT NULL AND matched_at IS NOT NULL)
+    ),
+    CONSTRAINT fk_bank_importer FOREIGN KEY (imported_by) REFERENCES app_users(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_bank_matcher FOREIGN KEY (matched_by) REFERENCES app_users(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_bank_payment FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE RESTRICT
+);
+
 CREATE TABLE IF NOT EXISTS expenses (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     expense_date DATE NOT NULL,

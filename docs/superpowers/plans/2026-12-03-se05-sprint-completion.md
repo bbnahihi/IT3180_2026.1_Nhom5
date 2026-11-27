@@ -34,7 +34,8 @@
 - [x] **Billing corrections:** Keep historical debt scoped by apartment ID, separate the apartment contact from the head of household, show zero-value rows as no charge, and require confirmation before saving an overpayment.
 - [ ] **RAW-011:** Reconcile the requested daily proration with the missing workbook criteria for eligible fees, move-in and move-out dates, and temporary absence.
 - [x] **US-015:** Generate VietQR for an individual unpaid utility charge, with a stable transfer description and the configured beneficiary.
-- [ ] **US-013, US-016-020 and US-014 extensions:** Delivery history and reminders, receipts and corrective transactions, and bank reconciliation. Verify side effects and retry behavior and identify external-provider dependencies.
+- [x] **US-016-017:** Import incoming bank transactions from CSV, link unambiguous references to charges and existing receipts, and let accountants resolve unmatched transactions. Verify re-imports, pending transfer conflicts and balance checks on MySQL.
+- [ ] **US-013, US-018-020 and US-014 extensions:** Delivery history and reminders, receipts and corrective transactions. Verify side effects and retry behavior and identify external-provider dependencies.
 - [x] **US-025-026:** Expense ledger and monthly income, expense and debt report. Verify cash and recovered amounts against independent fixtures.
 - [x] **US-027 (exports):** Monthly Excel and PDF, plus annual PDF. Verify the exported totals by reopening each file.
 - [ ] **US-027 (electronic seal):** Verify annual PDF signing with an approved certificate configuration.

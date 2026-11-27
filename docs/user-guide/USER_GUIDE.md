@@ -44,6 +44,19 @@ Mỗi tháng chỉ phát hành được một kỳ, nên kiểm tra hồ sơ, đ
 
 Khi ghi nhận chuyển khoản trực tiếp, nhập mã giao dịch ngân hàng để tránh ghi trùng. Với giao dịch do cư dân gửi, mở **Đối chiếu chuyển khoản** và so mã, ngày, người chuyển và số tiền với sao kê. Chọn **Đã đối chiếu và xác nhận** để ghi phiếu thu, hoặc **Từ chối** và nhập lý do để cư dân có thể sửa và gửi lại.
 
+### Nhập và đối chiếu sao kê
+
+1. Mở **Tài chính → Sao kê ngân hàng → Nhập sao kê CSV**. Dùng tệp UTF-8, tối đa 5 MB và 2.000 giao dịch tiền vào trong mỗi lần nhập. Mã giao dịch lấy từ ngân hàng, ngày theo `YYYY-MM-DD`, số tiền là số nguyên VND. Giữ nguyên dòng tiêu đề dưới đây.
+
+   ```csv
+   reference,date,amount,payer,description
+   DEMO-TRANSFER-01,2026-11-30,125000,Nguyễn Văn A,"BM123, phí điện"
+   ```
+
+2. Kiểm tra kết quả. Mã khoản thu `BM` duy nhất và số tiền phù hợp có thể được ghi tự động. Nếu đã có phiếu chuyển khoản khớp mã giao dịch, khoản thu, ngày và số tiền, BlueMoon dùng lại phiếu đó. Nhập lại cùng dữ liệu giữ nguyên số phiếu thu.
+3. Với giao dịch chờ xử lý, chọn dòng và bấm **Ghép khoản thu**. Tìm theo căn hộ, kỳ, tên khoản thu hoặc mã `BM`. Kiểm tra dư nợ và số dư nộp trước sẽ phát sinh (nếu có) trước khi xác nhận.
+4. Bỏ chọn **Chỉ hiện giao dịch chờ xử lý** để xem các dòng đã ghép cùng mã phiếu thu.
+
 Mở **Sổ chi phí** để ghi ngày chi, loại chi phí, nội dung và số tiền. **Báo cáo thu-chi** hiển thị số tiền thực nhận và số đã chi trong tháng, cùng công nợ và tỷ lệ thu hồi của kỳ tương ứng. Quản trị viên cũng có quyền xem báo cáo.
 
 ## Cư dân
