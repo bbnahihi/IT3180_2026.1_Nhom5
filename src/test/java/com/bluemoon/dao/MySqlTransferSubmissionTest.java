@@ -92,7 +92,59 @@ class MySqlTransferSubmissionTest {
                 assertEquals(Status.CONFIRMED, transfers.list(resident).getFirst().status());
                 assertEquals(1, collection.payments(accountant, reference).size());
                 assertEquals(originalCharge.balance().subtract(amount), collection.charges(accountant, period, code).getFirst().balance());
+
+                var reconciliation = new com.bluemoon.service.BankReconciliationService(new BankTransactionRepository(database));
+                var automatic = new com.bluemoon.model.BankTransaction.Input(reference + "-A", LocalDate.now(),
+                        new BigDecimal("150000"), "QA", "BM" + charge);
+                var review = new com.bluemoon.model.BankTransaction.Input(reference + "-B", LocalDate.now(),
+                        new BigDecimal("125000"), "QA", "Khong ro");
+                var existing = new com.bluemoon.model.BankTransaction.Input(reference, LocalDate.now(),
+                        amount, "QA", "BM" + charge);
+                var ambiguous = new com.bluemoon.model.BankTransaction.Input(reference + "-C", LocalDate.now(),
+                        new BigDecimal("10000"), "QA", "BM" + charge + " BM999999");
+                var conflict = new com.bluemoon.model.BankTransaction.Input(reference + "-A", LocalDate.now(),
+                        new BigDecimal("160000"), "QA", "BM" + charge);
+                var uncertain = new com.bluemoon.model.BankTransaction.Input(reference + "-D", LocalDate.now(),
+                        new BigDecimal("10000"), "QA", "BM" + charge);
+                transfers.submit(resident, charge, automatic.amount(), "QA", automatic.date(), automatic.reference());
+                assertThrows(SecurityException.class, () -> reconciliation.importRows(resident, java.util.List.of(automatic)));
+                transfers.submit(resident, charge, new BigDecimal("9000"), "QA", uncertain.date(), uncertain.reference());
+                var batch = java.util.List.of(automatic, review, existing, ambiguous, uncertain);
+                assertEquals(5, reconciliation.importRows(accountant, batch));
+                assertEquals(0, reconciliation.importRows(accountant, batch));
+                assertThrows(IllegalArgumentException.class, () -> reconciliation.importRows(accountant, java.util.List.of(conflict)));
+                var rows = reconciliation.list(accountant).stream()
+                        .filter(row -> row.input().reference().startsWith(reference)).toList();
+                var automaticallyMatched = rows.stream().filter(row -> row.input().reference().equals(automatic.reference()))
+                        .findFirst().orElseThrow();
+                var unmatched = rows.stream().filter(row -> row.input().reference().equals(review.reference()))
+                        .findFirst().orElseThrow();
+                assertNotNull(automaticallyMatched.paymentId());
+                assertNull(unmatched.paymentId());
+                assertNull(rows.stream().filter(row -> row.input().reference().equals(ambiguous.reference()))
+                        .findFirst().orElseThrow().paymentId());
+                assertEquals(1, collection.payments(accountant, automatic.reference()).size());
+                assertEquals(1, collection.payments(accountant, reference).stream()
+                        .filter(payment -> reference.equals(payment.reference())).count());
+                var automaticSubmission = transfers.list(resident).stream()
+                        .filter(row -> automatic.reference().equals(row.reference())).findFirst().orElseThrow();
+                assertEquals(Status.CONFIRMED, automaticSubmission.status());
+                assertEquals(automaticallyMatched.paymentId(), automaticSubmission.paymentId());
+                assertNull(rows.stream().filter(row -> row.input().reference().equals(uncertain.reference()))
+                        .findFirst().orElseThrow().paymentId());
+                var uncertainSubmission = transfers.list(resident).stream()
+                        .filter(row -> uncertain.reference().equals(row.reference())).findFirst().orElseThrow();
+                assertThrows(IllegalArgumentException.class, () -> transfers.confirm(accountant, uncertainSubmission.id()));
+                assertThrows(IllegalArgumentException.class, () -> collection.recordPayment(accountant, chargeId,
+                        uncertain.amount(), "QA", uncertain.date(), com.bluemoon.model.Domain.PaymentMethod.BANK_TRANSFER,
+                        uncertain.reference(), ""));
+                assertThrows(IllegalStateException.class, () -> reconciliation.match(accountant, unmatched.id(), chargeId, amount));
+                long matched = reconciliation.match(accountant, unmatched.id(), charge, new BigDecimal("125000"));
+                assertEquals(matched, reconciliation.match(accountant, unmatched.id(), charge, new BigDecimal("125000")));
+                assertEquals(0, collection.charges(accountant, period, code).getFirst().balance().signum());
             } finally {
+                execute(connection, "DELETE FROM bank_transactions WHERE reference IN (?, ?, ?, ?, ?)",
+                        reference, reference + "-A", reference + "-B", reference + "-C", reference + "-D");
                 execute(connection, "DELETE FROM transfer_submissions WHERE charge_id = ?", charge);
                 execute(connection, "DELETE FROM payments WHERE charge_id = ?", charge);
                 execute(connection, "DELETE FROM charges WHERE id = ?", charge);
