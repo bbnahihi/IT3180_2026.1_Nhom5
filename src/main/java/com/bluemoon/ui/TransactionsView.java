@@ -24,7 +24,7 @@ import java.util.function.Function;
 final class TransactionsView extends VBox {
     private final AppServices services;
     private final AppUser user;
-    private final javafx.scene.control.TextField search = Ui.textField("Tìm căn hộ, người nộp, khoản thu, mã giao dịch");
+    private final javafx.scene.control.TextField search = Ui.textField("Tìm phiếu thu hoặc giao dịch");
     private final TableView<PaymentRecord> table = new TableView<>();
     private final javafx.scene.control.Button exportCsv = Ui.button("Xuất CSV", false);
 

@@ -24,21 +24,33 @@ public final class ResidentNoticeRepository {
     public List<ResidentNotice> list(Long apartmentId) throws SQLException {
         try (var connection = database.openConnection(); var query = connection.prepareStatement("""
                 SELECT n.billing_period_id, CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period,
-                       n.apartment_code, n.kind, n.amount, p.due_date, UNIX_TIMESTAMP(n.sent_at) AS sent_epoch, u.display_name
-                FROM resident_notices n JOIN billing_periods p ON p.id = n.billing_period_id
+                       n.apartment_code, n.kind, n.amount, p.due_date, n.sent_epoch, u.display_name, n.payment_id
+                FROM (
+                    SELECT billing_period_id, apartment_id, apartment_code, kind, amount, sent_by,
+                           UNIX_TIMESTAMP(sent_at) AS sent_epoch, NULL AS payment_id, id AS event_id
+                    FROM resident_notices
+                    WHERE (? IS NULL OR apartment_id = ?)
+                    UNION ALL
+                    SELECT c.billing_period_id, c.apartment_id, COALESCE(c.apartment_code_snapshot, a.code),
+                           'PAYMENT_RECEIVED', pm.amount, pm.recorded_by, UNIX_TIMESTAMP(pm.recorded_at), pm.id, pm.id
+                    FROM payments pm JOIN charges c ON c.id = pm.charge_id
+                    JOIN apartments a ON a.id = c.apartment_id
+                    WHERE pm.recorded_at IS NOT NULL AND (? IS NULL OR c.apartment_id = ?)
+                ) n JOIN billing_periods p ON p.id = n.billing_period_id
                 LEFT JOIN app_users u ON u.id = n.sent_by
-                WHERE (? IS NULL OR n.apartment_id = ?)
-                ORDER BY n.sent_at DESC, n.id DESC
+                ORDER BY n.sent_epoch DESC, n.event_id DESC, n.kind
                 """)) {
-            query.setObject(1, apartmentId, java.sql.Types.BIGINT);
-            query.setObject(2, apartmentId, java.sql.Types.BIGINT);
+            for (int index = 1; index <= 4; index++) {
+                query.setObject(index, apartmentId, java.sql.Types.BIGINT);
+            }
             var notices = new ArrayList<ResidentNotice>();
             try (var result = query.executeQuery()) {
                 while (result.next()) {
                     notices.add(new ResidentNotice(result.getLong("billing_period_id"), result.getString("period"),
                             result.getString("apartment_code"), Kind.valueOf(result.getString("kind")),
                             result.getBigDecimal("amount"), result.getObject("due_date", LocalDate.class),
-                            Instant.ofEpochSecond(result.getLong("sent_epoch")), result.getString("display_name")));
+                            Instant.ofEpochSecond(result.getLong("sent_epoch")), result.getString("display_name"),
+                            result.getObject("payment_id", Long.class)));
                 }
             }
             return notices;

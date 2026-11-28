@@ -1405,8 +1405,8 @@ public final class AppRepository {
     private static long insertPayment(Connection connection, long chargeId, BigDecimal amount, String payerName,
                                       LocalDate paidOn, PaymentMethod method, String paymentReference,
                                       String note, long userId, BigDecimal applied) throws SQLException {
-        String sql = "INSERT INTO payments(charge_id, payer_name, paid_at, amount, applied_amount, method, reference, note, recorded_by)"
-                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO payments(charge_id, payer_name, paid_at, amount, applied_amount, method, reference, note, recorded_by, recorded_at)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)";
         try (PreparedStatement insert = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             insert.setLong(1, chargeId);
             insert.setString(2, payerName);
@@ -1445,7 +1445,8 @@ public final class AppRepository {
                 WHERE (? IS NULL OR c.apartment_id = ?)
                   AND (? = '' OR a.code LIKE ? OR a.household_name LIKE ? OR f.name LIKE ?
                              OR pm.payer_name LIKE ? OR pm.reference LIKE ? OR pm.note LIKE ?
-                             OR c.apartment_code_snapshot LIKE ? OR c.household_name_snapshot LIKE ?)
+                             OR c.apartment_code_snapshot LIKE ? OR c.household_name_snapshot LIKE ?
+                             OR CONCAT('PT-', pm.id) = UPPER(?))
                 ORDER BY pm.paid_at DESC, pm.id DESC
                 """;
         List<PaymentRecord> payments = new ArrayList<>();
@@ -1456,6 +1457,7 @@ public final class AppRepository {
             query.setObject(2, apartmentId, java.sql.Types.BIGINT);
             query.setString(3, term);
             for (int index = 4; index <= 11; index++) query.setString(index, pattern);
+            query.setString(12, term);
             try (ResultSet result = query.executeQuery()) {
                 while (result.next()) {
                     Timestamp paidAt = result.getTimestamp("paid_at");

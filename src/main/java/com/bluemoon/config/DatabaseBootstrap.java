@@ -49,6 +49,9 @@ public final class DatabaseBootstrap {
 
     private static void ensurePaymentProfile(Connection connection) throws SQLException {
         try (Statement statement = connection.createStatement()) {
+            if (!hasColumn(connection, "payments", "recorded_at")) {
+                statement.executeUpdate("ALTER TABLE payments ADD COLUMN recorded_at TIMESTAMP NULL DEFAULT NULL");
+            }
             if (!hasColumn(connection, "payments", "payer_name")) {
                 statement.executeUpdate("ALTER TABLE payments ADD COLUMN payer_name VARCHAR(50) NULL");
             }

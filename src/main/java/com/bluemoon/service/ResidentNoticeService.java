@@ -63,6 +63,8 @@ public final class ResidentNoticeService {
     }
 
     private static void validate(long periodId, Kind kind) {
-        if (periodId <= 0 || kind == null) throw new IllegalArgumentException("Hãy chọn kỳ thu và loại thông báo.");
+        if (periodId <= 0 || kind == null || kind == Kind.PAYMENT_RECEIVED) {
+            throw new IllegalArgumentException("Hãy chọn kỳ thu và loại thông báo có thể gửi.");
+        }
     }
 }

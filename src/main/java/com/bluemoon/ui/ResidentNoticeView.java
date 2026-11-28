@@ -150,10 +150,14 @@ final class ResidentNoticeView extends VBox {
         history.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         history.setPlaceholder(new Label("Chưa có thông báo."));
         if (staff) history.getColumns().add(column("Căn hộ", ResidentNotice::apartmentCode));
-        history.getColumns().add(column("Thông báo", notice -> notice.kind() == Kind.FEE_NOTICE ? "Thông báo kỳ thu" : "Nhắc nợ quá hạn"));
+        history.getColumns().add(column("Thông báo", notice -> switch (notice.kind()) {
+            case FEE_NOTICE -> "Thông báo kỳ thu";
+            case DEBT_REMINDER -> "Nhắc nợ quá hạn";
+            case PAYMENT_RECEIVED -> "Đã nhận tiền · PT-" + notice.paymentId();
+        }));
         history.getColumns().add(column("Kỳ thu", ResidentNotice::period));
         history.getColumns().add(column("Số tiền lúc gửi", notice -> Ui.money(notice.amount())));
-        history.getColumns().add(column("Hạn nộp", notice -> Ui.date(notice.dueOn())));
+        history.getColumns().add(column("Hạn nộp", notice -> notice.paymentId() == null ? Ui.date(notice.dueOn()) : "—"));
         history.getColumns().add(column("Thời điểm gửi", notice -> SENT_AT.format(notice.sentAt())));
         if (staff) history.getColumns().add(column("Người gửi", notice -> notice.sender() == null ? "Lịch nhắc tự động" : notice.sender()));
         VBox box = new VBox(10, Ui.toolbar(refresh), history);
