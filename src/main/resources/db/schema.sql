@@ -183,6 +183,32 @@ CREATE TABLE IF NOT EXISTS billing_periods (
     CONSTRAINT fk_billing_user FOREIGN KEY (created_by) REFERENCES app_users(id) ON DELETE RESTRICT
 );
 
+CREATE TABLE IF NOT EXISTS resident_notices (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    billing_period_id BIGINT NOT NULL,
+    apartment_id BIGINT NOT NULL,
+    apartment_code VARCHAR(20) NOT NULL,
+    kind ENUM('FEE_NOTICE', 'DEBT_REMINDER') NOT NULL,
+    delivery_key VARCHAR(24) NOT NULL,
+    amount DECIMAL(15, 0) NOT NULL,
+    sent_by BIGINT NULL,
+    sent_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_notice_delivery (billing_period_id, apartment_id, kind, delivery_key),
+    KEY ix_notice_apartment_sent (apartment_id, sent_at),
+    CONSTRAINT fk_notice_period FOREIGN KEY (billing_period_id) REFERENCES billing_periods(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_notice_apartment FOREIGN KEY (apartment_id) REFERENCES apartments(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_notice_sender FOREIGN KEY (sent_by) REFERENCES app_users(id) ON DELETE RESTRICT,
+    CONSTRAINT chk_notice_amount CHECK (amount > 0)
+);
+
+CREATE TABLE IF NOT EXISTS reminder_schedule (
+    id TINYINT NOT NULL PRIMARY KEY,
+    enabled BOOLEAN NOT NULL,
+    interval_days TINYINT UNSIGNED NOT NULL,
+    last_run DATE NULL,
+    CONSTRAINT chk_reminder_schedule CHECK (id = 1 AND interval_days BETWEEN 1 AND 30)
+);
+
 CREATE TABLE IF NOT EXISTS charges (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     billing_period_id BIGINT NOT NULL,
