@@ -55,7 +55,7 @@ class MySqlResidentNoticeTest {
                         INSERT INTO fee_types(code, name, required, calculation_basis, active)
                         VALUES (?, 'QA fee', TRUE, 'FIXED', FALSE)
                         """, tag);
-                insert(connection, """
+                long unpaidCharge = insert(connection, """
                         INSERT INTO charges(billing_period_id, apartment_id, fee_type_id, calculation_basis_snapshot,
                                             quantity_snapshot, unit_price_snapshot, amount)
                         VALUES (?, ?, ?, 'FIXED', 1, 50000, 50000)
@@ -100,9 +100,28 @@ class MySqlResidentNoticeTest {
                     afterDue.configure(accountant, originalSchedule.enabled(), originalSchedule.intervalDays());
                     execute(connection, "UPDATE reminder_schedule SET last_run = ? WHERE id = 1", originalSchedule.lastRun());
                 }
+                var collections = new com.bluemoon.service.CollectionService(app);
+                var paymentDate = java.time.LocalDate.of(2001, 10, 16);
+                var method = com.bluemoon.model.Domain.PaymentMethod.CASH;
+                var amount = new BigDecimal("7000");
+                String reference = tag + "-CASH";
+                collections.recordPayment(accountant, unpaidCharge, amount, "QA", paymentDate, method, reference, "");
+                assertThrows(IllegalArgumentException.class,
+                        () -> collections.recordPayment(accountant, unpaidCharge, amount, "QA", paymentDate, method, reference, ""));
+                var payments = afterDue.list(resident).stream()
+                        .filter(notice -> notice.kind() == Kind.PAYMENT_RECEIVED).toList();
+                assertEquals(1, payments.size());
+                assertEquals(amount, payments.getFirst().amount());
+                long paymentId = collections.payments(resident, reference).getFirst().id();
+                assertEquals(paymentId, payments.getFirst().paymentId());
+                assertEquals(paymentId, collections.payments(resident, "PT-" + paymentId).getFirst().id());
+                assertTrue(collections.payments(neighbor, "PT-" + paymentId).isEmpty());
+                assertThrows(IllegalArgumentException.class,
+                        () -> afterDue.send(accountant, periodId, households, Kind.PAYMENT_RECEIVED));
+                assertTrue(afterDue.list(neighbor).stream().noneMatch(notice -> notice.periodId() == periodId));
             } finally {
                 execute(connection, "DELETE FROM resident_notices WHERE billing_period_id = ?", period);
-                execute(connection, "DELETE FROM payments WHERE reference = ?", tag);
+                execute(connection, "DELETE FROM payments WHERE reference IN (?, ?)", tag, tag + "-CASH");
                 execute(connection, "DELETE FROM charges WHERE billing_period_id = ?", period);
                 execute(connection, "DELETE FROM billing_periods WHERE id = ?", period);
                 execute(connection, "DELETE FROM fee_types WHERE id = ?", fee);
