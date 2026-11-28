@@ -40,7 +40,7 @@ Mỗi tháng chỉ phát hành được một kỳ, nên kiểm tra hồ sơ, đ
 1. Trong nhóm **Tài chính**, mở **Thu nợ** để tìm các khoản còn nợ theo căn hộ hoặc kỳ thu.
 2. Bấm **Thu** ở dòng cần ghi nhận, rồi nhập người nộp, ngày thu, số tiền, hình thức thanh toán và mã đối chiếu.
 3. Kiểm tra lại rồi lưu. Tiền nhận nhiều hơn số còn nợ thì phần chênh được giữ làm số dư của căn hộ.
-4. Mở **Lịch sử thu** để đối chiếu phiếu đã ghi. Màn hình hỗ trợ in thông báo và xuất CSV.
+4. Mở **Lịch sử thu** để đối chiếu phiếu đã ghi và xuất CSV. Chọn một phiếu rồi bấm **Xuất PDF biên lai**. Để in nhiều phiếu trong cùng một lệnh, giữ Ctrl hoặc Shift khi chọn rồi bấm **In biên lai đã chọn**.
 
 Khi ghi nhận chuyển khoản trực tiếp, nhập mã giao dịch ngân hàng để tránh ghi trùng. Với giao dịch do cư dân gửi, mở **Đối chiếu chuyển khoản** và so mã, ngày, người chuyển và số tiền với sao kê. Chọn **Đã đối chiếu và xác nhận** để ghi phiếu thu, hoặc **Từ chối** và nhập lý do để cư dân có thể sửa và gửi lại.
 
@@ -59,10 +59,19 @@ Khi ghi nhận chuyển khoản trực tiếp, nhập mã giao dịch ngân hàn
 
 Mở **Sổ chi phí** để ghi ngày chi, loại chi phí, nội dung và số tiền. **Báo cáo thu-chi** hiển thị số tiền thực nhận và số đã chi trong tháng, cùng công nợ và tỷ lệ thu hồi của kỳ tương ứng. Quản trị viên cũng có quyền xem báo cáo.
 
+### Thông báo thu phí và nhắc nợ
+
+Quản trị viên và kế toán dùng **Tài chính → Thông báo thu phí**.
+
+1. Trong **Gửi thông báo**, chọn kỳ và loại thông báo. Bấm **Tải danh sách**, chọn các căn cần nhận hoặc bấm **Chọn tất cả**, rồi xác nhận **Gửi trong ứng dụng**.
+2. Mở **Lịch sử gửi** để kiểm tra căn hộ, kỳ, số tiền và thời điểm gửi. Mỗi căn chỉ nhận một thông báo phát hành cho mỗi kỳ và tối đa một nhắc nợ mỗi ngày cho kỳ đó.
+3. Trong **Lịch nhắc nợ**, bật nhắc định kỳ, chọn khoảng cách từ 1 đến 30 ngày rồi bấm **Lưu lịch nhắc**. BlueMoon chạy lịch khi ứng dụng đang mở.
+
 ## Cư dân
 
 - **Căn hộ của tôi** và **Cư dân trong hộ** hiện thông tin thuộc hộ của tài khoản đang đăng nhập.
-- **Bảng kê phải thu**, **Công nợ** và **Lịch sử thu** để theo dõi khoản cần nộp và khoản đã ghi nhận.
+- **Bảng kê phải thu**, **Công nợ** và **Lịch sử thu** để theo dõi khoản cần nộp và khoản đã ghi nhận. Trong **Lịch sử thu**, cư dân cũng có thể xuất PDF hoặc in biên lai của căn mình.
+- **Thông báo thu phí** hiển thị thông báo kỳ thu và nhắc nợ đã gửi đến căn hộ. Bấm **Làm mới** để cập nhật.
 - Mở **Tài chính → Thanh toán** để xem các khoản tiện ích còn nợ, rồi chọn **Báo chuyển khoản**. Khi có nút **Xem mã QR**, quét bằng ứng dụng ngân hàng để điền số tiền còn nợ và nội dung của khoản đang xem. Kiểm tra tên người nhận, số tài khoản và số tiền trước khi chuyển.
 - Sau khi chuyển tiền, nhập tên người chuyển, ngày, số tiền và mã giao dịch do ngân hàng cấp. Mở **Chuyển khoản của căn hộ** để theo dõi kết quả. Công nợ giảm sau khi kế toán xác nhận. Nếu báo cáo bị từ chối, xem lý do trước khi gửi lại.
 - Mở **Yêu cầu cư dân** để gửi nội dung cần hỗ trợ và theo dõi trạng thái.

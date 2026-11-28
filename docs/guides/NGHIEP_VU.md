@@ -90,6 +90,12 @@ Ví dụ A102 có phí dịch vụ 525.000 đồng, kế toán nhận 600.000 đ
 
 **Chống ghi trùng (R-02):** mỗi phiếu cần mã giao dịch. Màn hình tạo sẵn mã mới; với chuyển khoản, kế toán thay bằng mã ngân hàng để đối chiếu. Lúc lưu, ứng dụng dùng khóa MySQL và từ chối mã đã tồn tại, kể cả hai yêu cầu đồng thời. Thử lại một yêu cầu thì giữ nguyên mã. Hai mã khác nhau không được nhận diện là cùng giao dịch; ghi SQL trực tiếp không qua ứng dụng thì khóa này không bảo vệ.
 
+## Thông báo và nhắc nợ
+
+- Thông báo kỳ thu dùng số phải thu tại kỳ đã phát hành và được gửi một lần cho mỗi căn trong kỳ.
+- Nhắc nợ chỉ áp dụng cho dư nợ dương kể từ ngày sau hạn nộp, theo giờ Việt Nam. Dư nợ đã trừ các khoản thanh toán và cấn trừ số dư. Hệ thống lưu số tiền tại lúc gửi.
+- Gửi tay và gửi theo lịch dùng chung quy tắc một lần mỗi ngày cho mỗi căn và kỳ. Lịch từ 1 đến 30 ngày tính từ lần chạy gần nhất. Khi mở BlueMoon sau ngày dự kiến, hệ thống xét gửi cho các khoản còn quá hạn tại thời điểm đó.
+
 ## Quy trình sử dụng
 
 1. Mở ứng dụng. Chưa có tài khoản thì tạo quản trị đầu tiên, có rồi thì đăng nhập.

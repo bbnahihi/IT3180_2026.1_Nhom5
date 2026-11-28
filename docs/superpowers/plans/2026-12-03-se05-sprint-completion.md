@@ -35,7 +35,11 @@
 - [ ] **RAW-011:** Reconcile the requested daily proration with the missing workbook criteria for eligible fees, move-in and move-out dates, and temporary absence.
 - [x] **US-015:** Generate VietQR for an individual unpaid utility charge, with a stable transfer description and the configured beneficiary.
 - [x] **US-016-017:** Import incoming bank transactions from CSV, link unambiguous references to charges and existing receipts, and let accountants resolve unmatched transactions. Verify re-imports, pending transfer conflicts and balance checks on MySQL.
-- [ ] **US-013, US-018-020 and US-014 extensions:** Delivery history and reminders, receipts and corrective transactions. Verify side effects and retry behavior and identify external-provider dependencies.
+- [x] **US-013 (in-app), US-019-020:** Send fee notices and overdue reminders to selected households, show delivery history, and schedule recurring in-app reminders. Verify apartment scoping, due dates, cadence, and duplicate prevention.
+- [ ] **US-013 (email/Zalo):** Confirm delivery provider configuration and verification criteria.
+- [ ] **US-018:** Confirm acceptance criteria from the source workbook.
+- [x] **US-014 (receipt output):** Export one payment as PDF and print selected payments as a batch. Verify the receipt contents and page order.
+- [ ] **US-014 (payment notifications and corrections):** Notify the household when payment is recorded. Add reasoned and auditable refund, void, and adjustment workflows.
 - [x] **US-025-026:** Expense ledger and monthly income, expense and debt report. Verify cash and recovered amounts against independent fixtures.
 - [x] **US-027 (exports):** Monthly Excel and PDF, plus annual PDF. Verify the exported totals by reopening each file.
 - [ ] **US-027 (electronic seal):** Verify annual PDF signing with an approved certificate configuration.

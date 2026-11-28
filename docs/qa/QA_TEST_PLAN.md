@@ -89,6 +89,14 @@ Dùng tài khoản quản trị trên database demo được khởi tạo từ b
 
 Đối chiếu thêm trên giao diện với dữ liệu demo chưa chỉnh sửa. Kỳ 11/2026 có 18 khoản, tổng phải thu 10.905.500 đồng, đã thu 4.512.000 đồng, còn 6.393.500 đồng. Sau khi phát hành kỳ 12/2026, bảng kê có 44 khoản, tổng phải thu 16.042.500 đồng. Căn A101 có phí gửi xe máy 70.000 đồng, tiền điện 356.000 đồng và tiền nước 182.000 đồng, tổng phải thu và còn nợ đều là 1.424.000 đồng. Xe máy đã ngừng của C1002 tạo phí 0 đồng.
 
+## Thông báo, nhắc nợ và biên lai
+
+| Mã | Cách kiểm tra | Kết quả mong đợi |
+|---|---|---|
+| US-013 | Trong MySQL thử gửi cùng một thông báo kỳ thu hai lần. Mở **Thông báo thu phí** dưới tài khoản cư dân và một cư dân căn khác. | Chỉ lần đầu tạo bản ghi và mỗi tài khoản thấy đúng thông báo của căn mình. |
+| US-019-020 | Dùng `MySqlResidentNoticeTest` với ngày đến hạn, ngày sau hạn, một căn còn nợ và một căn đã thanh toán. Sau khi gửi tay, chạy lịch hai lần trong ngày và chạy lại sau đủ chu kỳ. | Chỉ căn còn nợ nhận nhắc nợ sau hạn. Gửi tay và lịch không tạo bản trùng trong ngày. Lịch chỉ gửi lại khi đủ số ngày. |
+| US-014 | Dùng `ReceiptExporterTest` để mở lại PDF xuất ra. Trong **Lịch sử thu**, chọn một phiếu để xuất và hai phiếu để in qua máy in PDF. | PDF khớp mã phiếu, khoản thu, ngày, số tiền, mã giao dịch và tiền dư. Mỗi phiếu chiếm một trang, theo thứ tự đã chọn. |
+
 ## Rủi ro
 
 Cần hồi quy trước nghiệm thu: đăng nhập và phân quyền; hồ sơ và chủ hộ; phát hành kỳ và chống trùng; đơn giá giữa tháng (FUN-29); thanh toán, cấn trừ và gửi trùng/đồng thời (FUN-24, FUN-30); in chứng từ và thông tin lịch sử. Ghi kết quả từng case vào biên bản; case chưa chạy không tính là đạt.
