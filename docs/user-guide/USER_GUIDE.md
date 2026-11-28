@@ -71,7 +71,7 @@ Quản trị viên và kế toán dùng **Tài chính → Thông báo thu phí**
 
 - **Căn hộ của tôi** và **Cư dân trong hộ** hiện thông tin thuộc hộ của tài khoản đang đăng nhập.
 - **Bảng kê phải thu**, **Công nợ** và **Lịch sử thu** để theo dõi khoản cần nộp và khoản đã ghi nhận. Trong **Lịch sử thu**, cư dân cũng có thể xuất PDF hoặc in biên lai của căn mình.
-- **Thông báo thu phí** hiển thị thông báo kỳ thu và nhắc nợ đã gửi đến căn hộ. Bấm **Làm mới** để cập nhật.
+- **Thông báo thu phí** hiển thị thông báo kỳ thu, nhắc nợ và xác nhận đã nhận tiền của căn hộ. Bấm **Làm mới** để cập nhật. Dùng mã `PT-…` trong xác nhận để tìm và xuất biên lai tại **Lịch sử thu**.
 - Mở **Tài chính → Thanh toán** để xem các khoản tiện ích còn nợ, rồi chọn **Báo chuyển khoản**. Khi có nút **Xem mã QR**, quét bằng ứng dụng ngân hàng để điền số tiền còn nợ và nội dung của khoản đang xem. Kiểm tra tên người nhận, số tài khoản và số tiền trước khi chuyển.
 - Sau khi chuyển tiền, nhập tên người chuyển, ngày, số tiền và mã giao dịch do ngân hàng cấp. Mở **Chuyển khoản của căn hộ** để theo dõi kết quả. Công nợ giảm sau khi kế toán xác nhận. Nếu báo cáo bị từ chối, xem lý do trước khi gửi lại.
 - Mở **Yêu cầu cư dân** để gửi nội dung cần hỗ trợ và theo dõi trạng thái.

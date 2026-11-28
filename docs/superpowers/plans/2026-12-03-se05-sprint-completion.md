@@ -39,7 +39,8 @@
 - [ ] **US-013 (email/Zalo):** Confirm delivery provider configuration and verification criteria.
 - [ ] **US-018:** Confirm acceptance criteria from the source workbook.
 - [x] **US-014 (receipt output):** Export one payment as PDF and print selected payments as a batch. Verify the receipt contents and page order.
-- [ ] **US-014 (payment notifications and corrections):** Notify the household when payment is recorded. Add reasoned and auditable refund, void, and adjustment workflows.
+- [x] **US-014 (payment notifications):** Show one confirmation per new posted payment in the household inbox, linked by the receipt code. Verify household scoping and duplicate prevention.
+- [ ] **US-014 (corrections):** Add reasoned and auditable refund, void, and adjustment workflows.
 - [x] **US-025-026:** Expense ledger and monthly income, expense and debt report. Verify cash and recovered amounts against independent fixtures.
 - [x] **US-027 (exports):** Monthly Excel and PDF, plus annual PDF. Verify the exported totals by reopening each file.
 - [ ] **US-027 (electronic seal):** Verify annual PDF signing with an approved certificate configuration.

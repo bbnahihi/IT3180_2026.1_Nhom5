@@ -96,6 +96,7 @@ Dùng tài khoản quản trị trên database demo được khởi tạo từ b
 | US-013 | Trong MySQL thử gửi cùng một thông báo kỳ thu hai lần. Mở **Thông báo thu phí** dưới tài khoản cư dân và một cư dân căn khác. | Chỉ lần đầu tạo bản ghi và mỗi tài khoản thấy đúng thông báo của căn mình. |
 | US-019-020 | Dùng `MySqlResidentNoticeTest` với ngày đến hạn, ngày sau hạn, một căn còn nợ và một căn đã thanh toán. Sau khi gửi tay, chạy lịch hai lần trong ngày và chạy lại sau đủ chu kỳ. | Chỉ căn còn nợ nhận nhắc nợ sau hạn. Gửi tay và lịch không tạo bản trùng trong ngày. Lịch chỉ gửi lại khi đủ số ngày. |
 | US-014 | Dùng `ReceiptExporterTest` để mở lại PDF xuất ra. Trong **Lịch sử thu**, chọn một phiếu để xuất và hai phiếu để in qua máy in PDF. | PDF khớp mã phiếu, khoản thu, ngày, số tiền, mã giao dịch và tiền dư. Mỗi phiếu chiếm một trang, theo thứ tự đã chọn. |
+| US-014 | Dùng `MySqlResidentNoticeTest` để ghi một khoản thu, thử ghi trùng mã giao dịch và tìm theo mã `PT-…`. | Cư dân đúng căn nhận một xác nhận kèm số tiền và tìm được biên lai. Cư dân căn khác không thấy xác nhận hoặc biên lai. |
 
 ## Rủi ro
 
