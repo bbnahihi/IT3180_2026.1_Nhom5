@@ -20,11 +20,11 @@ final class LoginView extends StackPane {
     private final AppServices services;
     private final Consumer<AppUser> onLogin;
 
-    LoginView(AppServices services, Consumer<AppUser> onLogin) {
+    LoginView(AppServices services, Consumer<AppUser> onLogin, Button themeSwitch) {
         this.services = services;
         this.onLogin = onLogin;
         getStyleClass().add("login-background");
-        VBox panel = loginPanel();
+        VBox panel = loginPanel(themeSwitch);
         panel.setMaxWidth(440);
         panel.setMaxHeight(Region.USE_PREF_SIZE);
         panel.getStyleClass().add("login-card");
@@ -33,11 +33,11 @@ final class LoginView extends StackPane {
         StackPane.setMargin(panel, new Insets(20));
     }
 
-    private VBox loginPanel() {
+    private VBox loginPanel(Button themeSwitch) {
         VBox panel = new VBox(16);
         panel.setAlignment(Pos.CENTER_LEFT);
         panel.setPadding(new Insets(36));
-        HBox logo = new HBox(10, new MoonMark(), new Label("BlueMoon"));
+        HBox logo = new HBox(10, new MoonMark(), new Label("BlueMoon"), Ui.spacer(), themeSwitch);
         logo.setAlignment(Pos.CENTER_LEFT);
         logo.getStyleClass().add("login-logo");
         Label title = new Label("Đăng nhập");

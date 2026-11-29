@@ -5,6 +5,7 @@
 1. Mở ứng dụng và đăng nhập bằng email hoặc số điện thoại đã đăng ký.
 2. Database chưa có tài khoản thì tạo tài khoản quản trị theo hướng dẫn trên màn hình.
 3. Thanh bên nhóm các chức năng theo vai trò. Thanh trên hiển thị nhóm và trang đang mở. Xong việc thì chọn **Đăng xuất**. Muốn đổi mật khẩu thì chọn **Đổi mật khẩu**.
+4. Chọn **Chế độ tối** hoặc **Chế độ sáng** trên màn hình đăng nhập hoặc ở góc trên bên phải sau khi đăng nhập. BlueMoon đổi giao diện ngay và ghi nhớ lựa chọn cho lần mở sau trên cùng tài khoản hệ điều hành.
 
 Ứng dụng mẫu có sẵn tài khoản trong `database/demo-data.sql`, mật khẩu ban đầu ghi trong README gốc. Chỉ dùng với dữ liệu demo, và đổi mật khẩu nếu tiếp tục dùng.
 

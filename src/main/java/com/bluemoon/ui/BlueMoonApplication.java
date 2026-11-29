@@ -35,6 +35,7 @@ import javafx.stage.Stage;
 public final class BlueMoonApplication extends Application {
     private Stage stage;
     private AppServices services;
+    private AppTheme theme;
     private java.util.concurrent.ScheduledExecutorService reminderScheduler;
 
     @Override
@@ -60,7 +61,7 @@ public final class BlueMoonApplication extends Application {
         stage.setMinWidth(1080);
         stage.setMinHeight(700);
         Scene scene = new Scene(new StackPane());
-        scene.getStylesheets().add(getClass().getResource("/ui/app.css").toExternalForm());
+        theme = new AppTheme(scene);
         stage.setScene(scene);
         stage.show();
         connect();
@@ -79,7 +80,7 @@ public final class BlueMoonApplication extends Application {
         };
         task.setOnSucceeded(event -> {
             startReminderScheduler();
-            setRoot(task.getValue() ? new LoginView(services, this::openApp)
+            setRoot(task.getValue() ? new LoginView(services, this::openApp, theme.switchButton())
                     : new InitialAdminView(services.accounts(), this::openApp));
         });
         task.setOnFailed(event -> setRoot(new ConnectionView(
@@ -105,14 +106,15 @@ public final class BlueMoonApplication extends Application {
     @Override
     public void stop() {
         if (reminderScheduler != null) reminderScheduler.shutdownNow();
+        if (theme != null) theme.close();
     }
 
     private void openApp(com.bluemoon.model.Domain.AppUser user) {
-        setRoot(new MainShell(services, user, this::showLogin));
+        setRoot(new MainShell(services, user, this::showLogin, theme.switchButton()));
     }
 
     private void showLogin() {
-        setRoot(new LoginView(services, this::openApp));
+        setRoot(new LoginView(services, this::openApp, theme.switchButton()));
     }
 
     private void setRoot(javafx.scene.Parent root) {

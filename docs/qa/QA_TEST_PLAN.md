@@ -107,6 +107,12 @@ Dùng tài khoản quản trị trên database demo được khởi tạo từ b
 
 Hai tình huống trên đã chạy trên JavaFX Windows với MySQL thử nghiệm ngày 04/12/2026. Kịch bản lỗi kết nối và thử lại cần được kiểm tra riêng.
 
+## Giao diện sáng và tối
+
+- Chuyển chế độ trên màn hình đăng nhập và thanh trên sau khi đăng nhập. Đổi qua lại khi đang mở **Tổng quan** để kiểm tra trang đang xem không bị tải lại.
+- Ở chế độ tối, kiểm tra bảng **Lịch sử thu**, biểu đồ **Báo cáo thu-chi**, danh sách chọn tháng và hộp thoại xác nhận nộp dư. Kiểm tra chữ, mục được chọn và nút mặc định.
+- Đăng xuất rồi mở lại ứng dụng. Chế độ vừa chọn vẫn được áp dụng. Chuyển về chế độ sáng và xác nhận lựa chọn mới được lưu.
+
 ## Rủi ro
 
 Cần hồi quy trước nghiệm thu: đăng nhập và phân quyền; hồ sơ và chủ hộ; phát hành kỳ và chống trùng; đơn giá giữa tháng (FUN-29); thanh toán, cấn trừ và gửi trùng/đồng thời (FUN-24, FUN-30); in chứng từ và thông tin lịch sử. Ghi kết quả từng case vào biên bản; case chưa chạy không tính là đạt.

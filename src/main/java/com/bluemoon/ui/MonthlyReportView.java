@@ -161,9 +161,9 @@ final class MonthlyReportView extends VBox {
         XYChart.Data<String, Number> income = new XYChart.Data<>("Tiền thu", report.cashReceived());
         XYChart.Data<String, Number> expense = new XYChart.Data<>("Chi phí", report.expenses());
         XYChart.Data<String, Number> net = new XYChart.Data<>("Chênh lệch", report.netCash());
-        style(income, "#315efb");
-        style(expense, "#d97706");
-        style(net, "#667085");
+        style(income, "-bm-chart-income");
+        style(expense, "-bm-chart-expense");
+        style(net, "-bm-chart-net");
         var series = new XYChart.Series<String, Number>();
         series.getData().setAll(List.of(income, expense, net));
         chart.getData().add(series);

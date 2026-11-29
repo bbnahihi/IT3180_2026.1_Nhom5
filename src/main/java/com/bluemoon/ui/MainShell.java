@@ -33,13 +33,13 @@ final class MainShell extends BorderPane {
     private final Label location = Ui.label("", "navigation-location");
     private String section = "";
 
-    MainShell(AppServices services, AppUser user, Runnable logout) {
+    MainShell(AppServices services, AppUser user, Runnable logout, Button themeSwitch) {
         this.services = services;
         this.user = user;
         this.logout = logout;
         getStyleClass().add("app-shell");
         setLeft(sidebar());
-        setTop(topbar());
+        setTop(topbar(themeSwitch));
     }
 
     private VBox sidebar() {
@@ -106,13 +106,13 @@ final class MainShell extends BorderPane {
         return sidebar;
     }
 
-    private HBox topbar() {
+    private HBox topbar(Button themeSwitch) {
         Region spacer = Ui.spacer();
         var changePassword = Ui.button("Đổi mật khẩu", false);
         changePassword.setOnAction(event -> changePassword());
         var signOut = Ui.button("Đăng xuất", false);
         signOut.setOnAction(event -> logout.run());
-        HBox bar = new HBox(12, location, spacer, changePassword, signOut);
+        HBox bar = new HBox(12, location, spacer, themeSwitch, changePassword, signOut);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.getStyleClass().add("app-topbar");
         return bar;
