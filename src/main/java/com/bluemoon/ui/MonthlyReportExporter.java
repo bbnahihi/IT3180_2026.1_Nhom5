@@ -32,10 +32,6 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Function;
 
-/**
- * Writes the monthly report as real .xlsx and .pdf files, and the year as one unsigned PDF.
- * No approved certificate configuration exists, so nothing here signs or seals.
- */
 final class MonthlyReportExporter {
     private static final NumberFormat MONEY = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
     private static final float LEFT = 50;
@@ -74,7 +70,7 @@ final class MonthlyReportExporter {
     static void saveAnnualPdf(Window owner, int year, List<AnnualLine> lines) {
         save(owner, "Xuất PDF báo cáo năm", "bao-cao-thu-chi-nam-" + year + ".pdf",
                 "Tệp PDF (*.pdf)", "*.pdf", "Không xuất được tệp PDF",
-                target -> writeAnnualPdf(target, year, lines));
+                target -> writeAnnualPdf(target, year, lines, AnnualReportSigner.configured()));
     }
 
     private static void save(Window owner, String title, String fileName, String filterName,
@@ -139,7 +135,7 @@ final class MonthlyReportExporter {
                 new float[]{RIGHT}, null);
     }
 
-    static void writeAnnualPdf(Path target, int year, List<AnnualLine> lines) throws IOException {
+    static void writeAnnualPdf(Path target, int year, List<AnnualLine> lines, AnnualReportSigner signer) throws IOException {
         List<String[]> rows = new ArrayList<>();
         for (AnnualLine line : lines) {
             MonthlyFinanceReport report = line.report();
@@ -147,9 +143,13 @@ final class MonthlyReportExporter {
                     money(report.cashReceived()), money(report.expenses()), money(report.netCash()),
                     money(report.due()), money(report.recovered()), money(report.outstanding())});
         }
-        writePdf(target, "BÁO CÁO THU – CHI – CÔNG NỢ NĂM " + year, rows, ANNUAL_EDGES,
-                "Cột số liệu: Tiền thu – Chi phí – Chênh lệch – Phải thu – Đã thu hồi – Còn nợ\n"
-                        + "Bản xuất chưa ký số và chưa đóng dấu điện tử.");
+        String footer = "Cột số liệu: Tiền thu – Chi phí – Chênh lệch – Phải thu – Đã thu hồi – Còn nợ\n"
+                + (signer == null ? "Bản xuất chưa ký số và chưa đóng dấu điện tử."
+                : "Chữ ký số của đơn vị: xem chứng thư trong trình đọc PDF.");
+        replaceFile(target, temporary -> {
+            createPdf(temporary, "BÁO CÁO THU – CHI – CÔNG NỢ NĂM " + year, rows, ANNUAL_EDGES, footer);
+            if (signer != null) signer.sign(temporary);
+        });
     }
 
     private static void writePdf(Path target, String title, List<String[]> rows,

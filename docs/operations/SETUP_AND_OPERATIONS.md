@@ -73,6 +73,18 @@ Remove-Item Env:BLUEMOON_DB_URL, Env:BLUEMOON_DB_USER, Env:BLUEMOON_DB_PASSWORD
 
 Thông tin trong `compose.yaml` chỉ dùng cho local/demo, không dùng với dữ liệu thật.
 
+## Ký số báo cáo PDF năm
+
+Trên máy được đơn vị giao quyền ký, cấu hình ba biến môi trường trước khi mở BlueMoon.
+
+| Biến | Giá trị |
+|---|---|
+| `BLUEMOON_REPORT_KEYSTORE` | Đường dẫn đến tệp `.p12` hoặc `.pfx` có khóa ký RSA hoặc EC và chuỗi chứng thư. |
+| `BLUEMOON_REPORT_KEYSTORE_PASSWORD` | Mật khẩu kho khóa và mục khóa riêng. |
+| `BLUEMOON_REPORT_KEY_ALIAS` | Bí danh của mục khóa riêng dùng để ký. |
+
+Giữ kho khóa ngoài repo và giới hạn quyền đọc cho tài khoản hệ điều hành được giao quyền ký. Khi xuất PDF năm, BlueMoon nhúng chữ ký CMS và chuỗi chứng thư vào PDF. Dùng trình đọc PDF để kiểm tra chữ ký và độ tin cậy của chứng thư. Để nghiệm thu mộc điện tử, cần kiểm tra trên chứng thư được đơn vị phê duyệt. Nếu bỏ cả ba biến, ứng dụng xuất PDF có ghi rõ trạng thái chưa ký. Nếu cấu hình thiếu hoặc không hợp lệ, lần xuất báo lỗi và giữ lại tệp đích hiện có.
+
 ## Cập nhật và kiểm tra
 
 - Sao lưu database trước khi đổi schema hoặc cập nhật phiên bản.

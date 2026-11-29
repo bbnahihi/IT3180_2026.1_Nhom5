@@ -43,7 +43,8 @@
 - [ ] **US-014 (corrections):** Add reasoned and auditable refund, void, and adjustment workflows.
 - [x] **US-025-026:** Expense ledger and monthly income, expense and debt report. Verify cash and recovered amounts against independent fixtures.
 - [x] **US-027 (exports):** Monthly Excel and PDF, plus annual PDF. Verify the exported totals by reopening each file.
-- [ ] **US-027 (electronic seal):** Verify annual PDF signing with an approved certificate configuration.
+- [x] **US-027 (PDF signing):** Sign annual exports using a configured PKCS#12 certificate. Verify CMS integrity with a generated test certificate and confirm that changes to the signed content invalidate the signature.
+- [ ] **US-027 (electronic seal acceptance):** Verify the issued PDF and signer trust with the organization's approved certificate.
 - [x] **R-06 (financial screens):** Load the overview, charges, debt and payment history off the JavaFX thread. Verify navigation and repeated search during a delayed MySQL query, followed by loaded and empty states.
 - [x] **R-06 (startup and sign-in):** Verify failed startup, retry and login with slow MySQL. Prevent duplicate attempts while keeping the UI responsive.
 - [x] **R-06 (finance reports):** Load report periods and monthly and annual figures in the background. Verify delayed loads, timeout and retry, and navigation during annual report preparation.

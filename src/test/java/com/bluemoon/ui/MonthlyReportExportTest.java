@@ -3,7 +3,14 @@ package com.bluemoon.ui;
 import com.bluemoon.model.MonthlyFinanceReport;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.cms.CMSProcessableByteArray;
+import org.bouncycastle.cms.CMSSignedData;
+import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder;
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
@@ -12,13 +19,22 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyPairGenerator;
+import java.security.KeyStore;
+import java.security.cert.Certificate;
+import java.time.Instant;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
+import java.util.Date;
 import java.util.List;
+import javax.security.auth.x500.X500Principal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MonthlyReportExportTest {
@@ -74,10 +90,11 @@ class MonthlyReportExportTest {
         Path file = dir.resolve("bao-cao-nam-2026.pdf");
         MonthlyReportExporter.writeAnnualPdf(file, 2026, List.of(
                 new MonthlyReportExporter.AnnualLine(NOVEMBER, NOVEMBER_REPORT),
-                new MonthlyReportExporter.AnnualLine(YearMonth.of(2026, 2), FEBRUARY_REPORT)));
+                new MonthlyReportExporter.AnnualLine(YearMonth.of(2026, 2), FEBRUARY_REPORT)), null);
 
         try (PDDocument document = Loader.loadPDF(file.toFile())) {
             assertEquals(1, document.getNumberOfPages());
+            assertTrue(document.getSignatureDictionaries().isEmpty());
         }
         String text = pdfText(file);
 
@@ -86,6 +103,46 @@ class MonthlyReportExportTest {
         assertTrue(text.contains("02/2026"));
         assertTrue(text.contains("Bản xuất chưa ký số và chưa đóng dấu điện tử."));
         assertFalse(text.contains("đã ký") || text.contains("đã đóng dấu"));
+    }
+
+    @Test
+    void annualPdfSignatureVerifiesAgainstTheConfiguredCertificate(@TempDir Path dir) throws Exception {
+        var keys = KeyPairGenerator.getInstance("RSA").generateKeyPair();
+        var subject = new X500Principal("CN=BlueMoon QA Report Signing");
+        var now = Instant.now();
+        var certificate = new JcaX509CertificateConverter().getCertificate(
+                new JcaX509v3CertificateBuilder(subject, BigInteger.ONE, Date.from(now.minus(1, ChronoUnit.DAYS)),
+                        Date.from(now.plus(1, ChronoUnit.DAYS)), subject, keys.getPublic())
+                        .build(new JcaContentSignerBuilder("SHA256withRSA").build(keys.getPrivate())));
+        var keystore = KeyStore.getInstance("PKCS12");
+        char[] password = "synthetic-qa-password".toCharArray();
+        keystore.load(null, null);
+        keystore.setKeyEntry("qa-signing", keys.getPrivate(), password, new Certificate[]{certificate});
+        Path keyFile = dir.resolve("qa-signing.p12");
+        try (var output = Files.newOutputStream(keyFile)) {
+            keystore.store(output, password);
+        }
+        assertThrows(java.io.IOException.class, () -> AnnualReportSigner.load(keyFile, password, "other-alias"));
+        Path file = dir.resolve("bao-cao-nam-2026.pdf");
+        var lines = List.of(new MonthlyReportExporter.AnnualLine(NOVEMBER, NOVEMBER_REPORT));
+
+        MonthlyReportExporter.writeAnnualPdf(file, 2026, lines,
+                AnnualReportSigner.load(keyFile, password, "qa-signing"));
+
+        byte[] pdf = Files.readAllBytes(file);
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            PDSignature signature = document.getSignatureDictionaries().getFirst();
+            byte[] content = signature.getSignedContent(pdf);
+            var verifier = new JcaSimpleSignerInfoVerifierBuilder().build(certificate);
+            var cms = new CMSSignedData(new CMSProcessableByteArray(content), signature.getContents(pdf));
+            assertTrue(cms.getSignerInfos().getSigners().iterator().next().verify(verifier));
+            content[0] ^= 1;
+            var tampered = new CMSSignedData(new CMSProcessableByteArray(content), signature.getContents(pdf));
+            assertThrows(org.bouncycastle.cms.CMSSignerDigestMismatchException.class,
+                    () -> tampered.getSignerInfos().getSigners().iterator().next().verify(verifier));
+        }
+        assertTrue(pdfText(file).contains("Chữ ký số của đơn vị"));
+        assertFalse(pdfText(file).contains("Bản xuất chưa ký số"));
     }
 
     private static String pdfText(Path file) throws Exception {

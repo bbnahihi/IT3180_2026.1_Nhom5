@@ -80,7 +80,7 @@ Quản trị viên và kế toán dùng **Tài chính → Thông báo thu phí**
 ## In, xuất và xem số liệu
 
 - Lọc đúng kỳ và căn hộ trước khi in thông báo hoặc xuất CSV.
-- Trong **Báo cáo thu-chi**, chọn tháng rồi bấm **Xuất Excel tháng** để lưu `.xlsx` hoặc **Xuất PDF tháng** để lưu `.pdf`. Mục **Xuất PDF năm** lấy cả 12 tháng của năm đang chọn. Bản PDF năm chưa có chữ ký số hoặc mộc điện tử.
+- Trong **Báo cáo thu-chi**, chọn tháng rồi bấm **Xuất Excel tháng** để lưu `.xlsx` hoặc **Xuất PDF tháng** để lưu `.pdf`. Mục **Xuất PDF năm** lấy cả 12 tháng của năm đang chọn. Nếu máy đã cấu hình chứng thư ký báo cáo, mở mục chữ ký trong trình đọc PDF để kiểm tra chứng thư và tính toàn vẹn. Khi chưa cấu hình, PDF ghi rõ trạng thái chưa ký.
 - Xuất xong thì kiểm tra lại tổng tiền và nội dung.
 - Đóng góp tự nguyện không làm giảm công nợ bắt buộc. Số dư nộp trước chỉ được xét khi phát hành kỳ sau.
 
