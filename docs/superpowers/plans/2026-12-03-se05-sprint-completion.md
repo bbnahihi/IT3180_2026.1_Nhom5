@@ -46,5 +46,6 @@
 - [ ] **US-027 (electronic seal):** Verify annual PDF signing with an approved certificate configuration.
 - [x] **R-06 (financial screens):** Load the overview, charges, debt and payment history off the JavaFX thread. Verify navigation and repeated search during a delayed MySQL query, followed by loaded and empty states.
 - [x] **R-06 (startup and sign-in):** Verify failed startup, retry and login with slow MySQL. Prevent duplicate attempts while keeping the UI responsive.
+- [x] **R-06 (finance reports):** Load report periods and monthly and annual figures in the background. Verify delayed loads, timeout and retry, and navigation during annual report preparation.
 - [ ] **R-06 (remaining operations):** Check other synchronous screens, financial writes and printing.
 - [ ] **Acceptance and polish:** Map all available User Story criteria to code and evidence. Close remaining gaps, exercise desktop journeys at supported widths, and check diagrams/docs against the released app.

@@ -107,6 +107,7 @@ Dùng tài khoản quản trị trên database demo được khởi tạo từ b
 
 | R-06 | Mở BlueMoon khi cổng kết nối MySQL thử nghiệm chưa phục vụ, sau đó khôi phục kết nối và bấm **Thử kết nối lại** hai lần liên tiếp. | Màn hình báo lỗi kết nối. Nút thử lại bị khóa ngay khi bấm và màn hình đăng nhập xuất hiện sau khi kết nối thành công. |
 | R-06 | Giữ khóa ghi `app_users` trong 3 giây trên MySQL thử nghiệm. Thử đăng nhập với tài khoản thử không tồn tại, đổi giao diện trong lúc chờ rồi thử lại với tài khoản mẫu hợp lệ. | Nút hiện **Đang đăng nhập…** và các trường tạm khóa. Nút đổi giao diện vẫn hoạt động. Khi nhận kết quả, ứng dụng báo thông tin đăng nhập chưa đúng và cho thử lại. Tài khoản hợp lệ vào được trang Tổng quan. |
+| R-06 | Giữ khóa ghi `payments` rồi mở **Báo cáo thu-chi**. Chạy một lần với khóa 3 giây và một lần với khóa 6 giây cùng `socketTimeout=4000`. Sau khi báo lỗi, nhả khóa và bấm **Thử lại**. Bấm **Xuất PDF năm** rồi chuyển sang **Tổng quan** khi báo cáo năm đang tải. | Giao diện phản hồi trong khi các nút xuất theo tháng tạm khóa. Báo cáo hiện sau khi tải hoặc sau lần thử lại thành công. Người dùng vẫn chuyển trang được trong lúc tải số liệu năm. |
 
 Các tình huống trên đã chạy trên JavaFX Windows với MySQL thử nghiệm ngày 04/12/2026.
 

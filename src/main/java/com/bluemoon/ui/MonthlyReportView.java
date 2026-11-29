@@ -4,6 +4,10 @@ import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.BillingPeriod;
 import com.bluemoon.model.MonthlyFinanceReport;
 import com.bluemoon.service.MonthlyFinanceReportService;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -24,7 +28,6 @@ import javafx.util.StringConverter;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.sql.SQLException;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,7 +37,8 @@ final class MonthlyReportView extends VBox {
     private final AppUser user;
     private final ComboBox<YearMonth> month = new ComboBox<>();
     private final VBox body = new VBox(20);
-    private MonthlyFinanceReport current;
+    private final BooleanProperty busy = new SimpleBooleanProperty();
+    private final ObjectProperty<MonthlyFinanceReport> current = new SimpleObjectProperty<>();
 
     MonthlyReportView(MonthlyFinanceReportService reports, AppUser user) {
         this.reports = reports;
@@ -53,6 +57,7 @@ final class MonthlyReportView extends VBox {
             if (value != null) load(value);
         });
         month.setAccessibleText("Tháng báo cáo");
+        month.disableProperty().bind(busy.or(month.valueProperty().isNull()));
         ScrollPane scroll = new ScrollPane(body);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -60,47 +65,58 @@ final class MonthlyReportView extends VBox {
         var exportExcel = exportButton("Xuất Excel tháng", MonthlyReportExporter::saveWorkbook);
         var exportPdf = exportButton("Xuất PDF tháng", MonthlyReportExporter::saveMonthlyPdf);
         var exportYear = Ui.button("Xuất PDF năm", false);
-        exportYear.setOnAction(ignored -> exportYear());
+        exportYear.disableProperty().bind(month.disableProperty());
+        exportYear.setOnAction(ignored -> exportYear(exportYear));
         getChildren().addAll(Ui.pageHeader("Báo cáo thu – chi – công nợ",
                 "Tiền thu và chi phí theo tháng; tỷ lệ thu hồi theo kỳ thu tương ứng."),
                 Ui.toolbar(month, exportExcel, exportPdf, exportYear), scroll);
-        try {
-            List<YearMonth> months = months(reports.periods(user));
+        loadMonths();
+    }
+
+    private void loadMonths() {
+        busy.set(true);
+        body.getChildren().setAll(Ui.label("Đang tải kỳ báo cáo…", "muted"));
+        Ui.runInBackground(() -> months(reports.periods(user)), months -> {
             month.getItems().setAll(months);
             month.setValue(months.getFirst());
-        } catch (SQLException exception) {
-            Ui.error("Không tải được kỳ báo cáo", exception);
-            body.getChildren().add(Ui.label("Không tải được số liệu. Vui lòng thử lại.", "inline-error"));
-        }
+        }, failure -> showLoadFailure("Không tải được kỳ báo cáo.", this::loadMonths));
     }
 
     private Button exportButton(String text, MonthExport export) {
         Button button = Ui.button(text, false);
-        button.setOnAction(ignored -> {
-            if (current != null) export.save(getScene().getWindow(), month.getValue(), current);
-        });
+        button.disableProperty().bind(busy.or(current.isNull()));
+        button.setOnAction(ignored -> export.save(getScene().getWindow(), month.getValue(), current.get()));
         return button;
     }
 
-    private void exportYear() {
-        YearMonth selected = month.getValue();
-        if (selected == null) return;
-        try {
+    private void exportYear(Button button) {
+        int year = month.getValue().getYear();
+        busy.set(true);
+        button.setText("Đang tải báo cáo năm…");
+        Ui.runInBackground(() -> {
             List<MonthlyReportExporter.AnnualLine> lines = new ArrayList<>();
             for (int index = 1; index <= 12; index++) {
-                YearMonth monthOfYear = YearMonth.of(selected.getYear(), index);
+                YearMonth monthOfYear = YearMonth.of(year, index);
                 lines.add(new MonthlyReportExporter.AnnualLine(monthOfYear, reports.report(user, monthOfYear)));
             }
-            MonthlyReportExporter.saveAnnualPdf(getScene().getWindow(), selected.getYear(), lines);
-        } catch (SQLException exception) {
-            Ui.error("Không tải được báo cáo năm", exception);
-        }
+            return lines;
+        }, lines -> {
+            button.setText("Xuất PDF năm");
+            busy.set(false);
+            if (getScene() != null) MonthlyReportExporter.saveAnnualPdf(getScene().getWindow(), year, lines);
+        }, failure -> {
+            button.setText("Xuất PDF năm");
+            busy.set(false);
+            if (getScene() != null) Ui.error("Không tải được báo cáo năm", failure);
+        });
     }
 
     private void load(YearMonth selected) {
-        try {
-            MonthlyFinanceReport report = reports.report(user, selected);
-            current = report;
+        busy.set(true);
+        current.set(null);
+        body.getChildren().setAll(Ui.label("Đang tải số liệu…", "muted"));
+        Ui.runInBackground(() -> reports.report(user, selected), report -> {
+            current.set(report);
             body.getChildren().setAll(
                     row(metric("Tiền thu trong tháng", Ui.money(report.cashReceived()), "summary-accent"),
                             metric("Chi phí trong tháng", Ui.money(report.expenses()), ""),
@@ -115,11 +131,15 @@ final class MonthlyReportView extends VBox {
                     Ui.label("Tiền thu là tiền thực nhận trong tháng (phiếu thu và đóng góp); khoản nộp trước"
                             + " chỉ tính một lần khi nhận. Đã thu hồi của kỳ gồm tiền áp dụng cho khoản phải thu"
                             + " và phần nộp trước được dùng sau, nên không cộng lại vào tiền thu tháng.", "muted"));
-        } catch (SQLException exception) {
-            current = null;
-            Ui.error("Không tải được báo cáo", exception);
-            body.getChildren().setAll(Ui.label("Không tải được số liệu. Vui lòng thử lại.", "inline-error"));
-        }
+            busy.set(false);
+        }, failure -> showLoadFailure("Không tải được số liệu.", () -> load(selected)));
+    }
+
+    private void showLoadFailure(String message, Runnable retry) {
+        Button button = Ui.button("Thử lại", false);
+        button.setOnAction(ignored -> retry.run());
+        body.getChildren().setAll(Ui.label(message, "inline-error"), button);
+        busy.set(false);
     }
 
     @FunctionalInterface
