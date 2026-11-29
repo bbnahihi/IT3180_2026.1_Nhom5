@@ -1,6 +1,7 @@
 package com.bluemoon.ui;
 
 import com.bluemoon.model.Domain.AppUser;
+import com.bluemoon.service.AccountLockedException;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -61,28 +62,39 @@ final class LoginView extends StackPane {
         Button submit = Ui.button("Đăng nhập", true);
         submit.setMaxWidth(Double.MAX_VALUE);
         submit.setDefaultButton(true);
-        submit.setOnAction(event -> signIn(identifier.getText(), password.getText(), error));
+        submit.setOnAction(event -> signIn(identifier.getText(), password.getText(), submit, error));
         identifier.setOnAction(event -> password.requestFocus());
-        password.setOnAction(event -> signIn(identifier.getText(), password.getText(), error));
+        password.setOnAction(event -> submit.fire());
         Hyperlink forgotPassword = new Hyperlink("Quên mật khẩu?");
         forgotPassword.setOnAction(event -> showForgotPassword());
+        identifier.disableProperty().bind(submit.disableProperty());
+        password.disableProperty().bind(submit.disableProperty());
+        forgotPassword.disableProperty().bind(submit.disableProperty());
 
         panel.getChildren().addAll(logo, title, identifierLabel, identifier,
                 passwordLabel, password, forgotPassword, error, submit);
         return panel;
     }
 
-    private void signIn(String identifier, String password, Label error) {
-        try {
-            AppUser user = services.auth().login(identifier, password);
-            if (user == null) {
-                error.setText("Email, số điện thoại hoặc mật khẩu chưa đúng. Vui lòng kiểm tra lại.");
+    private void signIn(String identifier, String password, Button submit, Label error) {
+        error.setText("");
+        submit.setDisable(true);
+        submit.setText("Đang đăng nhập…");
+        Ui.runInBackground(() -> services.auth().login(identifier, password), user -> {
+            if (user != null) {
+                onLogin.accept(user);
                 return;
             }
-            onLogin.accept(user);
-        } catch (Exception exception) {
-            error.setText(exception.getMessage() == null ? "Không thể đăng nhập." : exception.getMessage());
-        }
+            loginFailed(submit, error, "Email, số điện thoại hoặc mật khẩu chưa đúng. Vui lòng kiểm tra lại.");
+        }, failure -> loginFailed(submit, error, failure instanceof AccountLockedException
+                ? failure.getMessage()
+                : "Không thể đăng nhập lúc này. Vui lòng thử lại."));
+    }
+
+    private static void loginFailed(Button submit, Label error, String message) {
+        error.setText(message);
+        submit.setText("Đăng nhập");
+        submit.setDisable(false);
     }
 
     private void showForgotPassword() {

@@ -22,7 +22,10 @@ final class ConnectionView extends VBox {
         getChildren().addAll(brand, heading, message);
         if (error != null) {
             Button button = Ui.button("Thử kết nối lại", true);
-            button.setOnAction(event -> retry.run());
+            button.setOnAction(event -> {
+                button.setDisable(true);
+                retry.run();
+            });
             getChildren().add(button);
         }
     }

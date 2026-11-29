@@ -105,7 +105,10 @@ Dùng tài khoản quản trị trên database demo được khởi tạo từ b
 | R-06 | Trên MySQL kiểm thử riêng, giữ khóa ghi bảng `payments` trong 4 giây từ một kết nối khác. Mở **Lịch sử thu**, thử bấm **Tìm kiếm**, sau đó chuyển sang **Thu nợ** trước khi nhả khóa. | Lịch sử hiện trạng thái đang tải và vô hiệu hóa tìm kiếm. Thanh điều hướng vẫn hoạt động. Sau khi nhả khóa, Thu nợ hiển thị khoản còn nợ và bật lại tìm kiếm. |
 | R-06 | Mở **Tổng quan** và **Công nợ**. Dùng tài khoản cư dân tìm lần lượt mã phiếu hợp lệ và một mã không tồn tại trong **Lịch sử thu**. | Số liệu xuất hiện sau khi tải xong. Mã hợp lệ tìm đúng phiếu. Kết quả rỗng có thông báo và nút xuất bị vô hiệu hóa. |
 
-Hai tình huống trên đã chạy trên JavaFX Windows với MySQL thử nghiệm ngày 04/12/2026. Kịch bản lỗi kết nối và thử lại cần được kiểm tra riêng.
+| R-06 | Mở BlueMoon khi cổng kết nối MySQL thử nghiệm chưa phục vụ, sau đó khôi phục kết nối và bấm **Thử kết nối lại** hai lần liên tiếp. | Màn hình báo lỗi kết nối. Nút thử lại bị khóa ngay khi bấm và màn hình đăng nhập xuất hiện sau khi kết nối thành công. |
+| R-06 | Giữ khóa ghi `app_users` trong 3 giây trên MySQL thử nghiệm. Thử đăng nhập với tài khoản thử không tồn tại, đổi giao diện trong lúc chờ rồi thử lại với tài khoản mẫu hợp lệ. | Nút hiện **Đang đăng nhập…** và các trường tạm khóa. Nút đổi giao diện vẫn hoạt động. Khi nhận kết quả, ứng dụng báo thông tin đăng nhập chưa đúng và cho thử lại. Tài khoản hợp lệ vào được trang Tổng quan. |
+
+Các tình huống trên đã chạy trên JavaFX Windows với MySQL thử nghiệm ngày 04/12/2026.
 
 ## Giao diện sáng và tối
 
