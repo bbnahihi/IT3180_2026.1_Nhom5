@@ -44,4 +44,6 @@
 - [x] **US-025-026:** Expense ledger and monthly income, expense and debt report. Verify cash and recovered amounts against independent fixtures.
 - [x] **US-027 (exports):** Monthly Excel and PDF, plus annual PDF. Verify the exported totals by reopening each file.
 - [ ] **US-027 (electronic seal):** Verify annual PDF signing with an approved certificate configuration.
+- [x] **R-06 (financial screens):** Load the overview, charges, debt and payment history off the JavaFX thread. Verify navigation and repeated search during a delayed MySQL query, followed by loaded and empty states.
+- [ ] **R-06 (remaining operations):** Check connection failure and retry, other synchronous screens, financial writes and printing.
 - [ ] **Acceptance and polish:** Map all available User Story criteria to code and evidence. Close remaining gaps, exercise desktop journeys at supported widths, and check diagrams/docs against the released app.

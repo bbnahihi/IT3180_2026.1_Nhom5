@@ -5,6 +5,7 @@ import com.bluemoon.model.Domain.BillingPeriod;
 import com.bluemoon.model.Domain.ChargeStatus;
 import com.bluemoon.model.Domain.HouseholdDebt;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Insets;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -16,7 +17,8 @@ import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
@@ -34,6 +36,7 @@ final class DebtView extends VBox {
     private final TableView<HouseholdDebt> table = new TableView<>();
     private final HBox summaries = new HBox(12);
     private final Label footer = Ui.label("", "muted");
+    private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
 
     DebtView(AppServices services, AppUser user) {
         this.services = services;
@@ -47,7 +50,7 @@ final class DebtView extends VBox {
         statusFilter.setValue("Tất cả trạng thái");
         statusFilter.getStyleClass().add("form-field");
         var filter = Ui.button("Lọc công nợ", true);
-        filter.setOnAction(event -> load());
+        filter.setOnAction(event -> refresh());
         table.setPlaceholder(new Label("Không có hộ phù hợp với bộ lọc."));
         summaries.getChildren().addAll(
                 metric("Tổng phải thu", "0 ₫", ""),
@@ -55,12 +58,13 @@ final class DebtView extends VBox {
                 metric("Còn nợ", "0 ₫", "summary-warn"),
                 metric("Hộ đã hoàn tất", "0/0", ""));
         for (var node : summaries.getChildren()) HBox.setHgrow(node, Priority.ALWAYS);
-        getChildren().addAll(Ui.pageHeader("Công nợ", ""),
-                Ui.toolbar(periodFilter, statusFilter, floorFrom, floorTo, filter), summaries, table, footer);
+        var toolbar = Ui.toolbar(periodFilter, statusFilter, floorFrom, floorTo, filter);
+        toolbar.disableProperty().bind(loading);
+        getChildren().addAll(Ui.pageHeader("Công nợ", ""), toolbar, summaries, table, footer);
         table.setSelectionModel(null);
         VBox.setVgrow(table, Priority.ALWAYS);
         configureTable();
-        loadPeriods();
+        refresh();
     }
 
     private void configureTable() {
@@ -79,44 +83,56 @@ final class DebtView extends VBox {
                 : row.lastPaidAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))));
     }
 
-    private void loadPeriods() {
-        try {
-            List<BillingPeriod> periods = services.billing().list(user);
-            periodsByLabel.clear();
-            periodFilter.getItems().clear();
+    private void refresh() {
+        if (!periodsByLabel.isEmpty()) {
+            load();
+            return;
+        }
+        loading.set(true);
+        footer.setText("Đang tải kỳ thu…");
+        Ui.runInBackground(() -> services.billing().list(user), periods -> {
             for (BillingPeriod period : periods) {
                 periodFilter.getItems().add(period.label());
                 periodsByLabel.put(period.label(), period);
             }
             if (periods.isEmpty()) {
                 footer.setText("Chưa có kỳ thu để theo dõi.");
+                loading.set(false);
                 return;
             }
             periodFilter.setValue(periods.getFirst().label());
             load();
-        } catch (SQLException exception) {
-            Ui.error("Không tải được kỳ thu", exception);
-        }
+        }, failure -> showLoadFailure("Không tải được kỳ thu."));
     }
 
     private void load() {
         BillingPeriod period = periodsByLabel.get(periodFilter.getValue());
         if (period == null) return;
         String filter = statusFilter.getValue();
-        boolean overdue = period.dueDate().isBefore(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
-        try {
-            List<HouseholdDebt> debts = services.collections().debts(user, period.id(),
-                    floorValue(floorFrom), floorValue(floorTo), selectedStatus()).stream()
-                    .filter(row -> switch (filter) {
-                        case "Quá hạn" -> overdue && row.balance().signum() > 0;
-                        case "Còn nợ" -> row.balance().signum() > 0;
-                        default -> true;
-                    }).toList();
+        boolean overdue = period.dueDate().isBefore(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+        Integer firstFloor = floorValue(floorFrom);
+        Integer lastFloor = floorValue(floorTo);
+        ChargeStatus status = selectedStatus();
+        loading.set(true);
+        table.getItems().clear();
+        updateSummary(List.of());
+        footer.setText("Đang tải công nợ…");
+        Ui.runInBackground(() -> services.collections().debts(user, period.id(), firstFloor, lastFloor, status).stream()
+                .filter(row -> switch (filter) {
+                    case "Quá hạn" -> overdue && row.balance().signum() > 0;
+                    case "Còn nợ" -> row.balance().signum() > 0;
+                    default -> true;
+                }).toList(), debts -> {
             table.getItems().setAll(debts);
             updateSummary(debts);
-        } catch (Exception exception) {
-            Ui.error("Không tải được công nợ", exception);
-        }
+            loading.set(false);
+        }, failure -> showLoadFailure(failure instanceof IllegalArgumentException ? failure.getMessage()
+                : "Không tải được công nợ. Bấm Lọc công nợ để thử lại."));
+    }
+
+    private void showLoadFailure(String message) {
+        footer.setText(message);
+        loading.set(false);
     }
 
     private void updateSummary(List<HouseholdDebt> debts) {

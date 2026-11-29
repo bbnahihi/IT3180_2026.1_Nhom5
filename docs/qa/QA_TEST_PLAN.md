@@ -98,6 +98,15 @@ Dùng tài khoản quản trị trên database demo được khởi tạo từ b
 | US-014 | Dùng `ReceiptExporterTest` để mở lại PDF xuất ra. Trong **Lịch sử thu**, chọn một phiếu để xuất và hai phiếu để in qua máy in PDF. | PDF khớp mã phiếu, khoản thu, ngày, số tiền, mã giao dịch và tiền dư. Mỗi phiếu chiếm một trang, theo thứ tự đã chọn. |
 | US-014 | Dùng `MySqlResidentNoticeTest` để ghi một khoản thu, thử ghi trùng mã giao dịch và tìm theo mã `PT-…`. | Cư dân đúng căn nhận một xác nhận kèm số tiền và tìm được biên lai. Cư dân căn khác không thấy xác nhận hoặc biên lai. |
 
+## Phản hồi khi MySQL chậm
+
+| Mã | Cách kiểm tra | Kết quả mong đợi |
+|---|---|---|
+| R-06 | Trên MySQL kiểm thử riêng, giữ khóa ghi bảng `payments` trong 4 giây từ một kết nối khác. Mở **Lịch sử thu**, thử bấm **Tìm kiếm**, sau đó chuyển sang **Thu nợ** trước khi nhả khóa. | Lịch sử hiện trạng thái đang tải và vô hiệu hóa tìm kiếm. Thanh điều hướng vẫn hoạt động. Sau khi nhả khóa, Thu nợ hiển thị khoản còn nợ và bật lại tìm kiếm. |
+| R-06 | Mở **Tổng quan** và **Công nợ**. Dùng tài khoản cư dân tìm lần lượt mã phiếu hợp lệ và một mã không tồn tại trong **Lịch sử thu**. | Số liệu xuất hiện sau khi tải xong. Mã hợp lệ tìm đúng phiếu. Kết quả rỗng có thông báo và nút xuất bị vô hiệu hóa. |
+
+Hai tình huống trên đã chạy trên JavaFX Windows với MySQL thử nghiệm ngày 04/12/2026. Kịch bản lỗi kết nối và thử lại cần được kiểm tra riêng.
+
 ## Rủi ro
 
 Cần hồi quy trước nghiệm thu: đăng nhập và phân quyền; hồ sơ và chủ hộ; phát hành kỳ và chống trùng; đơn giá giữa tháng (FUN-29); thanh toán, cấn trừ và gửi trùng/đồng thời (FUN-24, FUN-30); in chứng từ và thông tin lịch sử. Ghi kết quả từng case vào biên bản; case chưa chạy không tính là đạt.

@@ -16,7 +16,6 @@ import javafx.scene.control.TableView;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
-import java.sql.SQLException;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.function.Function;
@@ -27,6 +26,8 @@ final class TransactionsView extends VBox {
     private final javafx.scene.control.TextField search = Ui.textField("Tìm phiếu thu hoặc giao dịch");
     private final TableView<PaymentRecord> table = new TableView<>();
     private final javafx.scene.control.Button exportCsv = Ui.button("Xuất CSV", false);
+    private final BooleanProperty loading = new SimpleBooleanProperty();
+    private final Label tableStatus = Ui.label("Chưa có giao dịch phù hợp.", "muted");
 
     TransactionsView(AppServices services, AppUser user) {
         this.services = services;
@@ -39,7 +40,7 @@ final class TransactionsView extends VBox {
         search.setOnAction(event -> load());
         exportCsv.setDisable(true);
         exportCsv.setOnAction(event -> exportVisibleRows());
-        table.setPlaceholder(new Label("Chưa có giao dịch phù hợp."));
+        table.setPlaceholder(tableStatus);
         table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         var selection = table.getSelectionModel().getSelectedItems();
         var selectedCount = Bindings.size(selection);
@@ -51,8 +52,9 @@ final class TransactionsView extends VBox {
         var printReceipts = Ui.button("In biên lai đã chọn", false);
         printReceipts.disableProperty().bind(selectedCount.isEqualTo(0).or(printing));
         printReceipts.setOnAction(event -> printReceipts(List.copyOf(selection), printing));
-        getChildren().addAll(Ui.pageHeader("Lịch sử thu", ""),
-                Ui.toolbar(search, find, exportCsv, downloadReceipt, printReceipts), table);
+        var toolbar = Ui.toolbar(search, find, exportCsv, downloadReceipt, printReceipts);
+        toolbar.disableProperty().bind(loading);
+        getChildren().addAll(Ui.pageHeader("Lịch sử thu", ""), toolbar, table);
         VBox.setVgrow(table, Priority.ALWAYS);
         configureTable();
         load();
@@ -76,14 +78,21 @@ final class TransactionsView extends VBox {
     }
 
     private void load() {
-        try {
-            List<PaymentRecord> rows = services.collections().payments(user, search.getText());
-            table.getSelectionModel().clearSelection();
+        String term = search.getText();
+        loading.set(true);
+        table.getSelectionModel().clearSelection();
+        table.getItems().clear();
+        tableStatus.setText("Đang tải lịch sử thu…");
+        Ui.runInBackground(() -> services.collections().payments(user, term), rows -> {
+            tableStatus.setText("Chưa có giao dịch phù hợp.");
             table.getItems().setAll(rows);
             exportCsv.setDisable(rows.isEmpty());
-        } catch (SQLException exception) {
-            Ui.error("Không tải được lịch sử thu", exception);
-        }
+            loading.set(false);
+        }, failure -> {
+            tableStatus.setText("Không tải được lịch sử thu. Bấm Tìm kiếm để thử lại.");
+            exportCsv.setDisable(true);
+            loading.set(false);
+        });
     }
 
     private static void printReceipts(List<PaymentRecord> payments, BooleanProperty printing) {

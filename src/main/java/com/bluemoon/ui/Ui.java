@@ -1,5 +1,6 @@
 package com.bluemoon.ui;
 
+import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -20,6 +21,8 @@ import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 final class Ui {
@@ -115,6 +118,18 @@ final class Ui {
         alert.setHeaderText(title);
         alert.setContentText(message);
         alert.showAndWait();
+    }
+
+    static <T> void runInBackground(Callable<T> operation, Consumer<T> done, Consumer<Throwable> failed) {
+        var task = new Task<T>() {
+            @Override
+            protected T call() throws Exception {
+                return operation.call();
+            }
+        };
+        task.setOnSucceeded(event -> done.accept(task.getValue()));
+        task.setOnFailed(event -> failed.accept(task.getException()));
+        Thread.startVirtualThread(task);
     }
 
     static FlowPane toolbar(Node... nodes) {

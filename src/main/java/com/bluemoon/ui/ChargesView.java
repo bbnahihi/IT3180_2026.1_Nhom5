@@ -9,6 +9,7 @@ import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.service.BillingRules;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Insets;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -43,6 +44,8 @@ final class ChargesView extends VBox {
     private final TableView<ChargeSummary> table = new TableView<>();
     private final Button printAll = Ui.button("In cả kỳ", false);
     private final Button exportCsv = Ui.button("Xuất CSV", false);
+    private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
+    private final Label tableStatus = Ui.label("", "muted");
 
     ChargesView(AppServices services, AppUser user) {
         this(services, user, null);
@@ -67,13 +70,13 @@ final class ChargesView extends VBox {
         periodFilter.setPromptText("Tất cả kỳ thu");
         periodFilter.getStyleClass().add("form-field");
         var refresh = Ui.button("Tìm kiếm", true);
-        refresh.setOnAction(event -> load());
-        search.setOnAction(event -> load());
+        refresh.setOnAction(event -> refresh());
+        search.setOnAction(event -> refresh());
         printAll.setDisable(true);
         printAll.setOnAction(event -> printAllNotices());
         exportCsv.setDisable(true);
         exportCsv.setOnAction(event -> exportVisibleRows());
-        table.setPlaceholder(new Label("Không có khoản phải thu phù hợp."));
+        table.setPlaceholder(tableStatus);
         periodFilter.valueProperty().addListener((observable, oldValue, value) ->
                 printAll.setDisable(value == null || periodIds.get(value) == null));
         String title = "Bảng kê phải thu";
@@ -89,15 +92,14 @@ final class ChargesView extends VBox {
                 title = "Thu nợ";
                 description = "Tìm các khoản còn nợ và ghi nhận phiếu thu.";
             }
-            table.setPlaceholder(new Label("Không có khoản còn nợ phù hợp."));
         } else {
             toolbar.getChildren().addAll(printAll, exportCsv);
         }
+        toolbar.disableProperty().bind(loading);
         getChildren().addAll(Ui.pageHeader(title, description), toolbar, table);
         VBox.setVgrow(table, Priority.ALWAYS);
         configureTable();
-        loadPeriods();
-        load();
+        refresh();
     }
 
     private void configureTable() {
@@ -158,11 +160,14 @@ final class ChargesView extends VBox {
         table.setSelectionModel(null);
     }
 
-    private void loadPeriods() {
-        try {
-            List<BillingPeriod> periods = services.billing().list(user);
-            periodIds.clear();
-            periodFilter.getItems().clear();
+    private void refresh() {
+        if (!periodFilter.getItems().isEmpty()) {
+            load();
+            return;
+        }
+        loading.set(true);
+        tableStatus.setText("Đang tải kỳ thu…");
+        Ui.runInBackground(() -> services.billing().list(user), periods -> {
             periodFilter.getItems().add("Tất cả các kỳ");
             for (BillingPeriod period : periods) {
                 periodFilter.getItems().add(period.label());
@@ -171,25 +176,33 @@ final class ChargesView extends VBox {
             periodFilter.setValue(initialPeriodId == null ? "Tất cả các kỳ"
                     : periods.stream().filter(period -> period.id() == initialPeriodId).map(BillingPeriod::label)
                     .findFirst().orElse("Tất cả các kỳ"));
-            printAll.setDisable(periodIds.get(periodFilter.getValue()) == null);
-        } catch (SQLException exception) {
-            Ui.error("Không tải được kỳ thu", exception);
-        }
+            load();
+        }, failure -> showLoadFailure("Không tải được kỳ thu."));
     }
 
     private void load() {
-        try {
-            Long periodId = periodIds.get(periodFilter.getValue());
-            var charges = services.collections().charges(user, periodId, search.getText());
-            if (paymentPage) {
-                charges = charges.stream().filter(charge -> user.role() == Role.RESIDENT
-                        ? payableUtility(charge) : charge.balance().signum() > 0).toList();
-            }
+        Long periodId = periodIds.get(periodFilter.getValue());
+        String term = search.getText();
+        loading.set(true);
+        table.getItems().clear();
+        tableStatus.setText("Đang tải khoản phải thu…");
+        Ui.runInBackground(() -> {
+            var charges = services.collections().charges(user, periodId, term);
+            if (!paymentPage) return charges;
+            return charges.stream().filter(charge -> user.role() == Role.RESIDENT
+                    ? payableUtility(charge) : charge.balance().signum() > 0).toList();
+        }, charges -> {
+            tableStatus.setText(paymentPage ? "Không có khoản còn nợ phù hợp." : "Không có khoản phải thu phù hợp.");
             table.getItems().setAll(charges);
-            exportCsv.setDisable(table.getItems().isEmpty());
-        } catch (SQLException exception) {
-            Ui.error("Không tải được bảng kê", exception);
-        }
+            exportCsv.setDisable(charges.isEmpty());
+            loading.set(false);
+        }, failure -> showLoadFailure("Không tải được bảng kê."));
+    }
+
+    private void showLoadFailure(String message) {
+        tableStatus.setText(message + " Bấm Tìm kiếm để thử lại.");
+        exportCsv.setDisable(true);
+        loading.set(false);
     }
 
     private static boolean payableUtility(ChargeSummary charge) {
