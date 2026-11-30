@@ -118,6 +118,7 @@ Các tình huống trên đã chạy trên JavaFX Windows với MySQL thử nghi
 |---|---|---|
 | R-06 | Giữ khóa ghi trên bảng của màn hình đang kiểm tra. Kiểm tra **Căn hộ**, **Cư dân**, **Phương tiện**, **Loại phí**, **Điện, nước, internet**, **Tài khoản**, **Biến động cư trú** và **Yêu cầu cư dân**. | Giữ được thanh điều hướng trong khi tải, các thao tác phụ thuộc dữ liệu tạm khóa và có thể tải lại sau lỗi. |
 | R-06 | Trì hoãn kết nối khi lưu trong **Sổ chi phí**, **Đóng góp** và **Đối chiếu chuyển khoản**. Thử lưu lần hai và đóng hộp thoại khi đang chờ. | Mỗi lần bấm chỉ gửi một yêu cầu. Sau khi thành công, danh sách được cập nhật. Nếu thất bại, hộp thoại hiển thị lỗi và giữ dữ liệu để sửa. |
+| R-06 | Trong **Bảng kê phải thu**, chọn kỳ có nhiều căn và bấm **In cả kỳ**. Chọn máy in PDF, thử chuyển trang trong lúc in, rồi mở tệp đã lưu. | Giao diện tiếp tục phản hồi. Mỗi căn có một trang, giữ thứ tự bảng kê. Tiêu đề, cột số tiền và chữ ký nằm trong vùng in. |
 
 ## Giao diện sáng và tối
 

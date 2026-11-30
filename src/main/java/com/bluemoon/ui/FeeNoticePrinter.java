@@ -5,6 +5,7 @@ import com.bluemoon.model.Domain.ChargeSummary;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.application.Platform;
+import javafx.print.PageLayout;
 import javafx.print.PrinterJob;
 import javafx.scene.Scene;
 import javafx.scene.transform.Scale;
@@ -18,6 +19,8 @@ import javafx.stage.Window;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 
 final class FeeNoticePrinter {
     private FeeNoticePrinter() {}
@@ -37,42 +40,39 @@ final class FeeNoticePrinter {
             job.cancelJob();
             return;
         }
-        try {
-            List<VBox> pages = new java.util.ArrayList<>(households.size());
-            for (List<ChargeSummary> charges : households) {
-                VBox page = page(charges);
-                Scene scene = new Scene(page, 700, 1200);
-                scene.getStylesheets().add(FeeNoticePrinter.class.getResource("/ui/app.css").toExternalForm());
-                page.applyCss();
-                double pageHeight = page.prefHeight(700);
-                page.resize(700, pageHeight);
-                page.layout();
-                double printableWidth = job.getJobSettings().getPageLayout().getPrintableWidth() * 4 / 3;
-                double printableHeight = job.getJobSettings().getPageLayout().getPrintableHeight() * 4 / 3;
-                double scale = Math.min(1, Math.min(printableWidth / page.getLayoutBounds().getWidth(),
-                        printableHeight / page.getLayoutBounds().getHeight()));
-                page.getTransforms().setAll(new Scale(scale, scale, 0, 0));
-                pages.add(page);
+        Thread.ofPlatform().daemon().name("bluemoon-fee-notice-print").start(() -> {
+            try {
+                send(job, households);
+            } catch (Exception failure) {
+                job.cancelJob();
+                Throwable cause = failure instanceof ExecutionException ? failure.getCause() : failure;
+                Platform.runLater(() -> Ui.error("Không in được thông báo", cause));
             }
-            Thread printer = new Thread(() -> send(job, pages), "bluemoon-fee-notice-print");
-            printer.setDaemon(true);
-            printer.start();
-        } catch (RuntimeException exception) {
-            job.cancelJob();
-            Ui.error("Không in được thông báo", exception);
-        }
+        });
     }
 
-    private static void send(PrinterJob job, List<VBox> pages) {
-        try {
-            for (VBox page : pages) {
-                if (!job.printPage(page)) throw new IllegalStateException("Không gửi được một trang đến máy in.");
-            }
-            if (!job.endJob()) throw new IllegalStateException("Không hoàn tất được lệnh in.");
-        } catch (RuntimeException exception) {
-            job.cancelJob();
-            Platform.runLater(() -> Ui.error("Không in được thông báo", exception));
+    private static void send(PrinterJob job, List<List<ChargeSummary>> households)
+            throws InterruptedException, ExecutionException {
+        PageLayout layout = job.getJobSettings().getPageLayout();
+        for (List<ChargeSummary> charges : households) {
+            var page = new FutureTask<>(() -> layoutPage(charges, layout));
+            Platform.runLater(page);
+            if (!job.printPage(page.get())) throw new IllegalStateException("Không gửi được một trang đến máy in.");
         }
+        if (!job.endJob()) throw new IllegalStateException("Không hoàn tất được lệnh in.");
+    }
+
+    private static VBox layoutPage(List<ChargeSummary> charges, PageLayout layout) {
+        VBox page = page(charges);
+        Scene scene = new Scene(page, 700, 1200);
+        scene.getStylesheets().add(FeeNoticePrinter.class.getResource("/ui/app.css").toExternalForm());
+        page.applyCss();
+        page.resize(700, page.prefHeight(700));
+        page.layout();
+        double scale = Math.min(1, Math.min(layout.getPrintableWidth() / page.getLayoutBounds().getWidth(),
+                layout.getPrintableHeight() / page.getLayoutBounds().getHeight()));
+        page.getTransforms().setAll(new Scale(scale, scale, 0, 0));
+        return page;
     }
 
     private static VBox page(List<ChargeSummary> charges) {
@@ -96,7 +96,7 @@ final class FeeNoticePrinter {
         Label title = label("GIẤY THÔNG BÁO THU PHÍ THÁNG " + first.period(), "notice-title");
         title.setAlignment(Pos.CENTER);
         title.setMaxWidth(Double.MAX_VALUE);
-        Label household = label("Căn hộ " + first.apartmentCode() + "    Người liên hệ:" + first.householdName(), "notice-heading");
+        Label household = label("Căn hộ " + first.apartmentCode() + "    Người liên hệ: " + first.householdName(), "notice-heading");
         String detailsText = "Diện tích tính phí: " + area + " m²";
         if (!residents.equals("—")) detailsText += "    Nhân khẩu tính phí: " + residents + " người";
         Label details = label(detailsText, "notice-body");

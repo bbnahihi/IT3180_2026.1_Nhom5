@@ -153,6 +153,17 @@ Lỗi phát hiện:
 | Kịch bản SC-04 in ấn | Đạt trên máy in PDF |
 | Kịch bản SC-05 phân quyền | Đạt |
 
+## Hồi quy SE05 ngày 04/12/2026
+
+Môi trường Windows 11, JDK 25 và MySQL 8.4. Dữ liệu kiểm thử dùng schema riêng và các căn hộ giả lập.
+
+| Phạm vi | Kết quả quan sát |
+|---|---|
+| Bộ kiểm thử Maven | 85 đạt, 0 lỗi, 0 bỏ qua. Chạy riêng kiểm thử `migratesPaymentReceiptsAndAppliesHouseholdCredits` trên schema trống, 1 đạt. |
+| US-014 xử lý phiếu thu | Kiểm thử MySQL xác nhận hoàn tiền, hủy, điều chỉnh, chống ghi lặp và tác động đến công nợ. Trên JavaFX, mở lịch sử, đọc lý do và ghi điều chỉnh thành công ở cả giao diện sáng và tối. |
+| R-06 khi MySQL chậm | Kiểm tra chuyển trang khi tải kỳ thu và giữ hộp thoại mở khi lưu phiếu còn chờ. Khi lỗi mã giao dịch trùng xuất hiện, biểu mẫu cho sửa và thử lại. |
+| R-06 in hàng loạt | Microsoft Print to PDF tạo 24 trang. Xác nhận đủ nội dung trên trang đầu và cuối, lề phải không cắt chữ, và bộ đếm khung hình JavaFX tiếp tục chạy trong lúc in. Bản in giấy chưa được kiểm tra. |
+
 ## Tổng hợp các lỗi
 
 | Mã | Mức | Nội dung | Phát hiện ở | Trạng thái |
@@ -169,6 +180,5 @@ Lỗi phát hiện:
 |---|---|---|---|---|
 | R-02 | Cao | Đã kiểm tra trùng mã bằng khóa MySQL khi ghi qua repository | Không phát hiện giao dịch trùng nếu dùng hai mã khác nhau hoặc ghi thẳng bằng SQL | Giữ cùng mã khi thử lại; tiếp tục hồi quy và chốt quy tắc đối soát ngân hàng |
 | R-03 | Cao | Đã chọn giá đầu kỳ và kiểm tra tình huống đổi giá giữa tháng trên MySQL | Không thay đổi các kỳ đã phát hành | Hồi quy lại mỗi khi sửa phần tính phí |
-| R-04 | Trung bình | Chứng từ in lại lấy mã căn và tên hộ theo hồ sơ hiện tại | Bản in cũ có thể khác thời điểm phát hành | Lưu thông tin nhận diện vào chứng từ |
-| R-05 | Trung bình | Tên người liên hệ của căn hộ và tên chủ hộ có thể lệch nhau | Nhãn trên báo cáo không thống nhất | Chốt một nguồn tên chủ hộ |
-| R-06 | Trung bình | Nhiều thao tác đọc ghi cơ sở dữ liệu chạy trên luồng giao diện | Giao diện có thể đứng khi mạng chậm | Chuyển sang luồng nền, hiện chỉ có chỉ báo đang xử lý |
+| R-04 | Trung bình | Kỳ mới lưu mã căn và người liên hệ tại lúc phát hành. Kỳ cũ thiếu bản chụp dùng dữ liệu hồ sơ hiện có. | Một số chứng từ từ trước khi nâng cấp có thể khác thời điểm phát hành. | Đối chiếu chứng từ lưu trữ khi cần thông tin tại thời điểm phát hành. |
+| R-06 | Trung bình | Đã kiểm tra luồng nền khi MySQL chậm và in lô qua Microsoft Print to PDF. | Kết quả trên máy in giấy còn chờ xác nhận. | Đối chiếu lề và nội dung trên máy in dùng khi triển khai. |

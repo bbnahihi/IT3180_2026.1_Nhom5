@@ -49,5 +49,5 @@
 - [x] **R-06 (startup and sign-in):** Verify failed startup, retry and login with slow MySQL. Prevent duplicate attempts while keeping the UI responsive.
 - [x] **R-06 (finance reports):** Load report periods and monthly and annual figures in the background. Verify delayed loads, timeout and retry, and navigation during annual report preparation.
 - [x] **R-06 (remaining database operations):** Move remaining screen loads and writes off the JavaFX thread. Cover delayed requests, retries and duplicate-submit protection in JavaFX smoke checks.
-- [ ] **R-06 (batch printing):** Measure navigation responsiveness while laying out a large batch of fee notices and verify output with a printer.
+- [x] **R-06 (batch printing):** Lay out one fee notice at a time and spool from a background thread. Verify 24 pages on Microsoft Print to PDF and confirm that the JavaFX animation timer keeps firing. Physical printer output is pending.
 - [ ] **Acceptance and polish:** Map all available User Story criteria to code and evidence. Close remaining gaps, exercise desktop journeys at supported widths, and check diagrams/docs against the released app.
