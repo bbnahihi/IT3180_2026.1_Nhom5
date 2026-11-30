@@ -3,6 +3,7 @@ package com.bluemoon.ui;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.PaymentRecord;
+import com.bluemoon.model.Domain.Role;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -52,7 +53,12 @@ final class TransactionsView extends VBox {
         var printReceipts = Ui.button("In biên lai đã chọn", false);
         printReceipts.disableProperty().bind(selectedCount.isEqualTo(0).or(printing));
         printReceipts.setOnAction(event -> printReceipts(List.copyOf(selection), printing));
-        var toolbar = Ui.toolbar(search, find, exportCsv, downloadReceipt, printReceipts);
+        var corrections = Ui.button(user.role() == Role.ACCOUNTANT
+                ? "Xử lý phiếu thu" : "Lịch sử xử lý", false);
+        corrections.disableProperty().bind(selectedCount.isNotEqualTo(1));
+        corrections.setOnAction(event -> PaymentCorrectionDialog.show(
+                getScene().getWindow(), services.collections(), user, selection.getFirst()));
+        var toolbar = Ui.toolbar(search, find, exportCsv, downloadReceipt, printReceipts, corrections);
         toolbar.disableProperty().bind(loading);
         getChildren().addAll(Ui.pageHeader("Lịch sử thu", ""), toolbar, table);
         VBox.setVgrow(table, Priority.ALWAYS);

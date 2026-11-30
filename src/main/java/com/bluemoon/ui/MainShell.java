@@ -147,14 +147,17 @@ final class MainShell extends BorderPane {
         dialog.getDialogPane().setMinWidth(480);
         var saveButton = (Button) dialog.getDialogPane().lookupButton(save);
         saveButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
-            try {
-                services.accounts().changePassword(user, current.getText(), next.getText(), confirmation.getText());
-            } catch (Exception exception) {
-                event.consume();
-                error.setText(exception.getMessage() == null
-                        ? "Không đổi được mật khẩu. Vui lòng kiểm tra lại thông tin."
-                        : exception.getMessage());
-            }
+            event.consume();
+            String oldPassword = current.getText();
+            String newPassword = next.getText();
+            String repeatedPassword = confirmation.getText();
+            error.setText("");
+            Ui.submitInBackground(dialog, save, "Đang cập nhật…", () -> {
+                services.accounts().changePassword(user, oldPassword, newPassword, repeatedPassword);
+                return null;
+            }, ignored -> {}, failure -> error.setText(failure instanceof IllegalArgumentException
+                    || failure instanceof IllegalStateException || failure instanceof SecurityException
+                    ? failure.getMessage() : "Không đổi được mật khẩu. Vui lòng thử lại."));
         });
         if (dialog.showAndWait().filter(save::equals).isPresent()) {
             Ui.info("Đã đổi mật khẩu", "Mật khẩu đăng nhập đã được cập nhật.");

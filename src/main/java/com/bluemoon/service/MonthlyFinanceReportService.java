@@ -37,19 +37,23 @@ public final class MonthlyFinanceReportService {
                 .filter(item -> item.year() == month.getYear() && item.month() == month.getMonthValue())
                 .findFirst().orElse(null);
         List<ChargeSummary> charges = period == null ? List.of() : repository.listCharges(period.id(), "");
-        return summarize(month, charges, repository.listPayments(""), repository.listContributions(),
+        return summarize(month, charges, repository.paymentCashForMonth(month), repository.listContributions(),
                 expenses.listExpenses());
     }
 
     static MonthlyFinanceReport summarize(YearMonth month, List<ChargeSummary> charges,
                                           List<PaymentRecord> payments, List<ContributionRecord> contributions,
                                           List<Expense> expenses) {
-        BigDecimal due = charges.stream().map(ChargeSummary::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal recovered = charges.stream().map(ChargeSummary::paid).reduce(BigDecimal.ZERO, BigDecimal::add);
-        // Cash is what was received; applied_amount would hide overpayments held as credit.
         BigDecimal cash = payments.stream()
                 .filter(payment -> YearMonth.from(payment.paidAt()).equals(month))
                 .map(PaymentRecord::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return summarize(month, charges, cash, contributions, expenses);
+    }
+
+    private static MonthlyFinanceReport summarize(YearMonth month, List<ChargeSummary> charges, BigDecimal cash,
+                                                  List<ContributionRecord> contributions, List<Expense> expenses) {
+        BigDecimal due = charges.stream().map(ChargeSummary::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal recovered = charges.stream().map(ChargeSummary::paid).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal receivedContributions = contributions.stream()
                 .filter(record -> YearMonth.from(record.receivedOn()).equals(month))
                 .map(ContributionRecord::amount).reduce(BigDecimal.ZERO, BigDecimal::add);

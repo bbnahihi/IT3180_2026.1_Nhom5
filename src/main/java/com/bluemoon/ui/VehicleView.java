@@ -5,6 +5,8 @@ import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Vehicle;
 import com.bluemoon.model.Domain.VehicleType;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -16,12 +18,11 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
-import java.sql.SQLException;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
@@ -31,6 +32,9 @@ final class VehicleView extends VBox {
     private final AppUser user;
     private final TextField search = Ui.textField("Tìm biển số, căn hộ hoặc người liên hệ");
     private final TableView<Vehicle> table = new TableView<>();
+    private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
+    private final Label tableStatus = Ui.label("", "muted");
+    private final Label actionStatus = Ui.label("", "muted");
 
     VehicleView(AppServices services, AppUser user) {
         this.services = services;
@@ -43,15 +47,19 @@ final class VehicleView extends VBox {
         Button refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> load());
         search.setOnAction(event -> load());
-        getChildren().addAll(Ui.pageHeader("Phương tiện", ""),
-                Ui.toolbar(search, refresh, add), table);
+        var toolbar = Ui.toolbar(search, refresh, add);
+        toolbar.disableProperty().bind(busy);
+        tableStatus.setWrapText(true);
+        actionStatus.visibleProperty().bind(actionStatus.textProperty().isNotEmpty());
+        actionStatus.managedProperty().bind(actionStatus.visibleProperty());
+        getChildren().addAll(Ui.pageHeader("Phương tiện", ""), toolbar, actionStatus, table);
         VBox.setVgrow(table, Priority.ALWAYS);
         configureTable();
         load();
     }
 
     private void configureTable() {
-        table.setPlaceholder(new Label("Chưa có phương tiện đăng ký."));
+        table.setPlaceholder(tableStatus);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Biển số", Vehicle::licensePlate));
         table.getColumns().add(column("Loại xe", vehicle -> typeName(vehicle.type())));
@@ -60,7 +68,8 @@ final class VehicleView extends VBox {
         table.getColumns().add(column("Trạng thái", vehicle -> vehicle.active() ? "Đang đăng ký" : "Đã ngừng"));
         table.getColumns().add(Ui.actionColumn("Thao tác", vehicle -> {
             Button deactivate = Ui.button("Ngừng", false);
-            deactivate.setDisable(!vehicle.active());
+            if (vehicle.active()) deactivate.disableProperty().bind(busy);
+            else deactivate.setDisable(true);
             deactivate.setOnAction(event -> deactivate(vehicle));
             return new HBox(deactivate);
         }));
@@ -68,27 +77,41 @@ final class VehicleView extends VBox {
     }
 
     private void load() {
-        try {
-            String term = search.getText() == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
-            List<Vehicle> vehicles = services.vehicles().list(user).stream()
-                    .filter(vehicle -> term.isEmpty() || vehicle.licensePlate().toLowerCase(Locale.ROOT).contains(term)
-                            || vehicle.apartmentCode().toLowerCase(Locale.ROOT).contains(term)
-                            || vehicle.householdName().toLowerCase(Locale.ROOT).contains(term))
-                    .toList();
+        if (busy.get()) return;
+        String term = search.getText() == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
+        busy.set(true);
+        table.getItems().clear();
+        tableStatus.setText("Đang tải danh sách phương tiện…");
+        Ui.runInBackground(() -> services.vehicles().list(user).stream()
+                .filter(vehicle -> term.isEmpty() || vehicle.licensePlate().toLowerCase(Locale.ROOT).contains(term)
+                        || vehicle.apartmentCode().toLowerCase(Locale.ROOT).contains(term)
+                        || vehicle.householdName().toLowerCase(Locale.ROOT).contains(term))
+                .toList(), vehicles -> {
+            tableStatus.setText(term.isEmpty() ? "Chưa có phương tiện đăng ký." : "Không tìm thấy phương tiện phù hợp.");
             table.getItems().setAll(vehicles);
-        } catch (SQLException exception) {
-            Ui.error("Không tải được danh sách phương tiện", exception);
-        }
+            busy.set(false);
+        }, failure -> {
+            tableStatus.setText("Không tải được danh sách phương tiện. Bấm Làm mới để thử lại.");
+            busy.set(false);
+        });
     }
 
     private void register() {
-        List<Apartment> apartments;
-        try {
-            apartments = services.apartments().list(user).stream().filter(Apartment::active).toList();
-        } catch (SQLException exception) {
-            Ui.error("Không tải được danh sách căn hộ", exception);
-            return;
-        }
+        if (busy.get()) return;
+        busy.set(true);
+        actionStatus.setText("Đang tải danh sách căn hộ…");
+        Ui.runInBackground(() -> services.apartments().list(user).stream().filter(Apartment::active).toList(), apartments -> {
+            actionStatus.setText("");
+            busy.set(false);
+            if (getScene() != null) showRegistration(apartments);
+        }, failure -> {
+            actionStatus.setText("");
+            busy.set(false);
+            if (getScene() != null) Ui.error("Không tải được danh sách căn hộ", failure);
+        });
+    }
+
+    private void showRegistration(List<Apartment> apartments) {
         if (apartments.isEmpty()) {
             Ui.info("Chưa có căn hộ hoạt động", "Thêm hoặc kích hoạt căn hộ trước khi đăng ký phương tiện.");
             return;
@@ -131,34 +154,38 @@ final class VehicleView extends VBox {
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().setMinWidth(500);
         Button saveButton = (Button) dialog.getDialogPane().lookupButton(save);
-        saveButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
-            try {
-                Apartment selected = apartment.getValue();
-                services.vehicles().register(user, selected == null ? 0 : selected.id(), type.getValue(), plate.getText());
-            } catch (Exception exception) {
-                event.consume();
-                Ui.error("Không đăng ký được phương tiện", exception);
-            }
+        saveButton.addEventFilter(ActionEvent.ACTION, event -> {
+            event.consume();
+            Apartment selected = apartment.getValue();
+            long apartmentId = selected == null ? 0 : selected.id();
+            VehicleType selectedType = type.getValue();
+            String licensePlate = plate.getText();
+            Ui.submitInBackground(dialog, save, "Đang lưu đăng ký…", () -> {
+                services.vehicles().register(user, apartmentId, selectedType, licensePlate);
+                return null;
+            }, ignored -> {}, failure -> Ui.error("Không đăng ký được phương tiện", failure));
         });
-        dialog.showAndWait();
-        load();
+        if (dialog.showAndWait().filter(save::equals).isPresent()) load();
     }
 
     private void deactivate(Vehicle vehicle) {
-        if (!vehicle.active()) return;
-        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
-                "Ngừng tính phí phương tiện này từ các kỳ thu được phát hành sau đó?",
-                ButtonType.OK, ButtonType.CANCEL);
+        if (busy.get() || !vehicle.active()) return;
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+        Label message = new Label("Ngừng tính phí phương tiện này từ các kỳ thu được phát hành sau đó?");
+        message.setWrapText(true);
+        confirmation.getDialogPane().setContent(message);
         confirmation.setTitle("Ngừng đăng ký phương tiện");
         confirmation.setHeaderText(vehicle.licensePlate() + " · " + vehicle.apartmentCode());
         confirmation.initOwner(getScene().getWindow());
-        if (confirmation.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
-        try {
-            services.vehicles().deactivate(user, vehicle.id());
-            load();
-        } catch (Exception exception) {
-            Ui.error("Không ngừng đăng ký được phương tiện", exception);
-        }
+        var confirm = confirmation.getDialogPane().lookupButton(ButtonType.OK);
+        confirm.addEventFilter(ActionEvent.ACTION, event -> {
+            event.consume();
+            Ui.submitInBackground(confirmation, ButtonType.OK, "Đang ngừng đăng ký…", () -> {
+                services.vehicles().deactivate(user, vehicle.id());
+                return null;
+            }, ignored -> {}, failure -> Ui.error("Không ngừng đăng ký được phương tiện", failure));
+        });
+        if (confirmation.showAndWait().filter(ButtonType.OK::equals).isPresent()) load();
     }
 
     private static String typeName(VehicleType type) {

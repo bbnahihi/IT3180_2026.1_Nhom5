@@ -55,14 +55,13 @@ public final class TransferRepository {
                        String reference) throws SQLException {
         AppRepository.inPaymentTransaction(database, connection -> {
             String eligible = """
-                    SELECT c.amount - COALESCE((SELECT SUM(applied_amount) FROM payments WHERE charge_id = c.id), 0)
-                         - COALESCE((SELECT SUM(amount) FROM credit_applications WHERE charge_id = c.id), 0) AS balance
+                    SELECT c.amount - %s AS balance
                     FROM charges c
                     JOIN app_users u ON u.apartment_id = c.apartment_id
                     WHERE u.id = ? AND u.active = TRUE AND u.role = 'RESIDENT' AND c.id = ?
                       AND c.calculation_basis_snapshot = 'EXTERNAL_BILL'
                     FOR UPDATE
-                    """;
+                    """.formatted(AppRepository.chargePaidSql("c.id"));
             try (var query = connection.prepareStatement(eligible)) {
                 query.setLong(1, residentId);
                 query.setLong(2, chargeId);

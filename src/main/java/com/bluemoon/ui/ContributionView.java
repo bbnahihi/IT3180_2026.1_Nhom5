@@ -7,6 +7,7 @@ import com.bluemoon.model.Domain.ContributionRecord;
 import com.bluemoon.model.Domain.FeeType;
 import com.bluemoon.model.Domain.PaymentMethod;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -22,7 +23,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
-import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -34,6 +34,8 @@ final class ContributionView extends VBox {
     private final TableView<ContributionRecord> table = new TableView<>();
     private final Label total = Ui.label("Tổng đã nhận: 0 ₫", "section-title");
     private final Button exportCsv = Ui.button("Xuất CSV", false);
+    private final Label tableStatus = Ui.label("", "muted");
+    private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
 
     ContributionView(AppServices services, AppUser user) {
         this.services = services;
@@ -42,15 +44,16 @@ final class ContributionView extends VBox {
         setPadding(new Insets(28, 32, 32, 32));
         getStyleClass().add("page");
         Button record = Ui.button("Ghi nhận đóng góp", true);
-        record.setOnAction(event -> record());
+        record.setOnAction(event -> loadRecordOptions(record));
         Button refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> load());
         exportCsv.setDisable(true);
         exportCsv.setOnAction(event -> exportVisibleRows());
-        table.setPlaceholder(new Label("Chưa có khoản đóng góp được ghi nhận."));
+        table.setPlaceholder(tableStatus);
         table.setSelectionModel(null);
-        getChildren().addAll(Ui.pageHeader("Đóng góp", ""),
-                Ui.toolbar(total, refresh, exportCsv, record), table);
+        var toolbar = Ui.toolbar(refresh, exportCsv, record);
+        toolbar.disableProperty().bind(busy);
+        getChildren().addAll(Ui.pageHeader("Đóng góp", ""), total, toolbar, table);
         VBox.setVgrow(table, Priority.ALWAYS);
         configureTable();
         load();
@@ -69,15 +72,22 @@ final class ContributionView extends VBox {
     }
 
     private void load() {
-        try {
-            List<ContributionRecord> rows = services.contributions().list(user);
+        busy.set(true);
+        table.getItems().clear();
+        exportCsv.setDisable(true);
+        tableStatus.setText("Đang tải sổ đóng góp…");
+        total.setText("Tổng đã nhận: —");
+        Ui.runInBackground(() -> services.contributions().list(user), rows -> {
             table.getItems().setAll(rows);
+            tableStatus.setText("Chưa có khoản đóng góp được ghi nhận.");
             BigDecimal received = rows.stream().map(ContributionRecord::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
             total.setText("Tổng đã nhận: " + Ui.money(received));
             exportCsv.setDisable(rows.isEmpty());
-        } catch (SQLException exception) {
-            Ui.error("Không tải được khoản đóng góp", exception);
-        }
+            busy.set(false);
+        }, failure -> {
+            tableStatus.setText("Không tải được sổ đóng góp. Bấm Làm mới để thử lại.");
+            busy.set(false);
+        });
     }
 
     private void exportVisibleRows() {
@@ -91,16 +101,28 @@ final class ContributionView extends VBox {
                         "Hình thức", "Mã giao dịch", "Ghi chú", "Người ghi nhận"), rows);
     }
 
-    private void record() {
-        List<FeeType> fees;
-        List<Apartment> apartments;
-        try {
-            fees = services.fees().list(user).stream().filter(fee -> !fee.required() && fee.active()).toList();
-            apartments = services.apartments().list(user).stream().filter(Apartment::active).toList();
-        } catch (SQLException exception) {
-            Ui.error("Không tải được danh mục", exception);
-            return;
-        }
+    private record RecordOptions(List<FeeType> fees, List<Apartment> apartments) {}
+
+    private void loadRecordOptions(Button record) {
+        String originalText = record.getText();
+        record.setText("Đang tải danh mục…");
+        busy.set(true);
+        Runnable restore = () -> {
+            record.setText(originalText);
+            busy.set(false);
+        };
+        Ui.runInBackground(() -> new RecordOptions(
+                services.fees().list(user).stream().filter(fee -> !fee.required() && fee.active()).toList(),
+                services.apartments().list(user).stream().filter(Apartment::active).toList()), options -> {
+            restore.run();
+            if (getScene() != null) record(options.fees(), options.apartments());
+        }, failure -> {
+            restore.run();
+            if (getScene() != null) Ui.error("Không tải được danh mục đóng góp", failure);
+        });
+    }
+
+    private void record(List<FeeType> fees, List<Apartment> apartments) {
         if (fees.isEmpty()) {
             Ui.info("Chưa có khoản đóng góp", "Ban quản trị cần tạo khoản đóng góp trước khi ghi nhận tiền.");
             return;
@@ -163,14 +185,20 @@ final class ContributionView extends VBox {
         dialog.getDialogPane().setMinWidth(560);
         Button saveButton = (Button) dialog.getDialogPane().lookupButton(save);
         saveButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            event.consume();
+            BigDecimal value;
             try {
-                services.contributions().record(user, new Contribution(fee.getValue().id(), apartment.getValue().id(),
-                        new BigDecimal(amount.getText().trim().replace(',', '.')), receivedOn.getValue(), method.getValue(),
-                        reference.getText(), note.getText()));
-            } catch (Exception exception) {
-                event.consume();
-                Ui.error("Không ghi nhận được đóng góp", exception);
+                value = new BigDecimal(amount.getText().trim().replace(',', '.'));
+            } catch (NumberFormatException invalid) {
+                Ui.info("Kiểm tra số tiền", "Nhập số tiền bằng chữ số, ví dụ 50000.");
+                return;
             }
+            var input = new Contribution(fee.getValue().id(), apartment.getValue().id(), value, receivedOn.getValue(),
+                    method.getValue(), reference.getText(), note.getText());
+            Ui.submitInBackground(dialog, save, "Đang lưu khoản đóng góp…", () -> {
+                services.contributions().record(user, input);
+                return null;
+            }, ignored -> {}, failure -> Ui.error("Không ghi nhận được đóng góp", failure));
         });
         if (dialog.showAndWait().filter(save::equals).isPresent()) load();
     }

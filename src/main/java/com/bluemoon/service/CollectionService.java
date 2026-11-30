@@ -9,6 +9,7 @@ import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.PaymentReceipt;
 import com.bluemoon.model.Domain.PaymentRecord;
 import com.bluemoon.model.Domain.Role;
+import com.bluemoon.model.PaymentCorrection;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
@@ -80,6 +81,46 @@ public final class CollectionService {
         }
         return repository.recordPayment(chargeId, amount, payer, paidOn, method, paymentReference, note,
                 user.id(), expectedBalance);
+    }
+
+    public PaymentCorrection correctPayment(AppUser user, long paymentId, PaymentCorrection.Request request)
+            throws SQLException {
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
+        if (paymentId <= 0 || request == null || request.kind() == null) {
+            throw new IllegalArgumentException("Cần chọn phiếu thu và loại xử lý.");
+        }
+        String reason = request.reason() == null ? "" : request.reason().strip();
+        if (reason.isEmpty() || reason.length() > 500) {
+            throw new IllegalArgumentException("Lý do phải có từ 1 đến 500 ký tự.");
+        }
+        String key = request.idempotencyKey() == null ? "" : request.idempotencyKey().strip();
+        if (key.isEmpty() || key.length() > 120) throw new IllegalArgumentException("Mã yêu cầu không hợp lệ.");
+        LocalDate today = LocalDate.now();
+        switch (request.kind()) {
+            case REFUND -> {
+                BillingRules.validatePaymentAmount(request.amount());
+                if (request.refundDate() == null || request.refundDate().isAfter(today)) {
+                    throw new IllegalArgumentException("Ngày hoàn tiền phải được chọn và không được ở tương lai.");
+                }
+            }
+            case VOID -> {
+                if (request.amount() != null || request.refundDate() != null) {
+                    throw new IllegalArgumentException("Hủy phiếu thu không nhận số tiền hoặc ngày hoàn.");
+                }
+            }
+            case ADJUSTMENT -> {
+                BillingRules.validatePaymentAmount(request.amount() == null ? null : request.amount().abs());
+                if (request.refundDate() != null) throw new IllegalArgumentException("Điều chỉnh không nhận ngày hoàn.");
+            }
+        }
+        return repository.correctPayment(paymentId, new PaymentCorrection.Request(request.kind(), request.amount(),
+                request.refundDate(), reason, key), user.id(), today);
+    }
+
+    public List<PaymentCorrection> paymentCorrections(AppUser user, long paymentId) throws SQLException {
+        AccessRules.requireSignedIn(user);
+        if (paymentId <= 0) return List.of();
+        return repository.listPaymentCorrections(paymentId, user.id());
     }
 
     public List<PaymentRecord> payments(AppUser user, String search) throws SQLException {

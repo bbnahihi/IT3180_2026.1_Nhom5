@@ -4,6 +4,7 @@ import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Expense;
 import com.bluemoon.service.ExpenseService;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -20,9 +21,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
-import java.sql.SQLException;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.function.Function;
 
 final class ExpenseView extends VBox {
@@ -32,6 +31,8 @@ final class ExpenseView extends VBox {
     private final Label total = Ui.label("Tổng chi: 0 ₫", "section-title");
     private final DatePicker fromDate = new DatePicker();
     private final DatePicker toDate = new DatePicker();
+    private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
+    private final Label tableStatus = Ui.label("", "muted");
 
     ExpenseView(ExpenseService service, AppUser user) {
         this.service = service;
@@ -49,10 +50,12 @@ final class ExpenseView extends VBox {
         toDate.setPromptText("Đến ngày");
         toDate.getStyleClass().add("form-field");
         toDate.valueProperty().addListener((ignored, old, value) -> load());
-        table.setPlaceholder(new Label("Chưa có khoản chi được ghi nhận."));
+        table.setPlaceholder(tableStatus);
         table.setSelectionModel(null);
+        var toolbar = Ui.toolbar(fromDate, toDate, refresh, record);
+        toolbar.disableProperty().bind(loading);
         getChildren().addAll(Ui.pageHeader("Sổ chi phí", "Kế toán ghi nhận và đối chiếu các khoản chi của tòa nhà."),
-                Ui.toolbar(total, fromDate, toDate, refresh, record), table);
+                total, toolbar, table);
         VBox.setVgrow(table, Priority.ALWAYS);
         configureTable();
         load();
@@ -68,20 +71,26 @@ final class ExpenseView extends VBox {
     }
 
     private void load() {
-        try {
-            LocalDate from = fromDate.getValue();
-            LocalDate to = toDate.getValue();
-            // shortcut: the ledger is filtered in memory; move the range into SQL if it grows large.
-            List<Expense> rows = service.list(user).stream()
-                    .filter(row -> from == null || !row.date().isBefore(from))
-                    .filter(row -> to == null || !row.date().isAfter(to))
-                    .toList();
+        LocalDate from = fromDate.getValue();
+        LocalDate to = toDate.getValue();
+        loading.set(true);
+        table.getItems().clear();
+        total.setText("Tổng chi: —");
+        tableStatus.setText("Đang tải sổ chi…");
+        // shortcut: the ledger is filtered in memory; move the range into SQL if it grows large.
+        Ui.runInBackground(() -> service.list(user).stream()
+                .filter(row -> from == null || !row.date().isBefore(from))
+                .filter(row -> to == null || !row.date().isAfter(to))
+                .toList(), rows -> {
+            tableStatus.setText("Chưa có khoản chi phù hợp.");
             table.getItems().setAll(rows);
             BigDecimal spent = rows.stream().map(Expense::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
             total.setText("Tổng chi: " + Ui.money(spent));
-        } catch (SQLException exception) {
-            Ui.error("Không tải được sổ chi", exception);
-        }
+            loading.set(false);
+        }, failure -> {
+            tableStatus.setText("Không tải được sổ chi. Bấm Làm mới để thử lại.");
+            loading.set(false);
+        });
     }
 
     private void record() {
@@ -111,19 +120,28 @@ final class ExpenseView extends VBox {
         addRow(form, 3, "Số tiền (VND)", amount);
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().setMinWidth(560);
-        Button saveButton = (Button) dialog.getDialogPane().lookupButton(save);
-        saveButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+        dialog.getDialogPane().lookupButton(save).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            event.consume();
+            BigDecimal value;
             try {
-                service.record(user, spentOn.getValue(), category.getText(), description.getText(),
-                        parseAmount(amount.getText()));
-            } catch (Exception exception) {
-                event.consume();
-                if (exception instanceof IllegalArgumentException) {
-                    Ui.info("Kiểm tra lại khoản chi", exception.getMessage());
-                } else {
-                    Ui.error("Không ghi nhận được khoản chi", exception);
-                }
+                value = parseAmount(amount.getText());
+            } catch (IllegalArgumentException exception) {
+                Ui.info("Kiểm tra lại khoản chi", exception.getMessage());
+                return;
             }
+            LocalDate date = spentOn.getValue();
+            String expenseCategory = category.getText();
+            String detail = description.getText();
+            Ui.submitInBackground(dialog, save, "Đang lưu khoản chi…", () -> {
+                service.record(user, date, expenseCategory, detail, value);
+                return null;
+            }, ignored -> {}, failure -> {
+                        if (failure instanceof IllegalArgumentException) {
+                            Ui.info("Kiểm tra lại khoản chi", failure.getMessage());
+                        } else {
+                            Ui.error("Không ghi nhận được khoản chi", failure);
+                        }
+                    });
         });
         if (dialog.showAndWait().filter(save::equals).isPresent()) load();
     }

@@ -4,6 +4,8 @@ import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.CalculationBasis;
 import com.bluemoon.model.Domain.FeeType;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -20,7 +22,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
-import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.function.Function;
@@ -29,6 +30,9 @@ final class FeeView extends VBox {
     private final AppServices services;
     private final AppUser user;
     private final TableView<FeeType> table = new TableView<>();
+    private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
+    private final Label tableStatus = Ui.label("", "muted");
+    private final Label actionStatus = Ui.label("", "muted");
 
     FeeView(AppServices services, AppUser user) {
         this.services = services;
@@ -40,15 +44,19 @@ final class FeeView extends VBox {
         add.setOnAction(event -> createFee());
         var refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> load());
-        getChildren().addAll(Ui.pageHeader("Khoản thu", ""),
-                Ui.toolbar(refresh, add), table);
+        var toolbar = Ui.toolbar(refresh, add);
+        toolbar.disableProperty().bind(busy);
+        table.disableProperty().bind(busy);
+        actionStatus.visibleProperty().bind(actionStatus.textProperty().isNotEmpty());
+        actionStatus.managedProperty().bind(actionStatus.visibleProperty());
+        getChildren().addAll(Ui.pageHeader("Khoản thu", ""), toolbar, actionStatus, table);
         VBox.setVgrow(table, Priority.ALWAYS);
         configureTable();
         load();
     }
 
     private void configureTable() {
-        table.setPlaceholder(new Label("Chưa có khoản thu. Chọn Thêm khoản thu để bắt đầu."));
+        table.setPlaceholder(tableStatus);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Tên khoản thu", FeeType::name));
         table.getColumns().add(column("Mã", FeeType::code));
@@ -78,14 +86,23 @@ final class FeeView extends VBox {
     }
 
     private void load() {
-        try {
-            table.getItems().setAll(services.fees().list(user));
-        } catch (SQLException exception) {
-            Ui.error("Không tải được khoản thu", exception);
-        }
+        if (busy.get()) return;
+        busy.set(true);
+        actionStatus.setText("");
+        table.getItems().clear();
+        tableStatus.setText("Đang tải khoản thu…");
+        Ui.runInBackground(() -> services.fees().list(user), fees -> {
+            tableStatus.setText("Chưa có khoản thu. Chọn Thêm khoản thu để bắt đầu.");
+            table.getItems().setAll(fees);
+            busy.set(false);
+        }, failure -> {
+            tableStatus.setText("Không tải được khoản thu. Bấm Làm mới để thử lại.");
+            busy.set(false);
+        });
     }
 
     private void createFee() {
+        if (busy.get()) return;
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Thêm khoản thu");
         dialog.setHeaderText("Thông tin và đơn giá khởi tạo");
@@ -141,21 +158,31 @@ final class FeeView extends VBox {
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().setMinWidth(500);
         Button saveButton = (Button) dialog.getDialogPane().lookupButton(save);
-        saveButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+        saveButton.addEventFilter(ActionEvent.ACTION, event -> {
+            event.consume();
+            boolean mandatory = Boolean.TRUE.equals(required.getValue());
+            CalculationBasis selectedBasis = basis.getValue();
+            BigDecimal enteredPrice;
             try {
-                boolean mandatory = Boolean.TRUE.equals(required.getValue());
-                services.fees().create(user, code.getText(), name.getText(), mandatory, basis.getValue(),
-                        mandatory ? decimal(price.getText()) : null, mandatory ? effective.getValue() : null);
-            } catch (Exception exception) {
-                event.consume();
-                Ui.error("Không tạo được khoản thu", exception);
+                enteredPrice = mandatory ? decimal(price.getText()) : null;
+            } catch (NumberFormatException exception) {
+                Ui.error("Không tạo được khoản thu", new IllegalArgumentException("Đơn giá phải là một số hợp lệ."));
+                return;
             }
+            var enteredEffective = mandatory ? effective.getValue() : null;
+            String enteredCode = code.getText();
+            String enteredName = name.getText();
+            Ui.submitInBackground(dialog, save, "Đang tạo khoản thu…", () -> {
+                services.fees().create(user, enteredCode, enteredName, mandatory, selectedBasis,
+                        enteredPrice, enteredEffective);
+                return null;
+            }, ignored -> {}, failure -> Ui.error("Không tạo được khoản thu", failure));
         });
-        dialog.showAndWait();
-        load();
+        if (dialog.showAndWait().filter(save::equals).isPresent()) load();
     }
 
     private void addRate(FeeType fee) {
+        if (busy.get()) return;
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Cập nhật đơn giá");
         dialog.setHeaderText(fee.name());
@@ -171,25 +198,41 @@ final class FeeView extends VBox {
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().setMinWidth(460);
         Button saveButton = (Button) dialog.getDialogPane().lookupButton(save);
-        saveButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+        saveButton.addEventFilter(ActionEvent.ACTION, event -> {
+            event.consume();
+            BigDecimal enteredPrice;
             try {
-                services.fees().addRate(user, fee.id(), decimal(price.getText()), effective.getValue());
-            } catch (Exception exception) {
-                event.consume();
-                Ui.error("Không lưu được đơn giá", exception);
+                enteredPrice = decimal(price.getText());
+            } catch (NumberFormatException exception) {
+                Ui.error("Không lưu được đơn giá", new IllegalArgumentException("Đơn giá phải là một số hợp lệ."));
+                return;
             }
+            var enteredEffective = effective.getValue();
+            Ui.submitInBackground(dialog, save, "Đang lưu đơn giá…", () -> {
+                services.fees().addRate(user, fee.id(), enteredPrice, enteredEffective);
+                return null;
+            }, ignored -> {}, failure -> Ui.error("Không lưu được đơn giá", failure));
         });
-        dialog.showAndWait();
-        load();
+        if (dialog.showAndWait().filter(save::equals).isPresent()) load();
     }
 
     private void toggleStatus(FeeType fee) {
-        try {
-            services.fees().setActive(user, fee.id(), !fee.active());
+        if (busy.get()) return;
+        long feeId = fee.id();
+        boolean active = !fee.active();
+        busy.set(true);
+        actionStatus.setText("Đang cập nhật trạng thái khoản thu…");
+        Ui.runInBackground(() -> {
+            services.fees().setActive(user, feeId, active);
+            return null;
+        }, ignored -> {
+            busy.set(false);
             load();
-        } catch (Exception exception) {
-            Ui.error("Không cập nhật được trạng thái khoản thu", exception);
-        }
+        }, failure -> {
+            actionStatus.setText("");
+            busy.set(false);
+            if (getScene() != null) Ui.error("Không cập nhật được trạng thái khoản thu", failure);
+        });
     }
 
     private static ComboBox<CalculationBasis> basisPicker() {

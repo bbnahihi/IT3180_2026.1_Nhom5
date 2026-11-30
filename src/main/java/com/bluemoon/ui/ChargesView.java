@@ -27,11 +27,14 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
-import java.sql.SQLException;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 final class ChargesView extends VBox {
     private final AppServices services;
@@ -73,7 +76,7 @@ final class ChargesView extends VBox {
         refresh.setOnAction(event -> refresh());
         search.setOnAction(event -> refresh());
         printAll.setDisable(true);
-        printAll.setOnAction(event -> printAllNotices());
+        printAll.setOnAction(event -> printAllNotices(printAll));
         exportCsv.setDisable(true);
         exportCsv.setOnAction(event -> exportVisibleRows());
         table.setPlaceholder(tableStatus);
@@ -96,6 +99,7 @@ final class ChargesView extends VBox {
             toolbar.getChildren().addAll(printAll, exportCsv);
         }
         toolbar.disableProperty().bind(loading);
+        table.disableProperty().bind(loading);
         getChildren().addAll(Ui.pageHeader(title, description), toolbar, table);
         VBox.setVgrow(table, Priority.ALWAYS);
         configureTable();
@@ -135,11 +139,15 @@ final class ChargesView extends VBox {
         table.getColumns().add(column("Hạn nộp", charge -> Ui.date(charge.dueDate())));
         var actions = Ui.<ChargeSummary>actionColumn("Thao tác", charge -> {
             Button statement = Ui.button("Bảng kê", false);
-            statement.setOnAction(event -> showStatement(charge));
+            statement.setOnAction(event -> loadForAction(statement, "Đang tải bảng kê…", "Không tải được bảng kê căn hộ",
+                    () -> services.collections().chargesForApartment(user, charge.periodId(), charge.apartmentId()),
+                    items -> showStatement(charge, items)));
             HBox buttons = new HBox(8, statement);
             if (!paymentPage) {
                 Button printNotice = Ui.button("In", false);
-                printNotice.setOnAction(event -> printNotice(charge));
+                printNotice.setOnAction(event -> loadForAction(printNotice, "Đang tải…", "Không tải được thông báo",
+                        () -> services.collections().chargesForApartment(user, charge.periodId(), charge.apartmentId()),
+                        items -> FeeNoticePrinter.print(getScene().getWindow(), items.isEmpty() ? List.of() : List.of(items))));
                 buttons.getChildren().add(printNotice);
             }
             if (user.role() == Role.RESIDENT && payableUtility(charge)) {
@@ -224,77 +232,75 @@ final class ChargesView extends VBox {
                         "Phải thu (VND)", "Đã thanh toán (VND)", "Còn nợ (VND)", "Trạng thái", "Hạn nộp"), rows);
     }
 
-    private void showStatement(ChargeSummary selected) {
-        try {
-            List<ChargeSummary> items = services.collections()
-                    .chargesForApartment(user, selected.periodId(), selected.apartmentId());
-            TableView<ChargeSummary> statement = new TableView<>();
-            statement.setPrefHeight(240);
-            statement.setPlaceholder(new Label("Không có khoản thu trong kỳ."));
-            statement.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-            statement.getColumns().add(column("Khoản thu", ChargeSummary::feeName));
-            statement.getColumns().add(column("Công thức", ChargesView::formula));
-            statement.getColumns().add(column("Phải thu", charge -> Ui.money(charge.amount())));
-            statement.getColumns().add(column("Đã thanh toán", charge -> Ui.money(charge.paid())));
-            statement.getColumns().add(column("Còn nợ", charge -> Ui.money(charge.balance())));
-            statement.getItems().setAll(items);
-            statement.setSelectionModel(null);
-            BigDecimal total = items.stream().map(ChargeSummary::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal paid = items.stream().map(ChargeSummary::paid).reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal balance = items.stream().map(ChargeSummary::balance).reduce(BigDecimal.ZERO, BigDecimal::add);
-            String area = items.stream().filter(charge -> charge.basis() == CalculationBasis.PER_M2)
-                    .map(charge -> charge.quantity().stripTrailingZeros().toPlainString()).findFirst().orElse("—");
-            String residents = items.stream().filter(charge -> charge.basis() == CalculationBasis.PER_RESIDENT)
-                    .map(charge -> charge.quantity().stripTrailingZeros().toPlainString()).findFirst().orElse("—");
-            Label title = Ui.label(selected.apartmentCode() + "  ·  " + selected.householdName(), "section-title");
-            Label due = Ui.label("Kỳ " + selected.period() + "  ·  Hạn nộp " + Ui.date(selected.dueDate()), "muted");
-            String profileText = "Diện tích tính phí " + area + " m²";
-            if (!residents.equals("—")) profileText += "  ·  Nhân khẩu tính phí " + residents;
-            Label profile = Ui.label(profileText, "muted");
-            Label totals = Ui.label("Tổng phải nộp " + Ui.money(total) + "  ·  Đã thanh toán " + Ui.money(paid)
-                    + "  ·  Còn phải nộp " + Ui.money(balance), "section-title");
-            Label bank = Ui.label(FeeNoticePrinter.bankInformation(), "muted");
-            Label transfer = Ui.label("Nội dung chuyển khoản: " + FeeNoticePrinter.transferDescription(selected), "muted");
-            VBox content = new VBox(12, title, due, profile, statement, totals, bank, transfer,
-                    Ui.label("Có thể nộp tại Văn phòng Ban quản trị (Tầng 1).", "muted"));
-            content.setPadding(new Insets(8, 0, 2, 0));
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            alert.setTitle("Bảng kê căn hộ");
-            alert.setHeaderText("Bảng kê khoản thu");
-            alert.getDialogPane().setContent(content);
-            alert.getDialogPane().setMinWidth(820);
-            alert.initOwner(getScene().getWindow());
-            alert.showAndWait();
-        } catch (SQLException exception) {
-            Ui.error("Không tải được bảng kê căn hộ", exception);
-        }
+    private void showStatement(ChargeSummary selected, List<ChargeSummary> items) {
+        TableView<ChargeSummary> statement = new TableView<>();
+        statement.setPrefHeight(240);
+        statement.setPlaceholder(new Label("Không có khoản thu trong kỳ."));
+        statement.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        statement.getColumns().add(column("Khoản thu", ChargeSummary::feeName));
+        statement.getColumns().add(column("Công thức", ChargesView::formula));
+        statement.getColumns().add(column("Phải thu", charge -> Ui.money(charge.amount())));
+        statement.getColumns().add(column("Đã thanh toán", charge -> Ui.money(charge.paid())));
+        statement.getColumns().add(column("Còn nợ", charge -> Ui.money(charge.balance())));
+        statement.getItems().setAll(items);
+        statement.setSelectionModel(null);
+        BigDecimal total = items.stream().map(ChargeSummary::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal paid = items.stream().map(ChargeSummary::paid).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal balance = items.stream().map(ChargeSummary::balance).reduce(BigDecimal.ZERO, BigDecimal::add);
+        String area = items.stream().filter(charge -> charge.basis() == CalculationBasis.PER_M2)
+                .map(charge -> charge.quantity().stripTrailingZeros().toPlainString()).findFirst().orElse("—");
+        String residents = items.stream().filter(charge -> charge.basis() == CalculationBasis.PER_RESIDENT)
+                .map(charge -> charge.quantity().stripTrailingZeros().toPlainString()).findFirst().orElse("—");
+        Label title = Ui.label(selected.apartmentCode() + "  ·  " + selected.householdName(), "section-title");
+        Label due = Ui.label("Kỳ " + selected.period() + "  ·  Hạn nộp " + Ui.date(selected.dueDate()), "muted");
+        String profileText = "Diện tích tính phí " + area + " m²";
+        if (!residents.equals("—")) profileText += "  ·  Nhân khẩu tính phí " + residents;
+        Label profile = Ui.label(profileText, "muted");
+        Label totals = Ui.label("Tổng phải nộp " + Ui.money(total) + "  ·  Đã thanh toán " + Ui.money(paid)
+                + "  ·  Còn phải nộp " + Ui.money(balance), "section-title");
+        Label bank = Ui.label(FeeNoticePrinter.bankInformation(), "muted");
+        Label transfer = Ui.label("Nội dung chuyển khoản: " + FeeNoticePrinter.transferDescription(selected), "muted");
+        VBox content = new VBox(12, title, due, profile, statement, totals, bank, transfer,
+                Ui.label("Có thể nộp tại Văn phòng Ban quản trị (Tầng 1).", "muted"));
+        content.setPadding(new Insets(8, 0, 2, 0));
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle("Bảng kê căn hộ");
+        alert.setHeaderText("Bảng kê khoản thu");
+        alert.getDialogPane().setContent(content);
+        alert.getDialogPane().setMinWidth(820);
+        alert.initOwner(getScene().getWindow());
+        alert.showAndWait();
     }
 
-    private void printNotice(ChargeSummary selected) {
-        try {
-            List<ChargeSummary> items = services.collections()
-                    .chargesForApartment(user, selected.periodId(), selected.apartmentId());
-            FeeNoticePrinter.print(getScene().getWindow(), List.of(items));
-        } catch (SQLException exception) {
-            Ui.error("Không tải được thông báo", exception);
-        }
-    }
-
-    private void printAllNotices() {
+    private void printAllNotices(Button button) {
         Long periodId = periodIds.get(periodFilter.getValue());
         if (periodId == null) {
             Ui.info("Chọn kỳ thu", "Chọn một kỳ thu trước khi in thông báo cho toàn bộ căn hộ.");
             return;
         }
-        try {
-            Map<Long, List<ChargeSummary>> byApartment = new java.util.LinkedHashMap<>();
-            for (ChargeSummary charge : services.collections().charges(user, periodId, "")) {
-                byApartment.computeIfAbsent(charge.apartmentId(), ignored -> new java.util.ArrayList<>()).add(charge);
-            }
-            FeeNoticePrinter.print(getScene().getWindow(), List.copyOf(byApartment.values()));
-        } catch (SQLException exception) {
-            Ui.error("Không tải được thông báo", exception);
-        }
+        loadForAction(button, "Đang tải thông báo…", "Không tải được thông báo", () -> {
+            var byApartment = services.collections().charges(user, periodId, "").stream()
+                    .collect(Collectors.groupingBy(ChargeSummary::apartmentId, LinkedHashMap::new, Collectors.toList()));
+            return List.copyOf(byApartment.values());
+        }, households -> FeeNoticePrinter.print(getScene().getWindow(), households));
+    }
+
+    private <T> void loadForAction(Button button, String pendingText, String errorTitle,
+                                   Callable<T> operation, Consumer<T> done) {
+        String originalText = button.getText();
+        button.setText(pendingText);
+        loading.set(true);
+        Runnable restore = () -> {
+            loading.set(false);
+            button.setText(originalText);
+        };
+        Ui.runInBackground(operation, result -> {
+            restore.run();
+            if (getScene() != null) done.accept(result);
+        }, failure -> {
+            restore.run();
+            if (getScene() != null) Ui.error(errorTitle, failure);
+        });
     }
 
     private void recordPayment(ChargeSummary charge) {
@@ -342,33 +348,38 @@ final class ChargesView extends VBox {
         form.add(referenceHelp, 1, 7);
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().setMinWidth(560);
-        var receipt = new java.util.concurrent.atomic.AtomicReference<com.bluemoon.model.Domain.PaymentReceipt>();
-        Button saveButton = (Button) dialog.getDialogPane().lookupButton(save);
-        saveButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+        dialog.getDialogPane().lookupButton(save).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            event.consume();
+            BigDecimal received;
             try {
-                BigDecimal received = new BigDecimal(amount.getText().trim().replace(',', '.'));
+                received = new BigDecimal(amount.getText().trim().replace(',', '.'));
                 BillingRules.validatePayment(received, charge.balance());
-                if (received.compareTo(charge.balance()) > 0 && !confirmOverpayment(dialog, charge.balance(), received)) {
-                    event.consume();
-                    return;
-                }
-                receipt.set(services.collections().recordPayment(user, charge.id(), received, payer.getText(),
-                        paidOn.getValue(), method.getValue(), reference.getText(), note.getText(), charge.balance()));
-            } catch (IllegalStateException exception) {
-                event.consume();
+            } catch (IllegalArgumentException exception) {
                 Ui.error("Không ghi nhận được thanh toán", exception);
-                dialog.close();
-            } catch (Exception exception) {
-                event.consume();
-                Ui.error("Không ghi nhận được thanh toán", exception);
+                return;
             }
+            if (received.compareTo(charge.balance()) > 0 && !confirmOverpayment(dialog, charge.balance(), received)) return;
+            String payerName = payer.getText();
+            var receiptDate = paidOn.getValue();
+            PaymentMethod paymentMethod = method.getValue();
+            String paymentReference = reference.getText();
+            String paymentNote = note.getText();
+            Ui.submitInBackground(dialog, save, "Đang lưu phiếu thu…",
+                    () -> services.collections().recordPayment(user, charge.id(), received, payerName,
+                            receiptDate, paymentMethod, paymentReference, paymentNote, charge.balance()),
+                    receipt -> {
+                        load();
+                        if (receipt.credit().signum() > 0) Ui.info("Đã lưu số dư nộp trước",
+                                Ui.money(receipt.credit()) + " sẽ được trừ vào khoản thu của hộ ở kỳ tiếp theo.");
+                    }, failure -> {
+                        Ui.error("Không ghi nhận được thanh toán", failure);
+                        if (failure instanceof IllegalStateException) {
+                            dialog.close();
+                            load();
+                        }
+                    });
         });
         dialog.showAndWait();
-        if (receipt.get() != null && receipt.get().credit().signum() > 0) {
-            Ui.info("Đã lưu số dư nộp trước",
-                    Ui.money(receipt.get().credit()) + " sẽ được trừ vào khoản thu của hộ ở kỳ tiếp theo.");
-        }
-        load();
     }
 
     private static boolean confirmOverpayment(Dialog<?> payment, BigDecimal balance, BigDecimal received) {

@@ -8,6 +8,7 @@ import com.bluemoon.model.TransferSubmission;
 import com.bluemoon.model.TransferSubmission.Status;
 import com.bluemoon.service.TransferService;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Insets;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -37,6 +38,8 @@ final class TransferView extends VBox {
     private final AppUser user;
     private final TableView<TransferSubmission> table = new TableView<>();
     private final ComboBox<String> statusFilter = new ComboBox<>();
+    private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
+    private final Label tableStatus = Ui.label("", "muted");
     private List<TransferSubmission> submissions = List.of();
 
     TransferView(TransferService service, AppUser user) {
@@ -48,6 +51,7 @@ final class TransferView extends VBox {
         boolean canReview = user.role() == Role.ACCOUNTANT;
         var refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> load());
+        refresh.disableProperty().bind(loading);
         statusFilter.getItems().setAll("Tất cả", label(Status.PENDING), label(Status.CONFIRMED), label(Status.REJECTED));
         statusFilter.getStyleClass().add("form-field");
         statusFilter.setAccessibleText("Lọc theo trạng thái");
@@ -58,7 +62,7 @@ final class TransferView extends VBox {
                                 : "Báo chuyển khoản từ bảng kê phải thu. Công nợ cập nhật sau khi kế toán xác nhận."),
                 Ui.toolbar(statusFilter, refresh), table);
         VBox.setVgrow(table, Priority.ALWAYS);
-        table.setPlaceholder(new Label("Không có chuyển khoản phù hợp."));
+        table.setPlaceholder(tableStatus);
         table.setSelectionModel(null);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Căn hộ", TransferSubmission::apartmentCode));
@@ -117,17 +121,23 @@ final class TransferView extends VBox {
                 new HBox(12, dateLabel, date), field("Mã giao dịch ngân hàng", reference), error);
         dialog.getDialogPane().setContent(content);
         dialog.getDialogPane().lookupButton(send).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
-            try {
-                String value = amount.getText().strip();
-                if (!value.matches("[0-9]{1,15}")) throw new IllegalArgumentException("Nhập số tiền nguyên, ví dụ 100000.");
-                service.submit(resident, charge.id(), new BigDecimal(value), payer.getText(), date.getValue(), reference.getText());
-            } catch (IllegalArgumentException | SecurityException exception) {
-                event.consume();
-                error.setText(exception.getMessage());
-            } catch (Exception exception) {
-                event.consume();
-                error.setText("Không gửi được thông tin chuyển khoản. Vui lòng thử lại.");
+            event.consume();
+            String value = amount.getText().strip();
+            if (!value.matches("[0-9]{1,15}")) {
+                error.setText("Nhập số tiền nguyên, ví dụ 100000.");
+                return;
             }
+            var transferred = new BigDecimal(value);
+            var transferredOn = date.getValue();
+            String payerName = payer.getText();
+            String bankReference = reference.getText();
+            error.setText("");
+            Ui.submitInBackground(dialog, send, "Đang gửi đối chiếu…", () -> {
+                service.submit(resident, charge.id(), transferred, payerName, transferredOn, bankReference);
+                return null;
+            }, ignored -> {}, failure -> error.setText(
+                    failure instanceof IllegalArgumentException || failure instanceof SecurityException
+                            ? failure.getMessage() : "Không gửi được thông tin chuyển khoản. Vui lòng thử lại."));
         });
         if (dialog.showAndWait().filter(send::equals).isPresent()) {
             Ui.info("Đã gửi đối chiếu", "Xem trạng thái trong mục Chuyển khoản của căn hộ.");
@@ -161,12 +171,19 @@ final class TransferView extends VBox {
     }
 
     private void load() {
-        try {
-            submissions = service.list(user);
+        loading.set(true);
+        submissions = List.of();
+        table.getItems().clear();
+        tableStatus.setText("Đang tải chuyển khoản…");
+        Ui.runInBackground(() -> service.list(user), rows -> {
+            submissions = rows;
+            tableStatus.setText("Không có chuyển khoản phù hợp.");
             applyFilter();
-        } catch (Exception exception) {
-            Ui.error("Không tải được danh sách chuyển khoản", exception);
-        }
+            loading.set(false);
+        }, failure -> {
+            tableStatus.setText("Không tải được chuyển khoản. Bấm Làm mới để thử lại.");
+            loading.set(false);
+        });
     }
 
     private void applyFilter() {
@@ -193,16 +210,15 @@ final class TransferView extends VBox {
                 Ui.label("Mã giao dịch " + row.reference(), "muted"), field("Lý do nếu từ chối", reason), error));
         for (ButtonType action : List.of(approve, reject)) {
             dialog.getDialogPane().lookupButton(action).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
-                try {
+                event.consume();
+                String rejectionReason = reason.getText();
+                error.setText("");
+                Ui.submitInBackground(dialog, action, "Đang cập nhật…", () -> {
                     if (action == approve) service.confirm(user, row.id());
-                    else service.reject(user, row.id(), reason.getText());
-                } catch (IllegalArgumentException exception) {
-                    event.consume();
-                    error.setText(exception.getMessage());
-                } catch (Exception exception) {
-                    event.consume();
-                    error.setText("Không cập nhật được giao dịch. Vui lòng thử lại.");
-                }
+                    else service.reject(user, row.id(), rejectionReason);
+                    return null;
+                }, ignored -> {}, failure -> error.setText(failure instanceof IllegalArgumentException
+                        ? failure.getMessage() : "Không cập nhật được giao dịch. Vui lòng thử lại."));
             });
         }
         if (dialog.showAndWait().filter(action -> action == approve || action == reject).isPresent()) load();

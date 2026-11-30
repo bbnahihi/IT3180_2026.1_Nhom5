@@ -122,10 +122,7 @@ public final class ResidentNoticeRepository {
 
     private static List<Candidate> candidates(Connection connection, Long periodId, Kind kind, LocalDate today)
             throws SQLException {
-        String amount = kind == Kind.FEE_NOTICE ? "SUM(c.amount)" : """
-                SUM(c.amount - COALESCE((SELECT SUM(applied_amount) FROM payments WHERE charge_id = c.id), 0)
-                             - COALESCE((SELECT SUM(amount) FROM credit_applications WHERE charge_id = c.id), 0))
-                """;
+        String amount = kind == Kind.FEE_NOTICE ? "SUM(c.amount)" : "SUM(c.amount - " + AppRepository.chargePaidSql("c.id") + ")";
         String dateCondition = kind == Kind.FEE_NOTICE ? "p.issue_date <= ?" : "p.due_date < ?";
         String sql = """
                 SELECT p.id AS period_id, a.id AS apartment_id,

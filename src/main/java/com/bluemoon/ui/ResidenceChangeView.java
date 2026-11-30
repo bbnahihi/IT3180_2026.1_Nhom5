@@ -4,7 +4,10 @@ import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.ResidenceChange;
 import com.bluemoon.model.Domain.ResidenceStatus;
 import com.bluemoon.model.Domain.ResidentDirectoryEntry;
+import com.bluemoon.service.ResidenceChangeService;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -20,7 +23,6 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
-import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -31,6 +33,9 @@ final class ResidenceChangeView extends VBox {
     private final AppServices services;
     private final AppUser user;
     private final TableView<ResidenceChange> table = new TableView<>();
+    private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
+    private final Label tableStatus = Ui.label("", "muted");
+    private final Label actionStatus = Ui.label("", "muted");
 
     ResidenceChangeView(AppServices services, AppUser user) {
         this.services = services;
@@ -42,8 +47,12 @@ final class ResidenceChangeView extends VBox {
         refresh.setOnAction(event -> load());
         Button add = Ui.button("Ghi nhận biến động", true);
         add.setOnAction(event -> addChange());
-        getChildren().addAll(Ui.pageHeader("Biến động cư trú", ""),
-                Ui.toolbar(refresh, add), table);
+        var toolbar = Ui.toolbar(refresh, add);
+        toolbar.disableProperty().bind(busy);
+        tableStatus.setWrapText(true);
+        actionStatus.visibleProperty().bind(actionStatus.textProperty().isNotEmpty());
+        actionStatus.managedProperty().bind(actionStatus.visibleProperty());
+        getChildren().addAll(Ui.pageHeader("Biến động cư trú", ""), toolbar, actionStatus, table);
         table.setSelectionModel(null);
         VBox.setVgrow(table, Priority.ALWAYS);
         configureTable();
@@ -51,7 +60,7 @@ final class ResidenceChangeView extends VBox {
     }
 
     private void configureTable() {
-        table.setPlaceholder(new Label("Chưa có biến động cư trú."));
+        table.setPlaceholder(tableStatus);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Nhân khẩu", ResidenceChange::residentName));
         table.getColumns().add(column("Căn hộ", ResidenceChange::apartmentCode));
@@ -63,25 +72,44 @@ final class ResidenceChangeView extends VBox {
     }
 
     private void load() {
-        try {
-            table.getItems().setAll(services.residenceChanges().list(user));
-        } catch (SQLException exception) {
-            Ui.error("Không tải được biến động cư trú", exception);
-        }
+        if (busy.get()) return;
+        busy.set(true);
+        table.getItems().clear();
+        tableStatus.setText("Đang tải biến động cư trú…");
+        Ui.runInBackground(() -> services.residenceChanges().list(user), changes -> {
+            tableStatus.setText("Chưa có biến động cư trú.");
+            table.getItems().setAll(changes);
+            busy.set(false);
+        }, failure -> {
+            tableStatus.setText("Không tải được biến động cư trú. Bấm Làm mới để thử lại.");
+            busy.set(false);
+        });
     }
 
     private void addChange() {
-        List<ResidentDirectoryEntry> entries;
-        try {
-            entries = services.residents().search(user, "").stream().filter(entry -> entry.resident() != null).toList();
-        } catch (SQLException exception) {
-            Ui.error("Không tải được danh sách nhân khẩu", exception);
-            return;
-        }
-        if (entries.isEmpty()) {
-            Ui.info("Chưa có nhân khẩu", "Hãy thêm nhân khẩu trước khi ghi nhận biến động.");
-            return;
-        }
+        var scene = getScene();
+        if (busy.get() || scene == null || scene.getWindow() == null) return;
+        var owner = scene.getWindow();
+        busy.set(true);
+        actionStatus.setText("Đang tải danh sách nhân khẩu…");
+        Ui.runInBackground(() -> services.residents().search(user, "").stream()
+                .filter(entry -> entry.resident() != null).toList(), entries -> {
+            actionStatus.setText("");
+            busy.set(false);
+            if (getScene() != scene || !owner.isShowing()) return;
+            if (entries.isEmpty()) {
+                Ui.info("Chưa có nhân khẩu", "Hãy thêm nhân khẩu trước khi ghi nhận biến động.");
+                return;
+            }
+            showChangeDialog(entries);
+        }, failure -> {
+            actionStatus.setText("");
+            busy.set(false);
+            if (getScene() == scene && owner.isShowing()) Ui.error("Không tải được danh sách nhân khẩu", failure);
+        });
+    }
+
+    private void showChangeDialog(List<ResidentDirectoryEntry> entries) {
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Ghi nhận biến động cư trú");
         dialog.setHeaderText("Cập nhật trạng thái cư trú");
@@ -120,19 +148,36 @@ final class ResidenceChangeView extends VBox {
         form.setHgap(14); form.setVgap(12); form.setPadding(new Insets(8, 0, 4, 0));
         addRow(form, 0, "Nhân khẩu", resident); addRow(form, 1, "Trạng thái", status);
         addRow(form, 2, "Từ ngày", start); addRow(form, 3, "Đến ngày", end); addRow(form, 4, "Lý do", reason);
+        Label error = Ui.label("", "inline-error");
+        error.setWrapText(true);
+        form.add(error, 0, 5, 2, 1);
         dialog.getDialogPane().setContent(form); dialog.getDialogPane().setMinWidth(590);
         Button saveButton = (Button) dialog.getDialogPane().lookupButton(save);
-        saveButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
-            try {
-                if (resident.getValue() == null || resident.getValue().resident() == null) throw new IllegalArgumentException("Chọn nhân khẩu.");
-                services.residenceChanges().record(user, resident.getValue().resident().id(), status.getValue(),
-                        start.getValue(), end.getValue(), reason.getText());
-            } catch (Exception exception) {
-                event.consume(); Ui.error("Không lưu được biến động cư trú", exception);
+        saveButton.addEventFilter(ActionEvent.ACTION, event -> {
+            event.consume();
+            ResidentDirectoryEntry selected = resident.getValue();
+            long residentId = selected == null || selected.resident() == null ? 0 : selected.resident().id();
+            ResidenceStatus selectedStatus = status.getValue();
+            LocalDate startDate = start.getValue();
+            LocalDate endDate = end.getValue();
+            String changeReason = reason.getText();
+            if (residentId == 0) {
+                error.setText("Chọn nhân khẩu.");
+                return;
             }
+            try {
+                ResidenceChangeService.validate(residentId, selectedStatus, startDate, endDate, changeReason);
+            } catch (IllegalArgumentException exception) {
+                error.setText(exception.getMessage());
+                return;
+            }
+            error.setText("");
+            Ui.submitInBackground(dialog, save, "Đang lưu biến động…", () -> {
+                services.residenceChanges().record(user, residentId, selectedStatus, startDate, endDate, changeReason);
+                return null;
+            }, ignored -> {}, failure -> Ui.error("Không lưu được biến động cư trú", failure));
         });
-        dialog.showAndWait();
-        load();
+        dialog.showAndWait().filter(save::equals).ifPresent(ignored -> load());
     }
 
     private static String statusName(ResidenceStatus status) {

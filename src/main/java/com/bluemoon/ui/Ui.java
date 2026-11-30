@@ -1,11 +1,14 @@
 package com.bluemoon.ui;
 
 import javafx.concurrent.Task;
+import javafx.event.EventHandler;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.Label;
@@ -15,6 +18,7 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.stage.WindowEvent;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
@@ -130,6 +134,35 @@ final class Ui {
         task.setOnSucceeded(event -> done.accept(task.getValue()));
         task.setOnFailed(event -> failed.accept(task.getException()));
         Thread.startVirtualThread(task);
+    }
+
+    static <T> void submitInBackground(Dialog<ButtonType> dialog, ButtonType action, String pendingText,
+                                       Callable<T> operation, Consumer<T> done, Consumer<Throwable> failed) {
+        var pane = dialog.getDialogPane();
+        Button submit = (Button) pane.lookupButton(action);
+        if (submit.isDisabled()) return;
+        String originalText = submit.getText();
+        var window = pane.getScene().getWindow();
+        var previousCloseHandler = dialog.getOnCloseRequest();
+        EventHandler<WindowEvent> keepOpen = event -> event.consume();
+        window.addEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, keepOpen);
+        dialog.setOnCloseRequest(event -> event.consume());
+        pane.setDisable(true);
+        submit.setText(pendingText);
+        Runnable restore = () -> {
+            window.removeEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, keepOpen);
+            dialog.setOnCloseRequest(previousCloseHandler);
+            pane.setDisable(false);
+            submit.setText(originalText);
+        };
+        runInBackground(operation, result -> {
+            restore.run();
+            dialog.setResult(action);
+            done.accept(result);
+        }, failure -> {
+            restore.run();
+            failed.accept(failure);
+        });
     }
 
     static FlowPane toolbar(Node... nodes) {
