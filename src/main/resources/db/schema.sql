@@ -249,6 +249,28 @@ CREATE TABLE IF NOT EXISTS payments (
     CONSTRAINT fk_payment_user FOREIGN KEY (recorded_by) REFERENCES app_users(id) ON DELETE RESTRICT
 );
 
+CREATE TABLE IF NOT EXISTS payment_corrections (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    payment_id BIGINT NOT NULL,
+    kind ENUM('REFUND', 'VOID', 'ADJUSTMENT') NOT NULL,
+    cash_delta DECIMAL(15, 0) NOT NULL,
+    allocation_delta DECIMAL(15, 0) NOT NULL,
+    effective_date DATE NOT NULL,
+    reason VARCHAR(500) NOT NULL,
+    recorded_by BIGINT NOT NULL,
+    recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    idempotency_key VARCHAR(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL UNIQUE,
+    KEY ix_correction_payment (payment_id, id),
+    KEY ix_correction_effective (effective_date),
+    CONSTRAINT fk_correction_payment FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_correction_user FOREIGN KEY (recorded_by) REFERENCES app_users(id) ON DELETE RESTRICT,
+    CONSTRAINT chk_correction_deltas CHECK (
+        (kind IN ('REFUND', 'VOID') AND cash_delta < 0 AND allocation_delta BETWEEN cash_delta AND 0)
+        OR (kind = 'ADJUSTMENT' AND cash_delta = 0 AND allocation_delta <> 0)
+    ),
+    CONSTRAINT chk_correction_reason CHECK (CHAR_LENGTH(TRIM(reason)) > 0)
+);
+
 CREATE TABLE IF NOT EXISTS bank_transactions (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     reference VARCHAR(120) NOT NULL UNIQUE,

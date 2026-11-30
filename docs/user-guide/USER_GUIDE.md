@@ -45,6 +45,16 @@ Mỗi tháng chỉ phát hành được một kỳ, nên kiểm tra hồ sơ, đ
 
 Khi ghi nhận chuyển khoản trực tiếp, nhập mã giao dịch ngân hàng để tránh ghi trùng. Với giao dịch do cư dân gửi, mở **Đối chiếu chuyển khoản** và so mã, ngày, người chuyển và số tiền với sao kê. Chọn **Đã đối chiếu và xác nhận** để ghi phiếu thu, hoặc **Từ chối** và nhập lý do để cư dân có thể sửa và gửi lại.
 
+### Hoàn tiền, hủy và điều chỉnh phiếu thu
+
+Trong **Lịch sử thu**, chọn một phiếu, bấm **Xử lý phiếu thu → Ghi xử lý**, rồi nhập lý do trước khi xác nhận.
+
+- **Hoàn tiền** ghi số tiền thực tế đã trả và ngày trả. Số tiền hoàn được trừ vào phần nộp trước còn sử dụng được, sau đó giảm phần cấn trừ trên khoản thu gốc. Báo cáo giảm tiền thu trong tháng hoàn.
+- **Hủy phiếu** đảo phiếu ghi sai về ngày thu ban đầu khi phiếu đủ điều kiện hủy. Giao dịch đã hoàn tiền hoặc có phần nộp trước đã dùng cho kỳ sau cần được kiểm tra riêng.
+- **Điều chỉnh cấn trừ** dùng số dương để chuyển tiền nộp trước của phiếu vào khoản thu gốc, dùng số âm để chuyển phần đã cấn trừ về tiền nộp trước. Thao tác này chỉ thay đổi công nợ và số dư của căn hộ.
+
+BlueMoon giữ phiếu gốc và lưu ngày, lý do, tài khoản ghi sổ cùng số tiền thay đổi của từng lần xử lý. Chọn một dòng để xem lý do hoặc bấm **Xuất CSV** để tải lịch sử xử lý của phiếu.
+
 ### Nhập và đối chiếu sao kê
 
 1. Mở **Tài chính → Sao kê ngân hàng → Nhập sao kê CSV**. Dùng tệp UTF-8, tối đa 5 MB và 2.000 giao dịch tiền vào trong mỗi lần nhập. Mã giao dịch lấy từ ngân hàng, ngày theo `YYYY-MM-DD`, số tiền là số nguyên VND. Giữ nguyên dòng tiêu đề dưới đây.
@@ -71,7 +81,7 @@ Quản trị viên và kế toán dùng **Tài chính → Thông báo thu phí**
 ## Cư dân
 
 - **Căn hộ của tôi** và **Cư dân trong hộ** hiện thông tin thuộc hộ của tài khoản đang đăng nhập.
-- **Bảng kê phải thu**, **Công nợ** và **Lịch sử thu** để theo dõi khoản cần nộp và khoản đã ghi nhận. Trong **Lịch sử thu**, cư dân cũng có thể xuất PDF hoặc in biên lai của căn mình.
+- **Bảng kê phải thu**, **Công nợ** và **Lịch sử thu** để theo dõi khoản cần nộp và khoản đã ghi nhận. Trong **Lịch sử thu**, chọn một phiếu để xem **Lịch sử xử lý**, xuất PDF hoặc in biên lai của căn mình.
 - **Thông báo thu phí** hiển thị thông báo kỳ thu, nhắc nợ và xác nhận đã nhận tiền của căn hộ. Bấm **Làm mới** để cập nhật. Dùng mã `PT-…` trong xác nhận để tìm và xuất biên lai tại **Lịch sử thu**.
 - Mở **Tài chính → Thanh toán** để xem các khoản tiện ích còn nợ, rồi chọn **Báo chuyển khoản**. Khi có nút **Xem mã QR**, quét bằng ứng dụng ngân hàng để điền số tiền còn nợ và nội dung của khoản đang xem. Kiểm tra tên người nhận, số tài khoản và số tiền trước khi chuyển.
 - Sau khi chuyển tiền, nhập tên người chuyển, ngày, số tiền và mã giao dịch do ngân hàng cấp. Mở **Chuyển khoản của căn hộ** để theo dõi kết quả. Công nợ giảm sau khi kế toán xác nhận. Nếu báo cáo bị từ chối, xem lý do trước khi gửi lại.
