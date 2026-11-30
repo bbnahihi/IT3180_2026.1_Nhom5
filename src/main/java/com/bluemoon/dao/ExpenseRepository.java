@@ -55,4 +55,29 @@ public final class ExpenseRepository {
             insert.executeUpdate();
         }
     }
+
+    public void updateExpense(Expense original, LocalDate date, String category, String description,
+                              BigDecimal amount) throws SQLException {
+        String sql = """
+                UPDATE expenses
+                SET expense_date = ?, category = ?, description = ?, amount = ?
+                WHERE id = ? AND expense_date = ? AND CAST(category AS BINARY) = CAST(? AS BINARY)
+                    AND CAST(description AS BINARY) = CAST(? AS BINARY) AND amount = ?
+                """;
+        try (Connection connection = database.openConnection();
+             PreparedStatement update = connection.prepareStatement(sql)) {
+            update.setDate(1, Date.valueOf(date));
+            update.setString(2, category);
+            update.setString(3, description);
+            update.setBigDecimal(4, amount);
+            update.setLong(5, original.id());
+            update.setDate(6, Date.valueOf(original.date()));
+            update.setString(7, original.category());
+            update.setString(8, original.description());
+            update.setBigDecimal(9, original.amount());
+            if (update.executeUpdate() == 0) {
+                throw new IllegalStateException("Khoản chi đã thay đổi. Chọn lại khoản chi để tiếp tục sửa.");
+            }
+        }
+    }
 }

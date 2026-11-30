@@ -27,6 +27,25 @@ public final class ExpenseService {
     public void record(AppUser user, LocalDate date, String category, String description, BigDecimal amount)
             throws SQLException {
         AccessRules.requireRole(user, Role.ACCOUNTANT);
+        var expense = validated(date, category, description, amount);
+        repository.recordExpense(expense.date(), expense.category(), expense.description(), expense.amount(), user.id());
+    }
+
+    public void update(AppUser user, Expense original, LocalDate date, String category, String description,
+                       BigDecimal amount) throws SQLException {
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
+        if (original == null || original.id() <= 0) throw new IllegalArgumentException("Chọn khoản chi cần sửa.");
+        var expense = validated(date, category, description, amount);
+        if (expense.date().equals(original.date()) && expense.category().equals(original.category())
+                && expense.description().equals(original.description()) && expense.amount().compareTo(original.amount()) == 0) {
+            return;
+        }
+        repository.updateExpense(original, expense.date(), expense.category(), expense.description(), expense.amount());
+    }
+
+    private record ExpenseInput(LocalDate date, String category, String description, BigDecimal amount) {}
+
+    private static ExpenseInput validated(LocalDate date, String category, String description, BigDecimal amount) {
         if (date == null || date.getYear() < 1000 || date.isAfter(LocalDate.now())) {
             throw new IllegalArgumentException("Ngày chi phải từ năm 1000 và không được lớn hơn ngày hiện tại.");
         }
@@ -42,6 +61,6 @@ public final class ExpenseService {
                 || amount.compareTo(MAX_AMOUNT) > 0) {
             throw new IllegalArgumentException("Số tiền chi phải là số nguyên VND dương, tối đa 15 chữ số.");
         }
-        repository.recordExpense(date, trimmedCategory, trimmedDescription, amount, user.id());
+        return new ExpenseInput(date, trimmedCategory, trimmedDescription, amount);
     }
 }

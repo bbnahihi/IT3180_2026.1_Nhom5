@@ -41,7 +41,10 @@ final class ExpenseView extends VBox {
         setPadding(new Insets(28, 32, 32, 32));
         getStyleClass().add("page");
         Button record = Ui.button("Ghi nhận chi", true);
-        record.setOnAction(event -> record());
+        record.setOnAction(event -> showExpenseForm(null));
+        Button edit = Ui.button("Sửa khoản chi", false);
+        edit.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
+        edit.setOnAction(event -> showExpenseForm(table.getSelectionModel().getSelectedItem()));
         Button refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> load());
         fromDate.setPromptText("Từ ngày");
@@ -51,8 +54,7 @@ final class ExpenseView extends VBox {
         toDate.getStyleClass().add("form-field");
         toDate.valueProperty().addListener((ignored, old, value) -> load());
         table.setPlaceholder(tableStatus);
-        table.setSelectionModel(null);
-        var toolbar = Ui.toolbar(fromDate, toDate, refresh, record);
+        var toolbar = Ui.toolbar(fromDate, toDate, refresh, edit, record);
         toolbar.disableProperty().bind(loading);
         getChildren().addAll(Ui.pageHeader("Sổ chi phí", "Kế toán ghi nhận và đối chiếu các khoản chi của tòa nhà."),
                 total, toolbar, table);
@@ -93,10 +95,11 @@ final class ExpenseView extends VBox {
         });
     }
 
-    private void record() {
+    private void showExpenseForm(Expense original) {
+        boolean editing = original != null;
         Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle("Ghi nhận khoản chi");
-        dialog.setHeaderText("Nhập thông tin khoản chi thực tế");
+        dialog.setTitle(editing ? "Sửa khoản chi" : "Ghi nhận khoản chi");
+        dialog.setHeaderText(editing ? "Cập nhật khoản chi đã ghi nhận" : "Nhập thông tin khoản chi thực tế");
         dialog.initOwner(getScene().getWindow());
         ButtonType save = new ButtonType("Lưu khoản chi", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
@@ -110,6 +113,12 @@ final class ExpenseView extends VBox {
         description.setWrapText(true);
         description.getStyleClass().add("form-field");
         TextField amount = Ui.textField("Số tiền VND");
+        if (editing) {
+            spentOn.setValue(original.date());
+            category.setText(original.category());
+            description.setText(original.description());
+            amount.setText(original.amount().toPlainString());
+        }
         GridPane form = new GridPane();
         form.setHgap(14);
         form.setVgap(12);
@@ -133,15 +142,23 @@ final class ExpenseView extends VBox {
             String expenseCategory = category.getText();
             String detail = description.getText();
             Ui.submitInBackground(dialog, save, "Đang lưu khoản chi…", () -> {
-                service.record(user, date, expenseCategory, detail, value);
+                if (editing) {
+                    service.update(user, original, date, expenseCategory, detail, value);
+                } else {
+                    service.record(user, date, expenseCategory, detail, value);
+                }
                 return null;
             }, ignored -> {}, failure -> {
-                        if (failure instanceof IllegalArgumentException) {
-                            Ui.info("Kiểm tra lại khoản chi", failure.getMessage());
-                        } else {
-                            Ui.error("Không ghi nhận được khoản chi", failure);
-                        }
-                    });
+                if (failure instanceof IllegalArgumentException) {
+                    Ui.info("Kiểm tra lại khoản chi", failure.getMessage());
+                } else if (editing && failure instanceof IllegalStateException) {
+                    Ui.info("Khoản chi đã thay đổi", failure.getMessage());
+                    dialog.close();
+                    load();
+                } else {
+                    Ui.error("Không lưu được khoản chi", failure);
+                }
+            });
         });
         if (dialog.showAndWait().filter(save::equals).isPresent()) load();
     }

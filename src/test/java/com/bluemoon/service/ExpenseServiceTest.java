@@ -30,6 +30,17 @@ class ExpenseServiceTest {
         assertThrows(SecurityException.class, () -> service.record(user, today, "Điện", "Hành lang", BigDecimal.ONE));
     }
 
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"ADMIN", "RESIDENT"})
+    void onlyAccountantsCanCorrectAnExpense(Role role) {
+        var user = new AppUser(1, "user", "User", role);
+        var original = new com.bluemoon.model.Expense(1, today, "Điện", "Hành lang", BigDecimal.ONE, "QA");
+        assertThrows(SecurityException.class, () -> service.update(user, original, today,
+                "Điện", "Chiếu sáng hành lang", BigDecimal.TEN));
+        assertThrows(SQLException.class, () -> service.update(accountant, original, today,
+                "Điện", "Chiếu sáng hành lang", BigDecimal.TEN));
+    }
+
     @Test
     void signedOutUsersCannotRecordOrReviewExpenses() {
         assertThrows(SecurityException.class, () -> service.list(null));
