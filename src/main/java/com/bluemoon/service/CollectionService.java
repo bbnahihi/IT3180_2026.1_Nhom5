@@ -38,8 +38,13 @@ public final class CollectionService {
 
     public List<HouseholdDebt> debts(AppUser user, long periodId, Integer floorFrom, Integer floorTo,
                                      ChargeStatus status) throws SQLException {
+        return debts(user, periodId, floorFrom, floorTo, status, "");
+    }
+
+    public List<HouseholdDebt> debts(AppUser user, Long periodId, Integer floorFrom, Integer floorTo,
+                                     ChargeStatus status, String apartmentSearch) throws SQLException {
         AccessRules.requireSignedIn(user);
-        if (periodId <= 0) throw new IllegalArgumentException("Chọn kỳ thu cần xem.");
+        if (periodId != null && periodId <= 0) throw new IllegalArgumentException("Chọn kỳ thu cần xem.");
         if ((floorFrom != null && (floorFrom < 1 || floorFrom > 30))
                 || (floorTo != null && (floorTo < 1 || floorTo > 30))
                 || (floorFrom != null && floorTo != null && floorFrom > floorTo)) {
@@ -47,7 +52,9 @@ public final class CollectionService {
         }
         Long apartmentId = user.role() == Role.RESIDENT ? user.apartmentId() : null;
         if (user.role() == Role.RESIDENT && apartmentId == null) return List.of();
+        String search = apartmentSearch == null ? "" : apartmentSearch.strip().toUpperCase(java.util.Locale.ROOT);
         return repository.listHouseholdDebts(periodId, apartmentId).stream()
+                .filter(debt -> debt.apartmentCode().toUpperCase(java.util.Locale.ROOT).contains(search))
                 .filter(debt -> floorFrom == null || debt.floor() >= floorFrom)
                 .filter(debt -> floorTo == null || debt.floor() <= floorTo)
                 .filter(debt -> status == null || debt.status() == status)

@@ -1236,7 +1236,7 @@ public final class AppRepository {
         return listHouseholdDebts(periodId, null);
     }
 
-    public List<HouseholdDebt> listHouseholdDebts(long periodId, Long apartmentId) throws SQLException {
+    public List<HouseholdDebt> listHouseholdDebts(Long periodId, Long apartmentId) throws SQLException {
         String sql = """
                 WITH charge_activity AS (
                     SELECT charge_id, SUM(paid) AS paid, MAX(CASE WHEN paid > 0 THEN last_paid END) AS last_paid
@@ -1253,27 +1253,30 @@ public final class AppRepository {
                 ), debts AS (
                     SELECT COALESCE(MAX(c.apartment_code_snapshot), MAX(a.code)) AS code,
                            COALESCE(MAX(c.household_name_snapshot), MAX(a.household_name)) AS household_name,
+                           bp.period_year, bp.period_month, bp.due_date,
                            MAX(a.area_m2) AS area_m2, MAX(COALESCE(r.resident_count, 0)) AS resident_count,
                            SUM(c.amount) AS total_due, SUM(COALESCE(p.paid, 0)) AS paid,
                            MAX(COALESCE(cr.credit_balance, 0)) AS credit_balance, MAX(p.last_paid) AS last_paid
                     FROM charges c
+                    JOIN billing_periods bp ON bp.id = c.billing_period_id
                     JOIN apartments a ON a.id = c.apartment_id
                     LEFT JOIN charge_activity p ON p.charge_id = c.id
                     LEFT JOIN credit_balances cr ON cr.apartment_id = a.id
                     LEFT JOIN resident_counts r ON r.apartment_id = a.id
-                    WHERE c.billing_period_id = ? AND (? IS NULL OR a.id = ?)
-                    GROUP BY a.id
+                    WHERE (? IS NULL OR bp.id = ?) AND (? IS NULL OR a.id = ?)
+                    GROUP BY bp.id, bp.period_year, bp.period_month, bp.due_date, a.id
                 )
                 SELECT debts.*, CASE WHEN code REGEXP '^[A-Z][0-9]{3,4}$'
                                      THEN CAST(SUBSTRING(code, 2, CHAR_LENGTH(code) - 3) AS UNSIGNED)
                                      ELSE 0 END AS floor
-                FROM debts ORDER BY code
+                FROM debts ORDER BY period_year DESC, period_month DESC, code
                 """.formatted(EFFECTIVE_ALLOCATION);
         List<HouseholdDebt> debts = new ArrayList<>();
         try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
-            query.setLong(1, periodId);
-            query.setObject(2, apartmentId, java.sql.Types.BIGINT);
+            query.setObject(1, periodId, java.sql.Types.BIGINT);
+            query.setObject(2, periodId, java.sql.Types.BIGINT);
             query.setObject(3, apartmentId, java.sql.Types.BIGINT);
+            query.setObject(4, apartmentId, java.sql.Types.BIGINT);
             try (ResultSet result = query.executeQuery()) {
                 while (result.next()) {
                     BigDecimal totalDue = result.getBigDecimal("total_due");
@@ -1282,8 +1285,9 @@ public final class AppRepository {
                     debts.add(new HouseholdDebt(result.getString("code"), result.getString("household_name"),
                             result.getInt("floor"), result.getBigDecimal("area_m2"), result.getInt("resident_count"),
                             totalDue, paid, totalDue.subtract(paid), result.getBigDecimal("credit_balance"),
-                            BillingRules.status(totalDue, paid),
-                            lastPaid == null ? null : lastPaid.toLocalDateTime()));
+                            BillingRules.status(totalDue, paid), lastPaid == null ? null : lastPaid.toLocalDateTime(),
+                            "%02d/%d".formatted(result.getInt("period_month"), result.getInt("period_year")),
+                            result.getObject("due_date", LocalDate.class)));
                 }
             }
         }

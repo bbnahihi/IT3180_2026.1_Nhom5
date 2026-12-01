@@ -131,7 +131,11 @@ public final class Domain {
     public record HouseholdDebt(String apartmentCode, String householdName, int floor, BigDecimal areaM2,
                                 int residentCount, BigDecimal totalDue, BigDecimal paid, BigDecimal balance,
                                 BigDecimal creditBalance,
-                                ChargeStatus status, LocalDateTime lastPaidAt) {}
+                                ChargeStatus status, LocalDateTime lastPaidAt, String period, LocalDate dueDate) {
+        public boolean isOverdue(LocalDate date, int months) {
+            return balance.signum() > 0 && dueDate.plusMonths(months).isBefore(date);
+        }
+    }
 
     public record DashboardSummary(String period, BigDecimal totalAmount, BigDecimal paidAmount,
                                    BigDecimal balance, int apartmentCount, int paidCharges,

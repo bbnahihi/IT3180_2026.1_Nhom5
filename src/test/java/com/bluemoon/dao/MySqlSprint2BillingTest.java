@@ -255,6 +255,32 @@ class MySqlSprint2BillingTest {
     }
 
     @Test
+    void findsDebtByApartmentAndPeriodAndExcludesSettledRowsFromOverdueDebt() throws Exception {
+        long apartment = addApartment(TEST_APARTMENT);
+        var period = issue(YearMonth.of(2099, 9));
+        var accountant = repository.findLoginCredential("le.thu.ngan").user();
+        var cutoff = period.dueDate().plusMonths(3);
+        var matches = collections.debts(accountant, null, null, null, null, " q3001 ");
+        assertEquals(1, matches.size());
+        var debt = matches.getFirst();
+        assertEquals(period.label(), debt.period());
+        assertFalse(debt.isOverdue(cutoff, 3));
+        assertTrue(debt.isOverdue(cutoff.plusDays(1), 3));
+        var otherResident = new AppUser(0, "qa-other", "QA", Role.RESIDENT, addApartment("Q3002"));
+        assertTrue(collections.debts(otherResident, null, null, null, null, TEST_APARTMENT).isEmpty());
+
+        for (var charge : collections.chargesForApartment(accountant, period.id(), apartment)) {
+            if (charge.balance().signum() <= 0) continue;
+            collections.recordPayment(accountant, charge.id(), charge.balance(), "QA", java.time.LocalDate.now(),
+                    com.bluemoon.model.Domain.PaymentMethod.CASH, "QA-DEBT-" + charge.id(), null);
+        }
+        var paid = collections.debts(accountant, period.id(), null, null, ChargeStatus.PAID, TEST_APARTMENT).getFirst();
+        assertEquals(0, paid.balance().signum());
+        assertEquals(0, paid.totalDue().compareTo(paid.paid()));
+        assertFalse(paid.isOverdue(cutoff.plusDays(1), 3));
+    }
+
+    @Test
     void checksTheConfirmedBalanceBeforePostingAnOverpayment() throws Exception {
         addApartment(TEST_APARTMENT);
         var period = issue(YearMonth.of(2099, 6));
@@ -363,7 +389,8 @@ class MySqlSprint2BillingTest {
                             + "AND pm.reference = 'QA-BALANCE-CONFIRM'", id);
                     delete(connection, "DELETE pm FROM payments pm JOIN charges c ON c.id = pm.charge_id "
                             + "WHERE c.billing_period_id = ? "
-                            + "AND pm.reference IN ('QA-R04-IDENTITY', 'QA-BALANCE-INITIAL', 'QA-BALANCE-CONFIRM')", id);
+                            + "AND (pm.reference IN ('QA-R04-IDENTITY', 'QA-BALANCE-INITIAL', 'QA-BALANCE-CONFIRM') "
+                            + "OR pm.reference LIKE 'QA-DEBT-%')", id);
                     delete(connection, "DELETE FROM charges WHERE billing_period_id = ?", id);
                     delete(connection, "DELETE FROM billing_periods WHERE id = ?", id);
                 }
