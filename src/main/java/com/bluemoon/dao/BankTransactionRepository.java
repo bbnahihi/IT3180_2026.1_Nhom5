@@ -3,6 +3,7 @@ package com.bluemoon.dao;
 import com.bluemoon.config.Database;
 import com.bluemoon.model.BankTransaction;
 import com.bluemoon.model.BankTransaction.Input;
+import com.bluemoon.model.BankVariance;
 import com.bluemoon.model.Domain.PaymentMethod;
 
 import java.math.BigDecimal;
@@ -10,8 +11,13 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -34,6 +40,96 @@ public final class BankTransactionRepository {
             while (result.next()) rows.add(read(result));
         }
         return rows;
+    }
+
+    public BankVariance variance(YearMonth month) throws SQLException {
+        try (var connection = database.openConnection()) {
+            // Import and matching may commit between reads, so compare one consistent snapshot.
+            connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+            connection.setReadOnly(true);
+            connection.setAutoCommit(false);
+            var result = readVariance(connection, month);
+            connection.commit();
+            return result;
+        }
+    }
+
+    static BankVariance readVariance(Connection connection, YearMonth month) throws SQLException {
+        LocalDate start = month.atDay(1);
+        LocalDate end = start.plusMonths(1);
+        var receipts = new HashMap<Long, BankVariance.Item>();
+        try (var query = connection.prepareStatement("""
+                SELECT p.id, p.reference, p.paid_at, p.amount
+                FROM payments p
+                WHERE p.method = 'BANK_TRANSFER' AND p.paid_at >= ? AND p.paid_at < ?
+                  AND NOT EXISTS (SELECT 1 FROM payment_corrections c WHERE c.payment_id = p.id AND c.kind = 'VOID')
+                """)) {
+            query.setTimestamp(1, Timestamp.valueOf(start.atStartOfDay()));
+            query.setTimestamp(2, Timestamp.valueOf(end.atStartOfDay()));
+            try (var result = query.executeQuery()) {
+                while (result.next()) {
+                    var item = varianceItem(result, BankVariance.Source.RECEIPT,
+                            result.getTimestamp("paid_at").toLocalDateTime().toLocalDate(), null);
+                    receipts.put(item.id(), item);
+                }
+            }
+        }
+        int importedCount = 0;
+        BigDecimal importedTotal = BigDecimal.ZERO;
+        var matchedReceipts = new HashSet<Long>();
+        var exceptions = new ArrayList<BankVariance.Item>();
+        try (var query = connection.prepareStatement("""
+                SELECT id, reference, booked_on, amount, payment_id FROM bank_transactions
+                WHERE booked_on >= ? AND booked_on < ?
+                """)) {
+            query.setObject(1, start);
+            query.setObject(2, end);
+            try (var result = query.executeQuery()) {
+                while (result.next()) {
+                    Long paymentId = result.getObject("payment_id", Long.class);
+                    var item = varianceItem(result, BankVariance.Source.STATEMENT,
+                            result.getObject("booked_on", LocalDate.class), paymentId);
+                    importedCount++;
+                    importedTotal = importedTotal.add(item.amount());
+                    var receipt = receipts.get(paymentId);
+                    if (receipt != null && item.date().equals(receipt.date())
+                            && item.amount().compareTo(receipt.amount()) == 0) {
+                        matchedReceipts.add(paymentId);
+                    } else {
+                        exceptions.add(item);
+                    }
+                }
+            }
+        }
+        int recognizedCount = receipts.size();
+        BigDecimal recognizedTotal = receipts.values().stream().map(BankVariance.Item::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        receipts.values().stream().filter(item -> !matchedReceipts.contains(item.id())).forEach(exceptions::add);
+        try (var query = connection.prepareStatement("""
+                SELECT id, reference, received_on, amount FROM contributions
+                WHERE method = 'BANK_TRANSFER' AND received_on >= ? AND received_on < ?
+                """)) {
+            query.setObject(1, start);
+            query.setObject(2, end);
+            try (var result = query.executeQuery()) {
+                while (result.next()) {
+                    var item = varianceItem(result, BankVariance.Source.CONTRIBUTION,
+                            result.getObject("received_on", LocalDate.class), null);
+                    recognizedCount++;
+                    recognizedTotal = recognizedTotal.add(item.amount());
+                    exceptions.add(item);
+                }
+            }
+        }
+        exceptions.sort(Comparator.comparing(BankVariance.Item::source)
+                .thenComparing(BankVariance.Item::date).thenComparingLong(BankVariance.Item::id));
+        return new BankVariance(month, importedCount, importedTotal, recognizedCount, recognizedTotal, exceptions);
+    }
+
+    private static BankVariance.Item varianceItem(ResultSet result, BankVariance.Source source, LocalDate date,
+                                                  Long linkedReceiptId) throws SQLException {
+        return new BankVariance.Item(source, result.getLong("id"), result.getString("reference"),
+                date, result.getBigDecimal("amount"), linkedReceiptId);
     }
 
     public int importRows(List<Input> inputs, long accountantId) throws SQLException {

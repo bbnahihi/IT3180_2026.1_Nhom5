@@ -1,10 +1,13 @@
 package com.bluemoon.service;
 
+import com.bluemoon.model.Domain.AppUser;
+import com.bluemoon.model.Domain.Role;
 import org.junit.jupiter.api.Test;
 
 import java.io.StringReader;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -23,6 +26,16 @@ class BankStatementTest {
         assertEquals(new BigDecimal("125000"), input.amount());
         assertEquals("Nguyễn An", input.payer());
         assertEquals("BM123, phí điện\nĐã nhận", input.description());
+    }
+
+    @Test
+    void checksRoleAndMonthBeforeReadingVariance() {
+        var service = new BankReconciliationService(null);
+        var accountant = new AppUser(1, "accountant", "Accountant", Role.ACCOUNTANT);
+        var resident = new AppUser(2, "resident", "Resident", Role.RESIDENT);
+        assertThrows(SecurityException.class, () -> service.variance(resident, YearMonth.now()));
+        assertThrows(IllegalArgumentException.class, () -> service.variance(accountant, null));
+        assertThrows(IllegalArgumentException.class, () -> service.variance(accountant, YearMonth.now().plusMonths(1)));
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.bluemoon.service;
 import com.bluemoon.dao.BankTransactionRepository;
 import com.bluemoon.model.BankTransaction;
 import com.bluemoon.model.BankTransaction.Input;
+import com.bluemoon.model.BankVariance;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Role;
 
@@ -16,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -85,6 +87,14 @@ public final class BankReconciliationService {
             }
         }
         return repository.importRows(validated, user.id());
+    }
+
+    public BankVariance variance(AppUser user, YearMonth month) throws SQLException {
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
+        if (month == null || month.isBefore(YearMonth.of(1970, 1)) || month.isAfter(YearMonth.now())) {
+            throw new IllegalArgumentException("Hãy chọn tháng hợp lệ để kiểm tra chênh lệch.");
+        }
+        return repository.variance(month);
     }
 
     public long match(AppUser user, long transactionId, long chargeId, BigDecimal expectedBalance) throws SQLException {
