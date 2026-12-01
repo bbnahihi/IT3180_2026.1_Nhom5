@@ -2,6 +2,7 @@ package com.bluemoon.model;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -9,7 +10,22 @@ import java.util.Optional;
  * selected billing period, so a month-specific cash sum is never compared with a billing-period ratio.
  */
 public record MonthlyFinanceReport(BigDecimal cashReceived, BigDecimal expenses, BigDecimal contributions,
-                                   BigDecimal due, BigDecimal recovered) {
+                                   BigDecimal due, BigDecimal recovered, List<Detail> details) {
+    public MonthlyFinanceReport {
+        details = List.copyOf(details);
+    }
+
+    public MonthlyFinanceReport(BigDecimal cashReceived, BigDecimal expenses, BigDecimal contributions,
+                                BigDecimal due, BigDecimal recovered) {
+        this(cashReceived, expenses, contributions, due, recovered, List.of());
+    }
+
+    public record Detail(String group, String name, BigDecimal received, BigDecimal spent,
+                         BigDecimal due, BigDecimal recovered) {
+        public BigDecimal outstanding() {
+            return due == null ? null : due.subtract(recovered);
+        }
+    }
 
     public BigDecimal cashReceived() {
         return cashReceived.add(contributions);

@@ -1437,11 +1437,20 @@ public final class AppRepository {
         }
     }
 
-    public BigDecimal paymentCashForMonth(YearMonth month) throws SQLException {
+    public java.util.Map<String, BigDecimal> paymentCashByFeeForMonth(YearMonth month) throws SQLException {
         String sql = """
-                SELECT COALESCE((SELECT SUM(amount) FROM payments WHERE paid_at >= ? AND paid_at < ?), 0)
-                     + COALESCE((SELECT SUM(cash_delta) FROM payment_corrections
-                                 WHERE effective_date >= ? AND effective_date < ?), 0)
+                SELECT f.name, SUM(activity.amount) AS received
+                FROM (
+                    SELECT charge_id, amount FROM payments WHERE paid_at >= ? AND paid_at < ?
+                    UNION ALL
+                    SELECT p.charge_id, pc.cash_delta FROM payment_corrections pc
+                    JOIN payments p ON p.id = pc.payment_id
+                    WHERE pc.effective_date >= ? AND pc.effective_date < ? AND pc.cash_delta <> 0
+                ) activity
+                JOIN charges c ON c.id = activity.charge_id
+                JOIN fee_types f ON f.id = c.fee_type_id
+                GROUP BY f.name
+                ORDER BY f.name
                 """;
         try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
             LocalDate start = month.atDay(1);
@@ -1451,8 +1460,9 @@ public final class AppRepository {
             query.setObject(3, start);
             query.setObject(4, end);
             try (ResultSet result = query.executeQuery()) {
-                result.next();
-                return result.getBigDecimal(1);
+                var cashByFee = new java.util.LinkedHashMap<String, BigDecimal>();
+                while (result.next()) cashByFee.put(result.getString("name"), result.getBigDecimal("received"));
+                return cashByFee;
             }
         }
     }

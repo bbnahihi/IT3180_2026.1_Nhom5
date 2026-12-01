@@ -66,6 +66,14 @@ class MonthlyFinanceReportTest {
         assertEquals(vnd(500_000), report.recovered());
         assertEquals(vnd(500_000), report.outstanding());
         assertEquals(new BigDecimal("50.00"), report.recoveryPercent().orElseThrow());
+        var details = report.details();
+        assertEquals(List.of("Phí quản lý", "Quỹ chung", "Điện", "Phí quản lý"),
+                details.stream().map(MonthlyFinanceReport.Detail::name).toList());
+        assertEquals(vnd(700_000), details.get(0).received());
+        assertEquals(vnd(50_000), details.get(1).received());
+        assertEquals(vnd(20_000), details.get(2).spent());
+        assertEquals(vnd(1_000_000), details.get(3).due());
+        assertEquals(vnd(500_000), details.get(3).outstanding());
     }
 
     @Test

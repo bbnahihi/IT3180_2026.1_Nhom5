@@ -86,6 +86,29 @@ class MonthlyReportExportTest {
     }
 
     @Test
+    void exportsDetailValuesAndKeepsLaterRowsVisibleInPdf(@TempDir Path dir) throws Exception {
+        var details = java.util.stream.IntStream.rangeClosed(1, 42)
+                .mapToObj(index -> new MonthlyFinanceReport.Detail("Chi phí", "Hạng mục " + index,
+                        null, vnd(index), null, null)).toList();
+        var report = new MonthlyFinanceReport(vnd(0), vnd(903), vnd(0), vnd(0), vnd(0), details);
+        Path workbookFile = dir.resolve("details.xlsx");
+        Path pdf = dir.resolve("details.pdf");
+        MonthlyReportExporter.writeWorkbook(workbookFile, NOVEMBER, report);
+        MonthlyReportExporter.writeMonthlyPdf(pdf, NOVEMBER, report);
+        try (Workbook workbook = WorkbookFactory.create(workbookFile.toFile())) {
+            Sheet sheet = workbook.getSheet("Chi tiết theo loại khoản");
+            assertEquals("Hạng mục 42", sheet.getRow(42).getCell(1).getStringCellValue());
+            assertEquals(42, sheet.getRow(42).getCell(3).getNumericCellValue());
+        }
+        try (PDDocument document = Loader.loadPDF(pdf.toFile())) {
+            assertTrue(document.getNumberOfPages() > 1);
+            String text = new PDFTextStripper().getText(document);
+            assertTrue(text.contains("Hạng mục 42"));
+            assertTrue(text.contains("Chi phí: 42"));
+        }
+    }
+
+    @Test
     void annualPdfListsEveryMonthWithoutClaimingASignatureOrSeal(@TempDir Path dir) throws Exception {
         Path file = dir.resolve("bao-cao-nam-2026.pdf");
         MonthlyReportExporter.writeAnnualPdf(file, 2026, List.of(

@@ -121,6 +121,23 @@ final class MonthlyReportExporter {
                     + "Đã thu hồi của kỳ tính trên các khoản phải thu của kỳ nên không cộng lại vào số liệu tháng.");
             sheet.setColumnWidth(0, 9000);
             sheet.setColumnWidth(1, 6000);
+            if (!report.details().isEmpty()) {
+                Sheet details = workbook.createSheet("Chi tiết theo loại khoản");
+                row(details.createRow(0), "Nhóm", "Loại khoản", "Tiền thu (VND)", "Chi phí (VND)",
+                        "Phải thu (VND)", "Đã thu hồi (VND)", "Còn nợ (VND)");
+                details.setColumnWidth(1, 11000);
+                for (int column = 2; column <= 6; column++) details.setColumnWidth(column, 5200);
+                int index = 1;
+                for (var detail : report.details()) {
+                    Row entry = details.createRow(index++);
+                    row(entry, detail.group(), detail.name());
+                    BigDecimal[] values = {detail.received(), detail.spent(), detail.due(), detail.recovered(),
+                            detail.outstanding()};
+                    for (int column = 0; column < values.length; column++) {
+                        if (values[column] != null) entry.createCell(column + 2).setCellValue(values[column].doubleValue());
+                    }
+                }
+            }
             try (var output = Files.newOutputStream(target)) {
                 workbook.write(output);
             }
@@ -131,6 +148,18 @@ final class MonthlyReportExporter {
         List<String[]> rows = new ArrayList<>();
         for (Item item : ITEMS) rows.add(new String[]{item.label(), money(item.amount().apply(report))});
         rows.add(new String[]{"Tỷ lệ thu hồi", recovery(report)});
+        if (!report.details().isEmpty()) rows.add(new String[]{"CHI TIẾT THEO LOẠI KHOẢN (VND)"});
+        for (var detail : report.details()) {
+            rows.add(new String[]{detail.group() + " · " + detail.name()});
+            if (detail.received() != null) {
+                rows.add(new String[]{"Tiền thu: " + money(detail.received())});
+            } else if (detail.spent() != null) {
+                rows.add(new String[]{"Chi phí: " + money(detail.spent())});
+            } else {
+                rows.add(new String[]{"Phải thu: " + money(detail.due()) + "   Đã thu hồi: "
+                        + money(detail.recovered()) + "   Còn nợ: " + money(detail.outstanding())});
+            }
+        }
         writePdf(target, "BÁO CÁO THU – CHI – CÔNG NỢ THÁNG " + label(month), rows,
                 new float[]{RIGHT}, null);
     }
@@ -176,29 +205,57 @@ final class MonthlyReportExporter {
         try (PDDocument document = new PDDocument();
              InputStream fontFile = font()) {
             PDFont font = PDType0Font.load(document, fontFile);
-            PDPage page = new PDPage(PDRectangle.A4);
-            document.addPage(page);
-            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
-                float y = page.getMediaBox().getHeight() - 50;
-                write(content, font, 14, LEFT, y, title);
-                for (String[] row : rows) {
-                    y -= 18;
-                    write(content, font, 9, LEFT, y, row[0]);
-                    for (int index = 1; index < row.length; index++) {
-                        float width = font.getStringWidth(row[index]) / 1000 * 9;
-                        // Keep a long value inside the page even when it starts left of the previous column.
-                        float x = Math.max(LEFT + 30, rightEdges[index - 1] - width);
-                        write(content, font, 9, x, y, row[index]);
-                    }
+            List<String[]> lines = new ArrayList<>();
+            for (String[] row : rows) {
+                if (row.length == 1) {
+                    addTextLines(lines, font, row[0]);
+                } else {
+                    lines.add(row);
                 }
-                if (footer != null) {
-                    for (String line : footer.split("\n")) {
-                        y -= 22;
-                        write(content, font, 9, LEFT, y, line);
+            }
+            if (footer != null) {
+                for (String line : footer.split("\n")) addTextLines(lines, font, line);
+            }
+            float top = PDRectangle.A4.getHeight() - 50;
+            int linesPerPage = (int) ((top - 50) / 18);
+            for (int start = 0; start < Math.max(1, lines.size()); start += linesPerPage) {
+                PDPage page = new PDPage(PDRectangle.A4);
+                document.addPage(page);
+                try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                    write(content, font, 14, LEFT, top, title);
+                    int end = Math.min(start + linesPerPage, lines.size());
+                    for (int line = start; line < end; line++) {
+                        String[] row = lines.get(line);
+                        float y = top - 18 * (line - start + 1);
+                        write(content, font, 9, LEFT, y, row[0]);
+                        for (int index = 1; index < row.length; index++) {
+                            float width = font.getStringWidth(row[index]) / 1000 * 9;
+                            float x = Math.max(LEFT + 30, rightEdges[index - 1] - width);
+                            write(content, font, 9, x, y, row[index]);
+                        }
                     }
                 }
             }
             document.save(target.toFile());
+        } catch (IllegalArgumentException exception) {
+            throw new IOException("Báo cáo có ký tự mà phông chữ PDF không hỗ trợ.", exception);
+        }
+    }
+
+    private static void addTextLines(List<String[]> lines, PDFont font, String text) throws IOException {
+        String remaining = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFC)
+                .replaceAll("(?U)\\s+", " ").strip();
+        while (!remaining.isEmpty()) {
+            int end = remaining.length();
+            while (font.getStringWidth(remaining.substring(0, end)) * 9 / 1000 > RIGHT - LEFT) {
+                end = remaining.offsetByCodePoints(end, -1);
+            }
+            if (end < remaining.length()) {
+                int space = remaining.lastIndexOf(' ', end);
+                if (space > 0) end = space;
+            }
+            lines.add(new String[]{remaining.substring(0, end)});
+            remaining = remaining.substring(end).stripLeading();
         }
     }
 

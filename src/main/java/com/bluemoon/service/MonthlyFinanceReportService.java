@@ -14,7 +14,10 @@ import com.bluemoon.model.MonthlyFinanceReport;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 public final class MonthlyFinanceReportService {
     private final AppRepository repository;
@@ -37,29 +40,49 @@ public final class MonthlyFinanceReportService {
                 .filter(item -> item.year() == month.getYear() && item.month() == month.getMonthValue())
                 .findFirst().orElse(null);
         List<ChargeSummary> charges = period == null ? List.of() : repository.listCharges(period.id(), "");
-        return summarize(month, charges, repository.paymentCashForMonth(month), repository.listContributions(),
+        return summarize(month, charges, repository.paymentCashByFeeForMonth(month), repository.listContributions(),
                 expenses.listExpenses());
     }
 
     static MonthlyFinanceReport summarize(YearMonth month, List<ChargeSummary> charges,
                                           List<PaymentRecord> payments, List<ContributionRecord> contributions,
                                           List<Expense> expenses) {
-        BigDecimal cash = payments.stream()
-                .filter(payment -> YearMonth.from(payment.paidAt()).equals(month))
-                .map(PaymentRecord::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return summarize(month, charges, cash, contributions, expenses);
+        Map<String, BigDecimal> cashByFee = new TreeMap<>();
+        payments.stream().filter(payment -> YearMonth.from(payment.paidAt()).equals(month))
+                .forEach(payment -> cashByFee.merge(payment.feeName(), payment.amount(), BigDecimal::add));
+        return summarize(month, charges, cashByFee, contributions, expenses);
     }
 
-    private static MonthlyFinanceReport summarize(YearMonth month, List<ChargeSummary> charges, BigDecimal cash,
+    private static MonthlyFinanceReport summarize(YearMonth month, List<ChargeSummary> charges,
+                                                  Map<String, BigDecimal> cashByFee,
                                                   List<ContributionRecord> contributions, List<Expense> expenses) {
-        BigDecimal due = charges.stream().map(ChargeSummary::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal recovered = charges.stream().map(ChargeSummary::paid).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal receivedContributions = contributions.stream()
-                .filter(record -> YearMonth.from(record.receivedOn()).equals(month))
-                .map(ContributionRecord::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal spent = expenses.stream()
-                .filter(expense -> YearMonth.from(expense.date()).equals(month))
-                .map(Expense::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new MonthlyFinanceReport(cash, spent, receivedContributions, due, recovered);
+        Map<String, BigDecimal> contributionsByFund = new TreeMap<>();
+        contributions.stream().filter(record -> YearMonth.from(record.receivedOn()).equals(month))
+                .forEach(record -> contributionsByFund.merge(record.feeName(), record.amount(), BigDecimal::add));
+        Map<String, BigDecimal> expensesByCategory = new TreeMap<>();
+        expenses.stream().filter(expense -> YearMonth.from(expense.date()).equals(month))
+                .forEach(expense -> expensesByCategory.merge(expense.category(), expense.amount(), BigDecimal::add));
+        Map<String, BigDecimal> dueByFee = new TreeMap<>();
+        Map<String, BigDecimal> recoveredByFee = new TreeMap<>();
+        for (ChargeSummary charge : charges) {
+            dueByFee.merge(charge.feeName(), charge.amount(), BigDecimal::add);
+            recoveredByFee.merge(charge.feeName(), charge.paid(), BigDecimal::add);
+        }
+
+        List<MonthlyFinanceReport.Detail> details = new ArrayList<>();
+        cashByFee.forEach((name, amount) -> details.add(new MonthlyFinanceReport.Detail(
+                "Thu phí", name, amount, null, null, null)));
+        contributionsByFund.forEach((name, amount) -> details.add(new MonthlyFinanceReport.Detail(
+                "Đóng góp", name, amount, null, null, null)));
+        expensesByCategory.forEach((name, amount) -> details.add(new MonthlyFinanceReport.Detail(
+                "Chi phí", name, null, amount, null, null)));
+        dueByFee.forEach((name, amount) -> details.add(new MonthlyFinanceReport.Detail(
+                "Công nợ", name, null, null, amount, recoveredByFee.get(name))));
+        return new MonthlyFinanceReport(total(cashByFee), total(expensesByCategory), total(contributionsByFund),
+                total(dueByFee), total(recoveredByFee), details);
+    }
+
+    private static BigDecimal total(Map<String, BigDecimal> amounts) {
+        return amounts.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

@@ -128,6 +128,7 @@ final class MonthlyReportView extends VBox {
                                     report.outstanding().signum() > 0 ? "summary-warn" : "")),
                     recovery(report, selected),
                     chart(report),
+                    details(report),
                     Ui.label("Tiền thu là tiền thực nhận trong tháng (phiếu thu và đóng góp); khoản nộp trước"
                             + " chỉ tính một lần khi nhận. Đã thu hồi của kỳ gồm tiền áp dụng cho khoản phải thu"
                             + " và phần nộp trước được dùng sau, nên không cộng lại vào tiền thu tháng.", "muted"));
@@ -190,6 +191,34 @@ final class MonthlyReportView extends VBox {
         VBox box = new VBox(10, Ui.label("Thu – chi trong tháng (VND)", "section-title"), chart);
         box.getStyleClass().add("surface");
         return box;
+    }
+
+    private static VBox details(MonthlyFinanceReport report) {
+        var table = new javafx.scene.control.TableView<MonthlyFinanceReport.Detail>();
+        table.setPlaceholder(new Label("Tháng này chưa có dữ liệu chi tiết."));
+        table.setColumnResizePolicy(javafx.scene.control.TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setPrefHeight(70 + 28 * Math.min(9, report.details().size()));
+        table.getColumns().add(detailColumn("Nhóm", MonthlyFinanceReport.Detail::group));
+        table.getColumns().add(detailColumn("Loại khoản", MonthlyFinanceReport.Detail::name));
+        table.getColumns().add(detailColumn("Tiền thu", row -> detailAmount(row.received())));
+        table.getColumns().add(detailColumn("Chi phí", row -> detailAmount(row.spent())));
+        table.getColumns().add(detailColumn("Phải thu", row -> detailAmount(row.due())));
+        table.getColumns().add(detailColumn("Đã thu hồi", row -> detailAmount(row.recovered())));
+        table.getColumns().add(detailColumn("Còn nợ", row -> detailAmount(row.outstanding())));
+        table.getItems().setAll(report.details());
+        return new VBox(10, Ui.label("Chi tiết theo loại khoản", "section-title"), table);
+    }
+
+    private static javafx.scene.control.TableColumn<MonthlyFinanceReport.Detail, String> detailColumn(
+            String title, java.util.function.Function<MonthlyFinanceReport.Detail, String> value) {
+        var column = new javafx.scene.control.TableColumn<MonthlyFinanceReport.Detail, String>(title);
+        column.setCellValueFactory(cell -> new javafx.beans.property.ReadOnlyStringWrapper(value.apply(cell.getValue())));
+        column.setSortable(false);
+        return column;
+    }
+
+    private static String detailAmount(BigDecimal amount) {
+        return amount == null ? "—" : Ui.money(amount);
     }
 
     private static void style(XYChart.Data<String, Number> bar, String fill) {
