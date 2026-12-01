@@ -58,7 +58,12 @@ public final class Domain {
 
     public record Apartment(Long id, String code, String householdCode, BigDecimal areaM2,
                             String householdName, String contactPhone, LocalDate moveInDate,
-                            OccupancyStatus occupancyStatus, boolean active) {
+                            OccupancyStatus occupancyStatus, boolean active, LocalDate householdMoveInDate) {
+        public Apartment(Long id, String code, String householdCode, BigDecimal areaM2, String householdName,
+                         String contactPhone, LocalDate moveInDate, OccupancyStatus occupancyStatus, boolean active) {
+            this(id, code, householdCode, areaM2, householdName, contactPhone, moveInDate, occupancyStatus, active, null);
+        }
+
         public int floor() {
             if (code == null || !code.matches("[A-Z][0-9]{3,4}")) return 0;
             String digits = code.substring(1);
@@ -70,7 +75,7 @@ public final class Domain {
                            Gender gender, String nationalId, HouseholdRelationship relationship,
                            LocalDate moveInDate) {}
 
-    public record ResidentDirectoryEntry(Apartment apartment, Resident resident) {}
+    public record ResidentDirectoryEntry(Apartment apartment, Resident resident, ResidenceStatus residenceStatus) {}
 
     public record ResidenceChange(long id, long residentId, String residentName, String apartmentCode,
                                   ResidenceStatus status, LocalDate startDate, LocalDate endDate,
@@ -110,7 +115,7 @@ public final class Domain {
                                 String feeName, String period, CalculationBasis basis,
                                 BigDecimal quantity, BigDecimal unitPrice, BigDecimal amount,
                                 BigDecimal paid, BigDecimal balance, ChargeStatus status,
-                                LocalDate dueDate) {}
+                                LocalDate dueDate, LocalDate prorationDate) {}
 
     public record PaymentRecord(long id, String apartmentCode, String householdName,
                                 String feeName, String period, LocalDateTime paidAt,
@@ -120,6 +125,9 @@ public final class Domain {
 
     public record PaymentReceipt(BigDecimal received, BigDecimal applied, BigDecimal credit) {}
 
+    public record PaymentApplication(long receiptId, String reference, PaymentMethod method, LocalDateTime appliedAt,
+                                     BigDecimal appliedAmount, boolean fromCredit) {}
+
     public record ContributionRecord(long id, String apartmentCode, String householdName,
                                     String feeName, LocalDate receivedOn, BigDecimal amount,
                                     PaymentMethod method, String reference, String note,
@@ -127,6 +135,13 @@ public final class Domain {
 
     public record Contribution(long feeTypeId, long apartmentId, BigDecimal amount,
                                LocalDate receivedOn, PaymentMethod method, String reference, String note) {}
+
+    public record ContributionFund(long feeTypeId, String code, String name, boolean active,
+                                   LocalDate startDate, LocalDate endDate) {
+        public boolean legacy() {
+            return startDate == null;
+        }
+    }
 
     public record HouseholdDebt(String apartmentCode, String householdName, int floor, BigDecimal areaM2,
                                 int residentCount, BigDecimal totalDue, BigDecimal paid, BigDecimal balance,

@@ -66,7 +66,7 @@ final class ResidenceChangeView extends VBox {
         table.getColumns().add(column("Căn hộ", ResidenceChange::apartmentCode));
         table.getColumns().add(column("Trạng thái", change -> statusName(change.status())));
         table.getColumns().add(column("Từ ngày", change -> DATE.format(change.startDate())));
-        table.getColumns().add(column("Đến ngày", change -> change.endDate() == null ? "Đang hiệu lực" : DATE.format(change.endDate())));
+        table.getColumns().add(column("Đến ngày", change -> change.endDate() == null ? "Không xác định" : DATE.format(change.endDate())));
         table.getColumns().add(column("Lý do", ResidenceChange::reason));
         table.getColumns().add(column("Người ghi nhận", ResidenceChange::recordedBy));
     }
@@ -180,8 +180,9 @@ final class ResidenceChangeView extends VBox {
         dialog.showAndWait().filter(save::equals).ifPresent(ignored -> load());
     }
 
-    private static String statusName(ResidenceStatus status) {
+    static String statusName(ResidenceStatus status) {
         return switch (status) {
+            case null -> "Chưa ghi nhận";
             case PERMANENT_RESIDENCE -> "Thường trú";
             case TEMPORARY_RESIDENCE -> "Tạm trú";
             case TEMPORARY_ABSENCE -> "Tạm vắng";

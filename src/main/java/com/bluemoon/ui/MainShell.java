@@ -53,11 +53,13 @@ final class MainShell extends BorderPane {
         addNavigation("Tổng quan", () -> new DashboardView(services, user, () -> select("Kỳ thu")));
         addSection("Tài chính");
         switch (user.role()) {
-            case ADMIN -> {
+            case ADMIN -> addNavigation("Khoản thu", () -> new FeeView(services, user));
+            case ACCOUNTANT -> {
                 addNavigation("Khoản thu", () -> new FeeView(services, user));
+                addNavigation("Điện, nước, internet", () -> new UtilityView(services, user));
                 addNavigation("Kỳ thu", () -> new BillingView(services, user, this::showCharges));
+                addNavigation("Thu nợ", () -> new ChargesView(services, user, true));
             }
-            case ACCOUNTANT -> addNavigation("Thu nợ", () -> new ChargesView(services, user, true));
             case RESIDENT -> addNavigation("Thanh toán", () -> new ChargesView(services, user, true));
         }
         addNavigation("Công nợ", () -> new DebtView(services, user));
@@ -83,7 +85,6 @@ final class MainShell extends BorderPane {
             addNavigation("Biến động cư trú", () -> new ResidenceChangeView(services, user));
             addSection("Vận hành");
             addNavigation("Phương tiện", () -> new VehicleView(services, user));
-            addNavigation("Điện, nước, internet", () -> new UtilityView(services, user));
             addNavigation("Yêu cầu cư dân", () -> new ResidentRequestView(services, user));
             addSection("Quản trị");
             addNavigation("Tài khoản", () -> new AccountView(services, user));

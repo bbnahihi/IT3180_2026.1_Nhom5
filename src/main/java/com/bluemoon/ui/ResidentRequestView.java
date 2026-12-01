@@ -68,9 +68,12 @@ final class ResidentRequestView extends VBox {
         });
         Button refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> load());
-        Button add = Ui.button(user.role() == Role.RESIDENT ? "Gửi yêu cầu" : "Tiếp nhận yêu cầu", true);
-        add.setOnAction(event -> edit(null));
-        var toolbar = Ui.toolbar(search, find, clear, statusFilter, refresh, add);
+        var toolbar = Ui.toolbar(search, find, clear, statusFilter, refresh);
+        if (user.role() == Role.ADMIN || user.role() == Role.RESIDENT) {
+            Button add = Ui.button(user.role() == Role.RESIDENT ? "Gửi yêu cầu" : "Tiếp nhận yêu cầu", true);
+            add.setOnAction(event -> edit(null));
+            toolbar.getChildren().add(add);
+        }
         toolbar.disableProperty().bind(busy);
         tableStatus.setWrapText(true);
         actionStatus.visibleProperty().bind(actionStatus.textProperty().isNotEmpty());
@@ -87,18 +90,22 @@ final class ResidentRequestView extends VBox {
         table.getColumns().add(column("Tiếp nhận", request -> dateTime(request.createdAt())));
         table.getColumns().add(column("Căn hộ", ResidentRequest::apartmentCode));
         table.getColumns().add(column("Người báo", ResidentRequest::reporterName));
-        table.getColumns().add(column("Nội dung", ResidentRequest::subject));
+        table.getColumns().add(column("Tiêu đề", ResidentRequest::subject));
         table.getColumns().add(column("Nhóm", request -> categoryName(request.category())));
         table.getColumns().add(column("Trạng thái", request -> statusName(request.status())));
         table.getColumns().add(column("Cập nhật gần nhất", request -> dateTime(request.updatedAt())));
-        if (user.role() == Role.ADMIN) {
-            table.getColumns().add(Ui.actionColumn("Thao tác", request -> {
-                Button update = Ui.button("Cập nhật", false);
-                update.disableProperty().bind(busy);
-                update.setOnAction(event -> edit(request));
-                return new HBox(update);
-            }));
-        }
+        table.getColumns().add(Ui.actionColumn("Thao tác", request -> {
+            if (user.role() != Role.ADMIN) {
+                Button details = Ui.button("Chi tiết", false);
+                details.disableProperty().bind(busy);
+                details.setOnAction(event -> showDetails(request));
+                return new HBox(details);
+            }
+            Button update = Ui.button("Cập nhật", false);
+            update.disableProperty().bind(busy);
+            update.setOnAction(event -> edit(request));
+            return new HBox(update);
+        }));
         table.setSelectionModel(null);
     }
 
@@ -127,7 +134,8 @@ final class ResidentRequestView extends VBox {
 
     private void edit(ResidentRequest current) {
         var scene = getScene();
-        if (busy.get() || scene == null || scene.getWindow() == null) return;
+        if (busy.get() || scene == null || scene.getWindow() == null
+                || user.role() != Role.ADMIN && (user.role() != Role.RESIDENT || current != null)) return;
         var owner = scene.getWindow();
         busy.set(true);
         actionStatus.setText("Đang tải danh sách căn hộ…");
@@ -139,7 +147,9 @@ final class ResidentRequestView extends VBox {
             busy.set(false);
             if (getScene() != scene || !owner.isShowing()) return;
             if (apartments.isEmpty()) {
-                Ui.info("Chưa có căn hộ hoạt động", "Thêm hoặc kích hoạt căn hộ trước khi tiếp nhận yêu cầu.");
+                Ui.info("Chưa có căn hộ hoạt động", user.role() == Role.RESIDENT
+                        ? "Liên hệ Ban quản trị để kiểm tra căn hộ được liên kết với tài khoản."
+                        : "Thêm hoặc kích hoạt căn hộ trước khi tiếp nhận yêu cầu.");
                 return;
             }
             showEditor(current, apartments);
@@ -150,12 +160,48 @@ final class ResidentRequestView extends VBox {
         });
     }
 
+    private void showDetails(ResidentRequest request) {
+        TextArea description = new TextArea(request.description());
+        description.setEditable(false);
+        description.setWrapText(true);
+        description.setPrefRowCount(3);
+        description.getStyleClass().add("form-field");
+        TextArea response = new TextArea(request.handlingNote() == null || request.handlingNote().isBlank()
+                ? "Ban quản trị chưa gửi phản hồi." : request.handlingNote());
+        response.setEditable(false);
+        response.setWrapText(true);
+        response.setPrefRowCount(2);
+        response.getStyleClass().add("form-field");
+        GridPane form = new GridPane();
+        form.setHgap(14);
+        form.setVgap(12);
+        form.setPadding(new Insets(8, 0, 4, 0));
+        addRow(form, 0, "Căn hộ", new Label(request.apartmentCode() + " · " + request.reporterName()));
+        addRow(form, 1, "Nhóm yêu cầu", new Label(categoryName(request.category())));
+        Label title = new Label(request.subject());
+        title.setWrapText(true);
+        addRow(form, 2, "Tiêu đề", title);
+        addRow(form, 3, "Mô tả", description);
+        addRow(form, 4, "Trạng thái", new Label(statusName(request.status())));
+        addRow(form, 5, "Phản hồi của Ban quản trị", response);
+        addRow(form, 6, "Cập nhật gần nhất", new Label(dateTime(request.updatedAt())));
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Chi tiết yêu cầu");
+        dialog.setHeaderText("Yêu cầu đã gửi ngày " + dateTime(request.createdAt()));
+        dialog.initOwner(getScene().getWindow());
+        dialog.getDialogPane().getButtonTypes().setAll(new ButtonType("Đóng", ButtonBar.ButtonData.CANCEL_CLOSE));
+        dialog.getDialogPane().setContent(form);
+        dialog.getDialogPane().setMinWidth(600);
+        dialog.showAndWait();
+    }
+
     private void showEditor(ResidentRequest current, List<Apartment> apartments) {
         Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle(current == null ? "Tiếp nhận yêu cầu" : "Cập nhật yêu cầu");
+        boolean resident = user.role() == Role.RESIDENT;
+        dialog.setTitle(resident ? "Gửi yêu cầu" : current == null ? "Tiếp nhận yêu cầu" : "Cập nhật yêu cầu");
         dialog.setHeaderText("Thông tin phản ánh của cư dân");
         dialog.initOwner(getScene().getWindow());
-        ButtonType save = new ButtonType("Lưu yêu cầu", ButtonBar.ButtonData.OK_DONE);
+        ButtonType save = new ButtonType(resident ? "Gửi yêu cầu" : "Lưu yêu cầu", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
 
         ComboBox<Apartment> apartment = new ComboBox<>();
@@ -169,8 +215,9 @@ final class ResidentRequestView extends VBox {
             @Override public Apartment fromString(String value) { return null; }
         });
         apartment.getStyleClass().add("form-field");
-        apartment.setDisable(user.role() == Role.RESIDENT);
+        apartment.setDisable(resident || current != null);
         TextField reporter = Ui.textField("Tên cư dân hoặc người liên hệ");
+        if (resident) reporter.setText(user.displayName());
         ComboBox<RequestCategory> category = new ComboBox<>();
         category.getItems().setAll(RequestCategory.values());
         category.setConverter(new javafx.util.StringConverter<>() {
@@ -192,21 +239,15 @@ final class ResidentRequestView extends VBox {
         });
         status.getStyleClass().add("form-field");
         TextArea handlingNote = new TextArea();
-        handlingNote.setPromptText("Cách xử lý hoặc kết quả trao đổi");
+        handlingNote.setPromptText("Phản hồi hiển thị cho cư dân của căn hộ này");
         handlingNote.setWrapText(true);
         handlingNote.setPrefRowCount(2);
         handlingNote.getStyleClass().add("form-field");
-        if (user.role() == Role.RESIDENT) {
-            handlingNote.setVisible(false);
-            handlingNote.setManaged(false);
-        }
         if (current == null) {
             category.setValue(RequestCategory.MAINTENANCE);
             status.setValue(RequestStatus.RECEIVED);
             status.setDisable(true);
         } else {
-            apartment.setValue(apartments.stream().filter(item -> item.id() == current.apartmentId()).findFirst().orElse(null));
-            apartment.setDisable(true);
             reporter.setText(current.reporterName());
             category.setValue(current.category());
             subject.setText(current.subject());
@@ -224,11 +265,13 @@ final class ResidentRequestView extends VBox {
         addRow(form, 2, "Nhóm yêu cầu", category);
         addRow(form, 3, "Tiêu đề", subject);
         addRow(form, 4, "Mô tả", description);
-        addRow(form, 5, "Trạng thái", status);
-        addRow(form, 6, "Ghi chú xử lý", handlingNote);
+        if (!resident) {
+            addRow(form, 5, "Trạng thái", status);
+            addRow(form, 6, "Phản hồi cho cư dân", handlingNote);
+        }
         Label error = Ui.label("", "inline-error");
         error.setWrapText(true);
-        form.add(error, 0, 7, 2, 1);
+        form.add(error, 0, resident ? 5 : 7, 2, 1);
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().setMinWidth(560);
         Button saveButton = (Button) dialog.getDialogPane().lookupButton(save);
@@ -247,7 +290,13 @@ final class ResidentRequestView extends VBox {
                 else Ui.error("Không lưu được yêu cầu cư dân", failure);
             });
         });
-        dialog.showAndWait().filter(save::equals).ifPresent(ignored -> load());
+        dialog.showAndWait().filter(save::equals).ifPresent(ignored -> {
+            if (resident) {
+                search.clear();
+                statusFilter.getSelectionModel().clearSelection();
+            }
+            load();
+        });
     }
 
     private static String dateTime(LocalDateTime value) {

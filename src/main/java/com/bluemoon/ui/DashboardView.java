@@ -1,8 +1,11 @@
 package com.bluemoon.ui;
 
 import com.bluemoon.model.Domain.AppUser;
+import com.bluemoon.model.Domain.ChargeStatus;
+import com.bluemoon.model.Domain.ChargeSummary;
 import com.bluemoon.model.Domain.DashboardSummary;
 import com.bluemoon.model.Domain.PaymentRecord;
+import com.bluemoon.model.Domain.Role;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -13,6 +16,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
+import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.function.Function;
@@ -28,9 +32,21 @@ final class DashboardView extends VBox {
     private void load(AppServices services, AppUser user, Runnable createPeriod) {
         var heading = Ui.pageHeader("Tổng quan", "");
         getChildren().setAll(heading, Ui.label("Đang tải tổng quan…", "muted"));
-        Ui.runInBackground(() -> new Overview(services.dashboard().summary(user),
-                services.collections().payments(user, "").stream().limit(6).toList()),
-                data -> show(data, user, createPeriod), failure -> {
+        Ui.runInBackground(() -> {
+            var payments = services.collections().payments(user, "").stream().limit(6).toList();
+            if (user.role() != Role.RESIDENT) {
+                return new Overview(services.dashboard().summary(user), payments, List.of());
+            }
+            var charges = services.collections().charges(user, null, "");
+            var outstanding = charges.stream().filter(charge -> charge.balance().signum() > 0).toList();
+            return new Overview(new DashboardSummary("Tất cả kỳ thu",
+                    charges.stream().map(ChargeSummary::amount).reduce(BigDecimal.ZERO, BigDecimal::add),
+                    charges.stream().map(ChargeSummary::paid).reduce(BigDecimal.ZERO, BigDecimal::add),
+                    outstanding.stream().map(ChargeSummary::balance).reduce(BigDecimal.ZERO, BigDecimal::add),
+                    charges.isEmpty() ? 0 : 1,
+                    (int) charges.stream().filter(charge -> charge.status() == ChargeStatus.PAID).count(),
+                    outstanding.size()), payments, outstanding);
+        }, data -> show(data, user, createPeriod), failure -> {
             var retry = Ui.button("Thử lại", false);
             retry.setOnAction(event -> load(services, user, createPeriod));
             getChildren().setAll(heading, Ui.toolbar(Ui.label("Không tải được tổng quan.", "inline-error"), retry));
@@ -40,12 +56,11 @@ final class DashboardView extends VBox {
     private void show(Overview data, AppUser user, Runnable createPeriod) {
         DashboardSummary summary = data.summary();
         List<PaymentRecord> payments = data.payments();
-        HBox heading = new HBox(12, new VBox(4,
-                Ui.label("Tổng quan", "page-title"),
-                Ui.label("Chưa phát hành".equals(summary.period()) ? summary.period() : "Kỳ " + summary.period(),
-                        "page-subtitle")), Ui.spacer());
+        boolean resident = user.role() == Role.RESIDENT;
+        String period = resident || "Chưa phát hành".equals(summary.period()) ? summary.period() : "Kỳ " + summary.period();
+        HBox heading = new HBox(12, Ui.pageHeader("Tổng quan", period), Ui.spacer());
         heading.setAlignment(Pos.CENTER_LEFT);
-        if (user.role() == com.bluemoon.model.Domain.Role.ADMIN && "Chưa phát hành".equals(summary.period())) {
+        if (user.role() == Role.ACCOUNTANT && "Chưa phát hành".equals(summary.period())) {
             var create = Ui.button("Tạo kỳ thu", true);
             create.setOnAction(event -> createPeriod.run());
             heading.getChildren().add(create);
@@ -63,15 +78,49 @@ final class DashboardView extends VBox {
             empty.getStyleClass().add("empty-state");
             collection.getChildren().add(empty);
         } else {
-            collection.getChildren().add(paymentTable(payments));
+            var table = paymentTable(payments);
+            if (resident) table.setPrefHeight(160);
+            collection.getChildren().add(table);
         }
         var note = Ui.label(summary.apartmentCount() + " căn hộ  ·  "
                 + summary.paidCharges() + " khoản hoàn tất  ·  "
                 + summary.openCharges() + " khoản còn nợ", "muted");
-        getChildren().setAll(heading, summaries, note, collection);
+        if (!resident) {
+            getChildren().setAll(heading, summaries, note, collection);
+            return;
+        }
+        VBox outstanding = new VBox(12, Ui.label("Khoản đang phải nộp", "section-title"));
+        outstanding.getStyleClass().add("surface");
+        if (data.outstanding().isEmpty()) {
+            VBox empty = new VBox(8, Ui.label("Không có khoản nào đang chờ thanh toán.", "muted"));
+            empty.getStyleClass().add("empty-state");
+            outstanding.getChildren().add(empty);
+        } else {
+            var table = outstandingTable(data.outstanding());
+            VBox.setVgrow(table, Priority.ALWAYS);
+            VBox.setVgrow(outstanding, Priority.ALWAYS);
+            outstanding.getChildren().add(table);
+        }
+        getChildren().setAll(heading, summaries, note, outstanding, collection);
     }
 
-    private record Overview(DashboardSummary summary, List<PaymentRecord> payments) {}
+    private record Overview(DashboardSummary summary, List<PaymentRecord> payments,
+                            List<ChargeSummary> outstanding) {}
+
+    private static TableView<ChargeSummary> outstandingTable(List<ChargeSummary> rows) {
+        TableView<ChargeSummary> table = new TableView<>();
+        table.setMinHeight(100);
+        table.setPrefHeight(Math.min(220, 62 + 38 * rows.size()));
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.getColumns().add(column("Khoản thu", ChargeSummary::feeName));
+        table.getColumns().add(column("Kỳ", ChargeSummary::period));
+        table.getColumns().add(column("Phải thu", charge -> Ui.money(charge.amount())));
+        table.getColumns().add(column("Còn nợ", charge -> Ui.money(charge.balance())));
+        table.getColumns().add(column("Hạn nộp", charge -> Ui.date(charge.dueDate())));
+        table.getItems().setAll(rows);
+        table.setSelectionModel(null);
+        return table;
+    }
 
     private static VBox metric(String label, String value, String valueStyle) {
         var title = Ui.label(label, "summary-label");
@@ -97,8 +146,8 @@ final class DashboardView extends VBox {
         return table;
     }
 
-    private static TableColumn<PaymentRecord, String> column(String title, Function<PaymentRecord, String> value) {
-        TableColumn<PaymentRecord, String> column = new TableColumn<>(title);
+    private static <T> TableColumn<T, String> column(String title, Function<T, String> value) {
+        TableColumn<T, String> column = new TableColumn<>(title);
         column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
         return column;
     }

@@ -59,16 +59,15 @@ public final class TransferRepository {
                     FROM charges c
                     JOIN app_users u ON u.apartment_id = c.apartment_id
                     WHERE u.id = ? AND u.active = TRUE AND u.role = 'RESIDENT' AND c.id = ?
-                      AND c.calculation_basis_snapshot = 'EXTERNAL_BILL'
                     FOR UPDATE
                     """.formatted(AppRepository.chargePaidSql("c.id"));
             try (var query = connection.prepareStatement(eligible)) {
                 query.setLong(1, residentId);
                 query.setLong(2, chargeId);
                 try (var result = query.executeQuery()) {
-                    if (!result.next()) throw new SecurityException("Bạn chỉ có thể báo chuyển khoản tiện ích của căn hộ mình.");
+                    if (!result.next()) throw new SecurityException("Bạn chỉ có thể báo chuyển khoản cho khoản thu của căn hộ mình.");
                     if (result.getBigDecimal("balance").signum() <= 0) {
-                        throw new IllegalArgumentException("Khoản tiện ích đã được thanh toán đủ.");
+                        throw new IllegalArgumentException("Khoản thu này không còn dư nợ.");
                     }
                 }
             }

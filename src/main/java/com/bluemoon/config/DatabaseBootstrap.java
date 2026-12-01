@@ -31,6 +31,7 @@ public final class DatabaseBootstrap {
             ensureUserProfile(connection);
             ensureFeeCalculationBasis(connection);
             ensureFeeProfile(connection);
+            ensureFeeRateProfile(connection);
             ensureChargeIdentity(connection);
             ensurePaymentProfile(connection);
         }
@@ -43,6 +44,9 @@ public final class DatabaseBootstrap {
             }
             if (!hasColumn(connection, "charges", "household_name_snapshot")) {
                 statement.executeUpdate("ALTER TABLE charges ADD COLUMN household_name_snapshot VARCHAR(120) NULL");
+            }
+            if (!hasColumn(connection, "charges", "service_move_in_date_snapshot")) {
+                statement.executeUpdate("ALTER TABLE charges ADD COLUMN service_move_in_date_snapshot DATE NULL");
             }
         }
     }
@@ -96,6 +100,18 @@ public final class DatabaseBootstrap {
         if (!hasColumn(connection, "fee_types", "active")) {
             try (Statement statement = connection.createStatement()) {
                 statement.executeUpdate("ALTER TABLE fee_types ADD COLUMN active BOOLEAN NOT NULL DEFAULT TRUE");
+            }
+        }
+    }
+
+    private static void ensureFeeRateProfile(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            if (hasConstraint(connection, "fee_rates", "chk_fee_rate_positive")) {
+                statement.executeUpdate("ALTER TABLE fee_rates DROP CHECK chk_fee_rate_positive");
+            }
+            if (!hasConstraint(connection, "fee_rates", "chk_fee_rate_nonnegative")) {
+                statement.executeUpdate("ALTER TABLE fee_rates ADD CONSTRAINT chk_fee_rate_nonnegative "
+                        + "CHECK (unit_price >= 0)");
             }
         }
     }
@@ -157,6 +173,9 @@ public final class DatabaseBootstrap {
             }
             if (!hasColumn(connection, "apartments", "move_in_date")) {
                 statement.executeUpdate("ALTER TABLE apartments ADD COLUMN move_in_date DATE NULL");
+            }
+            if (!hasColumn(connection, "apartments", "household_move_in_date")) {
+                statement.executeUpdate("ALTER TABLE apartments ADD COLUMN household_move_in_date DATE NULL");
             }
             if (!hasColumn(connection, "apartments", "occupancy_status")) {
                 statement.executeUpdate("ALTER TABLE apartments ADD COLUMN occupancy_status "

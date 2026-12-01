@@ -88,7 +88,7 @@ final class TransferView extends VBox {
     static void submit(Window owner, TransferService service, AppUser resident, ChargeSummary charge) {
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.initOwner(owner);
-        dialog.setTitle("Báo chuyển khoản tiện ích");
+        dialog.setTitle("Chuyển khoản");
         dialog.setHeaderText(charge.feeName() + " · " + charge.period() + " · " + charge.apartmentCode());
         ButtonType send = new ButtonType("Gửi đối chiếu", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(send, ButtonType.CANCEL);

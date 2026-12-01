@@ -19,12 +19,12 @@ public final class UtilityService {
     }
 
     public List<UtilityBill> list(AppUser user) throws SQLException {
-        AccessRules.requireRole(user, Role.ADMIN);
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
         return repository.listUtilityBills();
     }
 
     public void save(AppUser user, UtilityBillInput bill) throws SQLException {
-        AccessRules.requireRole(user, Role.ADMIN);
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
         if (bill == null || bill.year() < 2000 || bill.year() > 2200 || bill.month() < 1 || bill.month() > 12
                 || bill.apartmentId() <= 0 || bill.type() == null) {
             throw new IllegalArgumentException("Chọn tháng, căn hộ và loại hóa đơn hợp lệ.");
@@ -43,7 +43,7 @@ public final class UtilityService {
     }
 
     public void delete(AppUser user, long billId) throws SQLException {
-        AccessRules.requireRole(user, Role.ADMIN);
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
         if (billId <= 0) throw new IllegalArgumentException("Chọn hóa đơn cần xóa.");
         repository.deleteUtilityBill(billId);
     }

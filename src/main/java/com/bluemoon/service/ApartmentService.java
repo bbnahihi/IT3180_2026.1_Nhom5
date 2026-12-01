@@ -51,11 +51,14 @@ public final class ApartmentService {
         if (apartment.moveInDate() == null || apartment.moveInDate().isAfter(LocalDate.now())) {
             throw new IllegalArgumentException("Ngày nhận nhà không được lớn hơn ngày hiện tại.");
         }
+        if (apartment.householdMoveInDate() != null && apartment.householdMoveInDate().isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("Ngày hộ thực tế chuyển đến không được lớn hơn ngày hiện tại.");
+        }
         if (apartment.occupancyStatus() == null) throw new IllegalArgumentException("Chọn trạng thái căn hộ.");
         try {
             repository.saveApartment(new Apartment(apartment.id(), code, householdCode, apartment.areaM2(),
                     apartment.householdName().trim(), apartment.contactPhone().trim(), apartment.moveInDate(),
-                    apartment.occupancyStatus(), apartment.active()));
+                    apartment.occupancyStatus(), apartment.active(), apartment.householdMoveInDate()));
         } catch (SQLException exception) {
             if ("23000".equals(exception.getSQLState())) {
                 throw new IllegalArgumentException("Mã căn hộ hoặc mã hộ khẩu đã được sử dụng.", exception);

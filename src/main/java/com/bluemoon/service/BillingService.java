@@ -22,7 +22,7 @@ public final class BillingService {
     }
 
     public BillingPeriod issue(AppUser user, int year, int month, LocalDate issueDate, LocalDate dueDate) throws SQLException {
-        AccessRules.requireRole(user, Role.ADMIN);
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
         if (year < 2000 || year > 2200 || month < 1 || month > 12) {
             throw new IllegalArgumentException("Tháng hoặc năm không hợp lệ.");
         }

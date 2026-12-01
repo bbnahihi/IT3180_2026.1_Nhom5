@@ -5,6 +5,7 @@ import com.bluemoon.model.Domain.BillingPeriod;
 import com.bluemoon.model.Domain.CalculationBasis;
 import com.bluemoon.model.Domain.ChargeStatus;
 import com.bluemoon.model.Domain.ChargeSummary;
+import com.bluemoon.model.Domain.PaymentApplication;
 import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.service.BillingRules;
@@ -80,8 +81,10 @@ final class ChargesView extends VBox {
         exportCsv.setDisable(true);
         exportCsv.setOnAction(event -> exportVisibleRows());
         table.setPlaceholder(tableStatus);
-        periodFilter.valueProperty().addListener((observable, oldValue, value) ->
-                printAll.setDisable(value == null || periodIds.get(value) == null));
+        periodFilter.valueProperty().addListener((observable, oldValue, value) -> {
+            printAll.setDisable(value == null || periodIds.get(value) == null);
+            if (!loading.get()) load();
+        });
         String title = "Bảng kê phải thu";
         String description = "";
         search.setAccessibleText("Tìm mã căn, người liên hệ hoặc khoản thu");
@@ -90,7 +93,7 @@ final class ChargesView extends VBox {
             search.setPromptText("Tìm khoản thu");
             if (user.role() == Role.RESIDENT) {
                 title = "Thanh toán";
-                description = "Chọn khoản tiện ích còn nợ để báo chuyển khoản.";
+                description = "Chọn khoản còn nợ để xem mã QR hoặc báo chuyển khoản.";
             } else {
                 title = "Thu nợ";
                 description = "Tìm các khoản còn nợ và ghi nhận phiếu thu.";
@@ -150,8 +153,15 @@ final class ChargesView extends VBox {
                         items -> FeeNoticePrinter.print(getScene().getWindow(), items.isEmpty() ? List.of() : List.of(items))));
                 buttons.getChildren().add(printNotice);
             }
-            if (user.role() == Role.RESIDENT && payableUtility(charge)) {
-                Button transfer = Ui.button("Báo chuyển khoản", true);
+            if (user.role() == Role.RESIDENT && !paymentPage && charge.amount().signum() > 0) {
+                Button paymentDetails = Ui.button("Giao dịch", false);
+                paymentDetails.setOnAction(event -> loadForAction(paymentDetails, "Đang tải…", "Không tải được giao dịch",
+                        () -> services.collections().paymentsForCharge(user, charge.id()),
+                        items -> showPaymentDetails(charge, items)));
+                buttons.getChildren().add(paymentDetails);
+            }
+            if (user.role() == Role.RESIDENT && charge.balance().signum() > 0) {
+                Button transfer = Ui.button("Chuyển khoản", true);
                 transfer.setOnAction(event -> TransferView.submit(getScene().getWindow(), services.transfers(), user, charge));
                 buttons.getChildren().add(transfer);
             } else if (user.role() == Role.ACCOUNTANT) {
@@ -162,7 +172,7 @@ final class ChargesView extends VBox {
             }
             return buttons;
         });
-        if (user.role() == Role.RESIDENT) actions.setMinWidth(250);
+        if (user.role() == Role.RESIDENT) actions.setMinWidth(paymentPage ? 250 : 360);
         else if (paymentPage) actions.setMinWidth(165);
         table.getColumns().add(actions);
         table.setSelectionModel(null);
@@ -197,8 +207,7 @@ final class ChargesView extends VBox {
         Ui.runInBackground(() -> {
             var charges = services.collections().charges(user, periodId, term);
             if (!paymentPage) return charges;
-            return charges.stream().filter(charge -> user.role() == Role.RESIDENT
-                    ? payableUtility(charge) : charge.balance().signum() > 0).toList();
+            return charges.stream().filter(charge -> charge.balance().signum() > 0).toList();
         }, charges -> {
             tableStatus.setText(paymentPage ? "Không có khoản còn nợ phù hợp." : "Không có khoản phải thu phù hợp.");
             table.getItems().setAll(charges);
@@ -211,10 +220,6 @@ final class ChargesView extends VBox {
         tableStatus.setText(message + " Bấm Tìm kiếm để thử lại.");
         exportCsv.setDisable(true);
         loading.set(false);
-    }
-
-    private static boolean payableUtility(ChargeSummary charge) {
-        return charge.basis() == CalculationBasis.EXTERNAL_BILL && charge.balance().signum() > 0;
     }
 
     private void exportVisibleRows() {
@@ -268,6 +273,38 @@ final class ChargesView extends VBox {
         alert.setHeaderText("Bảng kê khoản thu");
         alert.getDialogPane().setContent(content);
         alert.getDialogPane().setMinWidth(820);
+        alert.initOwner(getScene().getWindow());
+        alert.showAndWait();
+    }
+
+    private void showPaymentDetails(ChargeSummary charge, List<PaymentApplication> items) {
+        TableView<PaymentApplication> table = new TableView<>();
+        table.setPrefHeight(210);
+        table.setPlaceholder(new Label("Chưa có giao dịch cho khoản thu này."));
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        var dateTime = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+        table.getColumns().add(column("Ngày ghi nhận", item -> item.appliedAt().format(dateTime)));
+        table.getColumns().add(column("Phiếu thu", item -> "PT-" + item.receiptId()));
+        table.getColumns().add(column("Hình thức", item -> item.fromCredit() ? "Số dư nộp trước"
+                : item.method() == PaymentMethod.CASH ? "Tiền mặt" : "Chuyển khoản"));
+        table.getColumns().add(column("Đã cấn trừ", item -> Ui.money(item.appliedAmount())));
+        table.getColumns().add(column("Mã giao dịch", item -> item.reference() == null ? "—" : item.reference()));
+        table.getColumns().get(0).setPrefWidth(144);
+        table.getColumns().get(2).setPrefWidth(120);
+        table.getColumns().get(3).setPrefWidth(110);
+        table.getItems().setAll(items);
+        table.setSelectionModel(null);
+        BigDecimal applied = items.stream().map(PaymentApplication::appliedAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        Label totals = Ui.label("Đã cấn trừ " + Ui.money(applied) + " / " + Ui.money(charge.amount())
+                + "  ·  Còn nợ " + Ui.money(charge.amount().subtract(applied)), "section-title");
+        VBox content = new VBox(12, table, totals);
+        content.setPadding(new Insets(8, 0, 2, 0));
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle("Giao dịch của khoản thu");
+        alert.setHeaderText(charge.apartmentCode() + "  ·  " + charge.feeName() + "  ·  " + charge.period());
+        alert.setResizable(true);
+        alert.getDialogPane().setContent(content);
+        alert.getDialogPane().setMinWidth(760);
         alert.initOwner(getScene().getWindow());
         alert.showAndWait();
     }
@@ -400,7 +437,12 @@ final class ChargesView extends VBox {
 
     static String formula(ChargeSummary charge) {
         return switch (charge.basis()) {
-            case PER_M2 -> charge.quantity().stripTrailingZeros().toPlainString() + " m² × " + Ui.money(charge.unitPrice());
+            case PER_M2 -> {
+                String monthly = charge.quantity().stripTrailingZeros().toPlainString() + " m² × " + Ui.money(charge.unitPrice());
+                var date = charge.prorationDate();
+                yield date == null ? monthly : monthly + " × %d/%d ngày".formatted(
+                        date.lengthOfMonth() - date.getDayOfMonth() + 1, date.lengthOfMonth());
+            }
             case PER_RESIDENT -> charge.quantity().stripTrailingZeros().toPlainString() + " người × " + Ui.money(charge.unitPrice());
             case PER_MOTORCYCLE -> charge.quantity().stripTrailingZeros().toPlainString() + " xe máy × " + Ui.money(charge.unitPrice());
             case PER_CAR -> charge.quantity().stripTrailingZeros().toPlainString() + " ô tô × " + Ui.money(charge.unitPrice());
@@ -428,8 +470,8 @@ final class ChargesView extends VBox {
         GridPane.setHgrow(field, Priority.ALWAYS);
     }
 
-    private static TableColumn<ChargeSummary, String> column(String title, Function<ChargeSummary, String> value) {
-        TableColumn<ChargeSummary, String> column = new TableColumn<>(title);
+    private static <T> TableColumn<T, String> column(String title, Function<T, String> value) {
+        TableColumn<T, String> column = new TableColumn<>(title);
         column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
         return column;
     }

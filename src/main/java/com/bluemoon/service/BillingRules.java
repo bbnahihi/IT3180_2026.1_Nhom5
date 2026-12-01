@@ -26,12 +26,24 @@ public final class BillingRules {
         return calculate(basis, areaM2, unitPrice, residentCount, 0, 0);
     }
 
+    public static LocalDate serviceProrationDate(String feeCode, CalculationBasis basis, LocalDate firstDay,
+                                                 LocalDate householdMoveIn) {
+        return "SERVICE".equalsIgnoreCase(feeCode) && basis == CalculationBasis.PER_M2 && householdMoveIn != null
+                && householdMoveIn.isAfter(firstDay) && householdMoveIn.isBefore(firstDay.plusMonths(1))
+                ? householdMoveIn : null;
+    }
+
     public static BigDecimal calculate(CalculationBasis basis, BigDecimal areaM2, BigDecimal unitPrice,
                                        int residentCount, int motorcycleCount, int carCount) {
+        return calculate(basis, areaM2, unitPrice, residentCount, motorcycleCount, carCount, null);
+    }
+
+    public static BigDecimal calculate(CalculationBasis basis, BigDecimal areaM2, BigDecimal unitPrice,
+                                       int residentCount, int motorcycleCount, int carCount, LocalDate prorationDate) {
         if (basis == null || basis == CalculationBasis.VOLUNTARY || areaM2 == null
-                || areaM2.signum() <= 0 || unitPrice == null || unitPrice.signum() <= 0
+                || areaM2.signum() <= 0 || unitPrice == null || unitPrice.signum() < 0
                 || residentCount < 0 || motorcycleCount < 0 || carCount < 0) {
-            throw new IllegalArgumentException("Diện tích và đơn giá phải lớn hơn 0.");
+            throw new IllegalArgumentException("Diện tích phải lớn hơn 0 và đơn giá không được âm.");
         }
         BigDecimal quantity = switch (basis) {
             case PER_M2 -> areaM2;
@@ -42,12 +54,13 @@ public final class BillingRules {
             case EXTERNAL_BILL -> BigDecimal.ONE;
             case VOLUNTARY -> throw new IllegalArgumentException("Khoản đóng góp không được tính tự động.");
         };
-        BigDecimal amount = quantity.multiply(unitPrice).setScale(0, RoundingMode.HALF_UP);
-        if (amount.signum() == 0 && basis != CalculationBasis.PER_RESIDENT
-                && basis != CalculationBasis.PER_MOTORCYCLE && basis != CalculationBasis.PER_CAR) {
-            throw new IllegalArgumentException("Mức phí phải tạo ra số tiền lớn hơn 0 VND.");
+        BigDecimal amount = quantity.multiply(unitPrice);
+        if (prorationDate != null) {
+            int monthDays = prorationDate.lengthOfMonth();
+            return amount.multiply(BigDecimal.valueOf(monthDays - prorationDate.getDayOfMonth() + 1))
+                    .divide(BigDecimal.valueOf(monthDays), 0, RoundingMode.HALF_UP);
         }
-        return amount;
+        return amount.setScale(0, RoundingMode.HALF_UP);
     }
 
     public static ChargeStatus status(BigDecimal amount, BigDecimal paid) {

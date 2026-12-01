@@ -117,6 +117,9 @@ final class ApartmentView extends VBox {
         var phone = Ui.textField("Số điện thoại");
         var moveInDate = new DatePicker(LocalDate.now());
         moveInDate.getStyleClass().add("form-field");
+        var householdMoveInDate = new DatePicker();
+        householdMoveInDate.setPromptText("Bỏ trống nếu chưa xác nhận");
+        householdMoveInDate.getStyleClass().add("form-field");
         var occupancy = new ComboBox<OccupancyStatus>();
         occupancy.getItems().setAll(OccupancyStatus.values());
         occupancy.setValue(OccupancyStatus.OCCUPIED);
@@ -134,6 +137,7 @@ final class ApartmentView extends VBox {
             household.setText(current.householdName());
             phone.setText(current.contactPhone());
             moveInDate.setValue(current.moveInDate());
+            householdMoveInDate.setValue(current.householdMoveInDate());
             occupancy.setValue(current.occupancyStatus());
             active.setSelected(current.active());
         }
@@ -149,8 +153,9 @@ final class ApartmentView extends VBox {
         addRow(form, 4, "Người liên hệ", household);
         addRow(form, 5, "Điện thoại", phone);
         addRow(form, 6, "Ngày nhận nhà", moveInDate);
-        addRow(form, 7, "Tình trạng căn hộ", occupancy);
-        form.add(active, 1, 8);
+        addRow(form, 7, "Ngày hộ thực tế chuyển đến", householdMoveInDate);
+        addRow(form, 8, "Tình trạng căn hộ", occupancy);
+        form.add(active, 1, 9);
         Label feedback = Ui.label("", "inline-error");
         feedback.setWrapText(true);
         feedback.visibleProperty().bind(feedback.textProperty().isNotEmpty());
@@ -171,7 +176,8 @@ final class ApartmentView extends VBox {
                 return;
             }
             var input = new Apartment(current == null ? null : current.id(), code.getText(), householdCode.getText(),
-                    areaValue, household.getText(), phone.getText(), moveInDate.getValue(), occupancy.getValue(), active.isSelected());
+                    areaValue, household.getText(), phone.getText(), moveInDate.getValue(), occupancy.getValue(),
+                    active.isSelected(), householdMoveInDate.getValue());
             Ui.submitInBackground(dialog, save, "Đang lưu căn hộ…", () -> {
                 services.apartments().save(user, input);
                 return null;

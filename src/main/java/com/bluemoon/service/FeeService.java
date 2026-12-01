@@ -3,6 +3,7 @@ package com.bluemoon.service;
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.CalculationBasis;
+import com.bluemoon.model.Domain.ContributionFund;
 import com.bluemoon.model.Domain.FeeType;
 import com.bluemoon.model.Domain.Role;
 
@@ -30,7 +31,7 @@ public final class FeeService {
 
     public void create(AppUser user, String code, String name, boolean required, CalculationBasis basis,
                        BigDecimal price, LocalDate effectiveFrom) throws SQLException {
-        AccessRules.requireRole(user, Role.ADMIN);
+        AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
         if (code == null || !code.trim().matches("[A-Za-z0-9_-]{1,20}")) {
             throw new IllegalArgumentException("Mã khoản thu chỉ gồm chữ, số, gạch ngang hoặc gạch dưới.");
         }
@@ -50,8 +51,32 @@ public final class FeeService {
                 basis, price, effectiveFrom, user.id());
     }
 
+    public List<ContributionFund> listContributionFunds(AppUser user) throws SQLException {
+        AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
+        return repository.listContributionFunds();
+    }
+
+    public void createContributionCampaign(AppUser user, String code, String name,
+                                           LocalDate startDate, LocalDate endDate) throws SQLException {
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
+        if (code == null || !code.trim().matches("[A-Za-z0-9_-]{1,20}")) {
+            throw new IllegalArgumentException("Mã đợt đóng góp chỉ gồm chữ, số, gạch ngang hoặc gạch dưới.");
+        }
+        if (name == null || name.trim().length() < 3 || name.trim().length() > 100) {
+            throw new IllegalArgumentException("Tên đợt đóng góp phải từ 3 đến 100 ký tự.");
+        }
+        if (startDate == null || endDate == null) {
+            throw new IllegalArgumentException("Cần chọn ngày bắt đầu và ngày kết thúc đợt đóng góp.");
+        }
+        if (endDate.isBefore(startDate)) {
+            throw new IllegalArgumentException("Ngày kết thúc không được trước ngày bắt đầu.");
+        }
+        repository.createContributionCampaign(code.trim().toUpperCase(java.util.Locale.ROOT),
+                name.trim(), startDate, endDate, user.id());
+    }
+
     public void addRate(AppUser user, long feeId, BigDecimal price, LocalDate effectiveFrom) throws SQLException {
-        AccessRules.requireRole(user, Role.ADMIN);
+        AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
         validateRate(price, effectiveFrom);
         FeeType fee = repository.listFeeTypes().stream().filter(item -> item.id() == feeId).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khoản thu."));
@@ -62,15 +87,15 @@ public final class FeeService {
     }
 
     public void setActive(AppUser user, long feeId, boolean active) throws SQLException {
-        AccessRules.requireRole(user, Role.ADMIN);
+        AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
         FeeType fee = repository.listFeeTypes().stream().filter(item -> item.id() == feeId).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khoản thu."));
         if (fee.active() != active) repository.setFeeActive(feeId, active);
     }
 
     private static void validateRate(BigDecimal price, LocalDate effectiveFrom) {
-        if (price == null || price.signum() <= 0 || price.scale() > 2) {
-            throw new IllegalArgumentException("Đơn giá phải lớn hơn 0 và có tối đa 2 chữ số thập phân.");
+        if (price == null || price.signum() < 0 || price.scale() > 2) {
+            throw new IllegalArgumentException("Đơn giá không được âm và có tối đa 2 chữ số thập phân.");
         }
         if (effectiveFrom == null) throw new IllegalArgumentException("Cần chọn ngày bắt đầu hiệu lực.");
     }

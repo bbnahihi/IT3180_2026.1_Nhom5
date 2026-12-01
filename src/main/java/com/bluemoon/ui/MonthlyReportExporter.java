@@ -1,5 +1,6 @@
 package com.bluemoon.ui;
 
+import com.bluemoon.model.AnnualFeeEntry;
 import com.bluemoon.model.MonthlyFinanceReport;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
@@ -75,12 +76,24 @@ final class MonthlyReportExporter {
 
     private static void save(Window owner, String title, String fileName, String filterName,
                              String pattern, String failureTitle, FileWriter writer) {
+        Path target = chooseTarget(owner, title, fileName, filterName, pattern);
+        if (target == null) return;
+        try {
+            writer.write(target);
+        } catch (IOException exception) {
+            Ui.error(failureTitle, exception);
+            return;
+        }
+        Ui.info("Đã xuất tệp", "Tệp đã được lưu tại:\n" + target.toAbsolutePath());
+    }
+
+    static Path chooseTarget(Window owner, String title, String fileName, String filterName, String pattern) {
         FileChooser chooser = new FileChooser();
         chooser.setTitle(title);
         chooser.setInitialFileName(fileName);
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(filterName, pattern));
         File selected = chooser.showSaveDialog(owner);
-        if (selected == null) return;
+        if (selected == null) return null;
         String extension = pattern.substring(1);
         File target = selected.getName().toLowerCase(Locale.ROOT).endsWith(extension)
                 ? selected : new File(selected.getParentFile(), selected.getName() + extension);
@@ -90,15 +103,9 @@ final class MonthlyReportExporter {
             confirmation.setTitle("Xác nhận ghi đè");
             confirmation.setHeaderText(target.getName());
             confirmation.initOwner(owner);
-            if (confirmation.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
+            if (confirmation.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return null;
         }
-        try {
-            writer.write(target.toPath());
-        } catch (IOException exception) {
-            Ui.error(failureTitle, exception);
-            return;
-        }
-        Ui.info("Đã xuất tệp", "Tệp đã được lưu tại:\n" + target.getAbsolutePath());
+        return target.toPath();
     }
 
     static void writeWorkbook(Path target, YearMonth month, MonthlyFinanceReport report) throws IOException {
@@ -164,6 +171,35 @@ final class MonthlyReportExporter {
                 new float[]{RIGHT}, null);
     }
 
+    static void saveResidentStatement(Window owner, int year, List<AnnualFeeEntry> entries) {
+        Path target = chooseTarget(owner, "Xuất sao kê phí", "sao-ke-phi-" + year + ".pdf", "Tệp PDF (*.pdf)", "*.pdf");
+        if (target == null) return;
+        Ui.runInBackground(() -> {
+            writeResidentStatement(target, year, entries);
+            return target.toAbsolutePath();
+        }, path -> Ui.info("Đã xuất sao kê", "Tệp đã được lưu tại:\n" + path),
+                failure -> Ui.error("Không xuất được sao kê", failure));
+    }
+
+    static void writeResidentStatement(Path target, int year, List<AnnualFeeEntry> entries) throws IOException {
+        List<String[]> rows = new ArrayList<>();
+        var date = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        for (AnnualFeeEntry entry : entries) {
+            String kind = switch (entry.kind()) {
+                case RECEIPT -> "Thu phí";
+                case REFUND -> "Hoàn tiền";
+                case VOID -> "Hủy phiếu thu";
+            };
+            rows.add(new String[]{entry.date().format(date) + " · PT-" + entry.receiptId() + " · "
+                    + entry.apartmentCode() + " · " + entry.feeName() + " · Kỳ " + entry.period()});
+            rows.add(new String[]{kind, money(entry.amount()) + " VND"});
+        }
+        BigDecimal net = entries.stream().map(AnnualFeeEntry::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        rows.add(new String[]{"Tổng thực thu trong năm", money(net) + " VND"});
+        writePdf(target, "SAO KÊ PHÍ ĐÃ NỘP NĂM " + year, rows, new float[]{RIGHT},
+                "Bản sao kê chưa ký số và chưa đóng dấu điện tử.");
+    }
+
     static void writeAnnualPdf(Path target, int year, List<AnnualLine> lines, AnnualReportSigner signer) throws IOException {
         List<String[]> rows = new ArrayList<>();
         for (AnnualLine line : lines) {
@@ -186,7 +222,7 @@ final class MonthlyReportExporter {
         replaceFile(target, temporary -> createPdf(temporary, title, rows, rightEdges, footer));
     }
 
-    private static void replaceFile(Path target, FileWriter writer) throws IOException {
+    static void replaceFile(Path target, FileWriter writer) throws IOException {
         Path temporary = Files.createTempFile(target.toAbsolutePath().getParent(), ".bluemoon-", ".tmp");
         try {
             writer.write(temporary);
@@ -286,7 +322,7 @@ final class MonthlyReportExporter {
         return label(month).replace('/', '-');
     }
 
-    private static String money(BigDecimal amount) {
+    private static synchronized String money(BigDecimal amount) {
         return MONEY.format(amount);
     }
 

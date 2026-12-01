@@ -10,8 +10,12 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.SelectionMode;
+import javafx.scene.control.TextFormatter;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.Priority;
@@ -59,11 +63,46 @@ final class TransactionsView extends VBox {
         corrections.setOnAction(event -> PaymentCorrectionDialog.show(
                 getScene().getWindow(), services.collections(), user, selection.getFirst()));
         var toolbar = Ui.toolbar(search, find, exportCsv, downloadReceipt, printReceipts, corrections);
+        if (user.role() == Role.RESIDENT) {
+            var statement = Ui.button("Sao kê phí cả năm", false);
+            statement.setOnAction(event -> exportAnnualStatement());
+            toolbar.getChildren().add(statement);
+        }
         toolbar.disableProperty().bind(loading);
         getChildren().addAll(Ui.pageHeader("Lịch sử thu", ""), toolbar, table);
         VBox.setVgrow(table, Priority.ALWAYS);
         configureTable();
         load();
+    }
+
+    private void exportAnnualStatement() {
+        var owner = getScene().getWindow();
+        int currentYear = java.time.Year.now().getValue();
+        var year = Ui.textField("YYYY");
+        year.setText(Integer.toString(currentYear));
+        year.setTextFormatter(new TextFormatter<String>(change ->
+                change.getControlNewText().matches("[0-9]{0,4}") ? change : null));
+        var label = new Label("Năm sao kê");
+        label.setLabelFor(year);
+        var dialog = new Dialog<ButtonType>();
+        dialog.initOwner(owner);
+        dialog.setTitle("Sao kê phí cả năm");
+        var submit = new ButtonType("Chọn tệp PDF", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(submit, ButtonType.CANCEL);
+        dialog.getDialogPane().setContent(new VBox(8, label, year));
+        var action = dialog.getDialogPane().lookupButton(submit);
+        action.disableProperty().bind(year.textProperty().length().isNotEqualTo(4));
+        action.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            event.consume();
+            int selected = Integer.parseInt(year.getText());
+            Ui.submitInBackground(dialog, submit, "Đang tải…", () -> {
+                var rows = services.collections().annualStatement(user, selected);
+                if (rows.isEmpty()) throw new IllegalArgumentException("Năm đã chọn chưa có giao dịch phí.");
+                return rows;
+            }, rows -> MonthlyReportExporter.saveResidentStatement(owner, selected, rows),
+                    failure -> Ui.error("Không tải được sao kê", failure));
+        });
+        dialog.showAndWait();
     }
 
     private void configureTable() {

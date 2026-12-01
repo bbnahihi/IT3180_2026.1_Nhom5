@@ -1,10 +1,12 @@
 package com.bluemoon.service;
 
 import com.bluemoon.dao.AppRepository;
+import com.bluemoon.model.AnnualFeeEntry;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.ChargeSummary;
 import com.bluemoon.model.Domain.ChargeStatus;
 import com.bluemoon.model.Domain.HouseholdDebt;
+import com.bluemoon.model.Domain.PaymentApplication;
 import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.PaymentReceipt;
 import com.bluemoon.model.Domain.PaymentRecord;
@@ -130,10 +132,26 @@ public final class CollectionService {
         return repository.listPaymentCorrections(paymentId, user.id());
     }
 
+    public List<AnnualFeeEntry> annualStatement(AppUser user, int year) throws SQLException {
+        AccessRules.requireRole(user, Role.RESIDENT);
+        if (year < 1000 || year > LocalDate.now().getYear()) {
+            throw new IllegalArgumentException("Chọn năm sao kê hợp lệ.");
+        }
+        LocalDate start = LocalDate.of(year, 1, 1);
+        return repository.listAnnualFeeEntries(user.id(), start, start.plusYears(1));
+    }
+
     public List<PaymentRecord> payments(AppUser user, String search) throws SQLException {
         AccessRules.requireSignedIn(user);
         if (user.role() != Role.RESIDENT) return repository.listPayments(search);
         if (user.apartmentId() == null) return List.of();
         return repository.listPayments(search, user.apartmentId());
+    }
+
+    public List<PaymentApplication> paymentsForCharge(AppUser user, long chargeId) throws SQLException {
+        AccessRules.requireRole(user, Role.RESIDENT);
+        if (chargeId <= 0) throw new IllegalArgumentException("Chọn khoản thu cần xem giao dịch.");
+        if (user.apartmentId() == null) return List.of();
+        return repository.listPaymentApplications(chargeId, user.apartmentId());
     }
 }
