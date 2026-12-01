@@ -168,6 +168,26 @@ class MonthlyReportExportTest {
         assertFalse(pdfText(file).contains("Bản xuất chưa ký số"));
     }
 
+    @Test
+    void residentStatementIncludesAdjustmentsAndAnnualNet(@TempDir Path dir) throws Exception {
+        var day = java.time.LocalDate.of(2026, 11, 1);
+        var receipt = new com.bluemoon.model.AnnualFeeEntry(12, day, "A101", "Phí quản lý",
+                "11/2026", vnd(100_000), com.bluemoon.model.AnnualFeeEntry.Kind.RECEIPT);
+        var refund = new com.bluemoon.model.AnnualFeeEntry(12, day.plusDays(1), "A101", "Phí quản lý",
+                "11/2026", vnd(-25_000), com.bluemoon.model.AnnualFeeEntry.Kind.REFUND);
+        var file = dir.resolve("sao-ke.pdf");
+
+        MonthlyReportExporter.writeResidentStatement(file, 2026, List.of(receipt, refund));
+
+        String text = pdfText(file);
+        assertTrue(text.contains("SAO KÊ PHÍ ĐÃ NỘP NĂM 2026"));
+        assertTrue(text.contains("A101"));
+        assertTrue(text.contains("PT-12"));
+        assertTrue(text.contains("Hoàn tiền"));
+        assertTrue(text.contains("75.000"));
+        assertTrue(text.contains("Bản sao kê chưa ký số"));
+    }
+
     private static String pdfText(Path file) throws Exception {
         try (PDDocument document = Loader.loadPDF(file.toFile())) {
             return new PDFTextStripper().getText(document);

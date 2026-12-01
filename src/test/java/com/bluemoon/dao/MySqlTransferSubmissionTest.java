@@ -2,11 +2,13 @@ package com.bluemoon.dao;
 
 import com.bluemoon.config.Database;
 import com.bluemoon.config.DatabaseBootstrap;
+import com.bluemoon.model.Domain.CalculationBasis;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.model.TransferSubmission.Status;
 import com.bluemoon.service.CollectionService;
 import com.bluemoon.service.TransferService;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -20,8 +22,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class MySqlTransferSubmissionTest {
-    @Test
-    void verifiesOneLedgerEntryForAResidentUtilityTransfer() throws Exception {
+    @ParameterizedTest
+    @EnumSource(value = CalculationBasis.class, names = {"EXTERNAL_BILL", "FIXED"})
+    void verifiesOneLedgerEntryForAResidentChargeTransfer(CalculationBasis basis) throws Exception {
         String url = System.getenv("BLUEMOON_IT_DB_URL");
         assumeTrue("true".equals(System.getenv("BLUEMOON_IT_EXISTING_DB")) && url != null);
         var database = new Database(url, System.getenv("BLUEMOON_IT_DB_USER"), System.getenv("BLUEMOON_IT_DB_PASSWORD"));
@@ -55,13 +58,13 @@ class MySqlTransferSubmissionTest {
                         """, admin.id());
                 fee = insert(connection, """
                         INSERT INTO fee_types(code, name, required, calculation_basis, active)
-                        VALUES (?, 'QA utility', TRUE, 'EXTERNAL_BILL', FALSE)
-                        """, code);
+                        VALUES (?, 'QA transfer fee', TRUE, ?, FALSE)
+                        """, code, basis.name());
                 charge = insert(connection, """
                         INSERT INTO charges(billing_period_id, apartment_id, fee_type_id, calculation_basis_snapshot,
                                             quantity_snapshot, unit_price_snapshot, amount)
-                        VALUES (?, ?, ?, 'EXTERNAL_BILL', 1, 375000, 375000)
-                        """, period, apartment, fee);
+                        VALUES (?, ?, ?, ?, 1, 375000, 375000)
+                        """, period, apartment, fee, basis.name());
                 var originalCharge = collection.charges(accountant, period, code).getFirst();
                 app.createUser(username, "unused", "Resident QA", Role.RESIDENT, apartment);
                 app.createUser(neighbor, "unused", "Neighbor QA", Role.RESIDENT, otherApartment);
@@ -142,6 +145,8 @@ class MySqlTransferSubmissionTest {
                 long matched = reconciliation.match(accountant, unmatched.id(), charge, new BigDecimal("125000"));
                 assertEquals(matched, reconciliation.match(accountant, unmatched.id(), charge, new BigDecimal("125000")));
                 assertEquals(0, collection.charges(accountant, period, code).getFirst().balance().signum());
+                assertThrows(IllegalArgumentException.class, () -> transfers.submit(resident, chargeId, BigDecimal.ONE,
+                        "QA", LocalDate.now(), reference + "-CLOSED"));
             } finally {
                 execute(connection, "DELETE FROM bank_transactions WHERE reference IN (?, ?, ?, ?, ?)",
                         reference, reference + "-A", reference + "-B", reference + "-C", reference + "-D");

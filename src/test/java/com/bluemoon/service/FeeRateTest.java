@@ -1,0 +1,28 @@
+package com.bluemoon.service;
+
+import com.bluemoon.model.Domain.AppUser;
+import com.bluemoon.model.Domain.CalculationBasis;
+import com.bluemoon.model.Domain.Role;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class FeeRateTest {
+    private final AppUser accountant = new AppUser(2, "le.thu.ngan", "Kế toán", Role.ACCOUNTANT);
+
+    @Test
+    void zeroRatePassesValidationButNegativeRateDoesNot() {
+        var fees = new FeeService(null);
+        LocalDate firstDay = LocalDate.of(2026, 1, 1);
+        // A zero rate is valid and reaches the null repository; a negative one is rejected first.
+        assertThrows(NullPointerException.class, () -> fees.create(accountant, "ZERO", "Phí không thu", true,
+                CalculationBasis.FIXED, BigDecimal.ZERO, firstDay));
+        assertThrows(NullPointerException.class, () -> fees.addRate(accountant, 1, BigDecimal.ZERO, firstDay));
+        assertThrows(IllegalArgumentException.class, () -> fees.create(accountant, "NEG", "Phí âm", true,
+                CalculationBasis.FIXED, new BigDecimal("-1"), firstDay));
+        assertThrows(IllegalArgumentException.class, () -> fees.addRate(accountant, 1, new BigDecimal("-1"), firstDay));
+    }
+}

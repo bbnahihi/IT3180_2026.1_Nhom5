@@ -1,6 +1,7 @@
 package com.bluemoon.dao;
 
 import com.bluemoon.config.Database;
+import com.bluemoon.model.Domain.Apartment;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.BillingPeriod;
 import com.bluemoon.model.Domain.CalculationBasis;
@@ -29,6 +30,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -46,6 +48,7 @@ class MySqlSprint2BillingTest {
     private Database database;
     private AppRepository repository;
     private AppUser admin;
+    private AppUser billingAccountant;
     private VehicleService vehicles;
     private UtilityService utilities;
     private CollectionService collections;
@@ -62,6 +65,7 @@ class MySqlSprint2BillingTest {
             assertTrue(result.next(), "Seed the demo administrator before running Sprint 2 integration checks.");
             admin = new AppUser(result.getLong(1), "admin", "QA", Role.ADMIN);
         }
+        billingAccountant = repository.findLoginCredential("le.thu.ngan").user();
         vehicles = new VehicleService(repository);
         utilities = new UtilityService(repository);
         collections = new CollectionService(repository);
@@ -87,7 +91,7 @@ class MySqlSprint2BillingTest {
                 }
             }
         }
-        var december = utilities.list(admin).stream().filter(bill -> bill.year() == 2026 && bill.month() == 12).toList();
+        var december = utilities.list(billingAccountant).stream().filter(bill -> bill.year() == 2026 && bill.month() == 12).toList();
         assertEquals(8, december.size());
         assertEquals(2_597_000, december.stream().mapToLong(bill -> bill.amount().longValueExact()).sum());
 
@@ -136,6 +140,38 @@ class MySqlSprint2BillingTest {
     }
 
     @Test
+    void issuesOnlyTheServiceFeeAtTheDocumentedDayRatioAndKeepsItsSnapshot() throws SQLException {
+        long movedInId = addApartment(TEST_APARTMENT);
+        String legacyCode = "Q3002";
+        long legacyId = addApartment(legacyCode);
+        YearMonth month = YearMonth.of(2096, 2);
+        var handover = month.atDay(7);
+        var movedIn = month.atDay(15);
+        repository.saveApartment(new Apartment(movedInId, TEST_APARTMENT, "HK-" + TEST_APARTMENT,
+                BigDecimal.valueOf(48), "QA Sprint 2", "0900000000", handover,
+                com.bluemoon.model.Domain.OccupancyStatus.OCCUPIED, true, movedIn));
+        var legacy = new Apartment(legacyId, legacyCode, "HK-" + legacyCode, BigDecimal.valueOf(48),
+                "QA Sprint 2", "0900000000", handover, com.bluemoon.model.Domain.OccupancyStatus.OCCUPIED, true);
+        repository.saveApartment(legacy);
+
+        var february = issue(month);
+        var service = charge(february, TEST_APARTMENT, "Phí dịch vụ");
+        assertCharge(service, CalculationBasis.PER_M2, 48, 10_000, 248_276, ChargeStatus.UNPAID);
+        assertEquals(movedIn, service.prorationDate());
+        var management = charge(february, TEST_APARTMENT, "Phí quản lý");
+        assertCharge(management, CalculationBasis.PER_M2, 48, 7_000, 336_000, ChargeStatus.UNPAID);
+        assertNull(management.prorationDate());
+        var legacyService = charge(february, legacyCode, "Phí dịch vụ");
+        assertCharge(legacyService, CalculationBasis.PER_M2, 48, 10_000, 480_000, ChargeStatus.UNPAID);
+        assertNull(legacyService.prorationDate());
+
+        repository.saveApartment(new Apartment(movedInId, TEST_APARTMENT, "HK-" + TEST_APARTMENT,
+                BigDecimal.valueOf(48), "QA Sprint 2", "0900000000", handover,
+                com.bluemoon.model.Domain.OccupancyStatus.OCCUPIED, true));
+        assertEquals(service, charge(february, TEST_APARTMENT, "Phí dịch vụ"));
+    }
+
+    @Test
     void parkingCountsOnlyActiveVehiclesAndPreservesIssuedSnapshots() throws SQLException {
         long apartment = addApartment(TEST_APARTMENT);
         vehicles.register(admin, apartment, VehicleType.MOTORCYCLE, "98QA-29001");
@@ -173,10 +209,10 @@ class MySqlSprint2BillingTest {
     void enteringTheSameHouseholdServiceAndPeriodTwiceKeepsOneBill() throws SQLException {
         long apartment = addApartment(TEST_APARTMENT);
         var original = bill(null, AUGUST, apartment, UtilityType.ELECTRICITY, 350_000);
-        utilities.save(admin, original);
+        utilities.save(billingAccountant, original);
         var firstSave = utilityBills(AUGUST, apartment).getFirst();
 
-        utilities.save(admin, new UtilityBillInput(null, original.year(), original.month(), apartment, original.type(),
+        utilities.save(billingAccountant, new UtilityBillInput(null, original.year(), original.month(), apartment, original.type(),
                 new BigDecimal("900000"), "Other provider", "QA-OTHER"));
         var bills = utilityBills(AUGUST, apartment);
         assertEquals(1, bills.size());
@@ -188,14 +224,14 @@ class MySqlSprint2BillingTest {
     @Test
     void publishesOnlyMatchingUtilityBillsAndLocksThemAfterPublication() throws SQLException {
         long apartment = addApartment(TEST_APARTMENT);
-        utilities.save(admin, bill(null, JULY, apartment, UtilityType.ELECTRICITY, 350_000));
-        utilities.save(admin, bill(null, JULY, apartment, UtilityType.WATER, 125_000));
-        utilities.save(admin, bill(null, JULY, apartment, UtilityType.INTERNET, 200_000));
-        utilities.save(admin, bill(null, AUGUST, apartment, UtilityType.ELECTRICITY, 800_000));
+        utilities.save(billingAccountant, bill(null, JULY, apartment, UtilityType.ELECTRICITY, 350_000));
+        utilities.save(billingAccountant, bill(null, JULY, apartment, UtilityType.WATER, 125_000));
+        utilities.save(billingAccountant, bill(null, JULY, apartment, UtilityType.INTERNET, 200_000));
+        utilities.save(billingAccountant, bill(null, AUGUST, apartment, UtilityType.ELECTRICITY, 800_000));
         var electricity = utilityBills(JULY, apartment).stream().filter(bill -> bill.type() == UtilityType.ELECTRICITY)
                 .findFirst().orElseThrow();
         assertFalse(electricity.issued());
-        utilities.save(admin, bill(electricity.id(), JULY, apartment, UtilityType.ELECTRICITY, 375_000));
+        utilities.save(billingAccountant, bill(electricity.id(), JULY, apartment, UtilityType.ELECTRICITY, 375_000));
 
         var july = issue(JULY);
         assertCharge(charge(july, TEST_APARTMENT, "Tiền điện"), CalculationBasis.EXTERNAL_BILL,
@@ -209,16 +245,16 @@ class MySqlSprint2BillingTest {
         assertDebt(july, TEST_APARTMENT, 1_516_000, 0, 1_516_000);
         assertEquals(3, utilityBills(JULY, apartment).stream().filter(UtilityBill::issued).count());
         assertFalse(utilityBills(AUGUST, apartment).getFirst().issued());
-        assertThrows(SQLException.class, () -> utilities.save(admin,
+        assertThrows(SQLException.class, () -> utilities.save(billingAccountant,
                 bill(electricity.id(), JULY, apartment, UtilityType.ELECTRICITY, 900_000)));
-        assertThrows(SQLException.class, () -> utilities.delete(admin, electricity.id()));
+        assertThrows(SQLException.class, () -> utilities.delete(billingAccountant, electricity.id()));
     }
 
     @Test
     void keepsIssuedIdentityAndScopesHistoryByApartmentAfterACodeIsReused() throws Exception {
         new com.bluemoon.config.DatabaseBootstrap(database).initialize();
         long original = addApartment(TEST_APARTMENT);
-        utilities.save(admin, bill(null, MAY, original, UtilityType.WATER, 125_000));
+        utilities.save(billingAccountant, bill(null, MAY, original, UtilityType.WATER, 125_000));
         BillingPeriod period = issue(MAY);
         try (Connection connection = database.openConnection(); var rename = connection.prepareStatement("""
                 UPDATE apartments SET code = 'Q3999', household_name = 'Hộ mới' WHERE id = ?
@@ -337,7 +373,7 @@ class MySqlSprint2BillingTest {
              var credits = query.executeQuery("SELECT 1 FROM apartment_credits WHERE remaining_amount > 0 LIMIT 1")) {
             assertFalse(credits.next(), "Publication can consume existing credits. Run with a clean demo ledger.");
         }
-        BillingPeriod period = new BillingService(repository).issue(admin, month.getYear(), month.getMonthValue(),
+        BillingPeriod period = new BillingService(repository).issue(billingAccountant, month.getYear(), month.getMonthValue(),
                 month.atDay(1), month.atEndOfMonth());
         periods.add(period.id());
         return period;
@@ -373,7 +409,7 @@ class MySqlSprint2BillingTest {
     }
 
     private List<UtilityBill> utilityBills(YearMonth month, long apartment) throws SQLException {
-        return utilities.list(admin).stream().filter(bill -> bill.apartmentId() == apartment
+        return utilities.list(billingAccountant).stream().filter(bill -> bill.apartmentId() == apartment
                 && bill.year() == month.getYear() && bill.month() == month.getMonthValue()).toList();
     }
 

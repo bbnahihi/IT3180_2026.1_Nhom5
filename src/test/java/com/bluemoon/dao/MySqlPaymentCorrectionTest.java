@@ -60,6 +60,8 @@ class MySqlPaymentCorrectionTest {
             // Reproduce an older payment profile before re-running startup.
             try (var alter = connection.createStatement()) {
                 alter.executeUpdate("ALTER TABLE payments DROP CHECK chk_payment_applied, DROP COLUMN applied_amount");
+                alter.executeUpdate("ALTER TABLE fee_rates DROP CHECK chk_fee_rate_nonnegative,"
+                        + " ADD CONSTRAINT chk_fee_rate_positive CHECK (unit_price > 0)");
             }
             bootstrap.initialize();
             apartment = insert(connection, """
@@ -93,6 +95,13 @@ class MySqlPaymentCorrectionTest {
                     """);
             insert(connection, "INSERT INTO fee_rates(fee_type_id, unit_price, effective_from, created_by) VALUES (?, 20, '2024-09-01', ?)",
                     nextFee, admin.id());
+            // Bootstrap migrated the old positive-only check, so a zero rate is now accepted.
+            insert(connection, "INSERT INTO fee_rates(fee_type_id, unit_price, effective_from, created_by)"
+                    + " VALUES (?, 0, '2024-10-01', ?)", nextFee, admin.id());
+            try (var cleanup = connection.createStatement()) {
+                cleanup.executeUpdate("DELETE FROM fee_rates WHERE fee_type_id = " + nextFee
+                        + " AND effective_from = '2024-10-01'");
+            }
         }
 
         transfers.submit(resident, charge, money(140), "QA", paidOn, "SOURCE");
@@ -169,8 +178,15 @@ class MySqlPaymentCorrectionTest {
         assertEquals(money(-85), reports.report(accountant, YearMonth.from(refundedOn)).cashReceived());
         assertEquals(money(55), reports.report(accountant, YearMonth.from(paidOn)).recovered());
 
+        var statement = collections.annualStatement(resident, 2024);
+        assertEquals(List.of(money(140), money(45), money(-45), money(-50), money(-35)),
+                statement.stream().map(com.bluemoon.model.AnnualFeeEntry::amount).toList());
+        assertTrue(collections.annualStatement(resident, 2023).isEmpty());
+        assertTrue(collections.annualStatement(outsider, 2024).isEmpty());
+        assertThrows(SecurityException.class, () -> collections.annualStatement(accountant, 2024));
+
         var withSpent = post(collections, accountant, charge, paidOn, 100, "SPENT");
-        var next = new BillingService(repo).issue(admin, 2024, 10, LocalDate.of(2024, 10, 1), LocalDate.of(2024, 10, 31));
+        var next = new BillingService(repo).issue(accountant, 2024, 10, LocalDate.of(2024, 10, 1), LocalDate.of(2024, 10, 31));
         assertEquals(money(20), collections.charges(resident, next.id(), "").getFirst().paid());
         assertEquals(money(35), collections.debts(resident, period, null, null, null).getFirst().creditBalance());
         assertThrows(IllegalArgumentException.class, () -> collections.correctPayment(accountant, withSpent,
@@ -186,7 +202,7 @@ class MySqlPaymentCorrectionTest {
         // Issuance and refund may win in either order, but cannot both spend the same advance.
         long racingPayment = post(collections, accountant, charge, paidOn, 50, "RACE");
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
-            var issue = pool.submit(() -> new BillingService(repo).issue(admin, 2024, 11,
+            var issue = pool.submit(() -> new BillingService(repo).issue(accountant, 2024, 11,
                     LocalDate.of(2024, 11, 1), LocalDate.of(2024, 11, 30)));
             var tryRefund = pool.submit(() -> {
                 try {
