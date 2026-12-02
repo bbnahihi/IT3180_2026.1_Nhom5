@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS apartments (
     household_name VARCHAR(120) NOT NULL,
     contact_phone VARCHAR(32) NOT NULL,
     move_in_date DATE NOT NULL,
+    household_move_in_date DATE NULL,
     occupancy_status ENUM('OCCUPIED', 'VACANT', 'RENTED') NOT NULL DEFAULT 'OCCUPIED',
     active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -118,6 +119,17 @@ CREATE TABLE IF NOT EXISTS fee_types (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS contribution_campaigns (
+    fee_type_id BIGINT NOT NULL PRIMARY KEY,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    created_by BIGINT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_contribution_campaign_dates CHECK (end_date >= start_date),
+    CONSTRAINT fk_contribution_campaign_fee FOREIGN KEY (fee_type_id) REFERENCES fee_types(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_contribution_campaign_user FOREIGN KEY (created_by) REFERENCES app_users(id) ON DELETE RESTRICT
+);
+
 CREATE TABLE IF NOT EXISTS fee_rates (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     fee_type_id BIGINT NOT NULL,
@@ -126,7 +138,7 @@ CREATE TABLE IF NOT EXISTS fee_rates (
     created_by BIGINT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_fee_rate_start (fee_type_id, effective_from),
-    CONSTRAINT chk_fee_rate_positive CHECK (unit_price > 0),
+    CONSTRAINT chk_fee_rate_nonnegative CHECK (unit_price >= 0),
     CONSTRAINT fk_fee_rate_type FOREIGN KEY (fee_type_id) REFERENCES fee_types(id) ON DELETE RESTRICT,
     CONSTRAINT fk_fee_rate_user FOREIGN KEY (created_by) REFERENCES app_users(id) ON DELETE RESTRICT
 );
@@ -219,6 +231,7 @@ CREATE TABLE IF NOT EXISTS charges (
     calculation_basis_snapshot ENUM('PER_M2', 'PER_RESIDENT', 'PER_MOTORCYCLE', 'PER_CAR', 'FIXED', 'EXTERNAL_BILL') NOT NULL,
     quantity_snapshot DECIMAL(10, 2) NOT NULL,
     unit_price_snapshot DECIMAL(15, 2) NOT NULL,
+    service_move_in_date_snapshot DATE NULL,
     amount DECIMAL(15, 0) NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_charge_apartment_fee_period (apartment_id, fee_type_id, billing_period_id),
