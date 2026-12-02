@@ -99,6 +99,20 @@ class MySqlRecoveryTest {
             String revokedOtp = receiveCode(deliveries, phone);
             accounts.revokeRecoveryPhone(admin, userId, original);
             assertFalse(client.complete(revoked, revokedOtp, original, original).get(4, TimeUnit.SECONDS));
+
+            accounts.verifyRecoveryPhone(admin, userId, nationalId, phone, original);
+            UUID beforeDeparture = recovery.request(nationalId, phone);
+            String beforeDepartureOtp = receiveCode(deliveries, phone);
+            long residentId = repository.listResidents(apartmentId).stream()
+                    .filter(member -> nationalId.equals(member.nationalId())).findFirst().orElseThrow().id();
+            new com.bluemoon.service.ResidentService(repository).recordDeparture(admin, apartmentId, residentId,
+                    java.time.LocalDate.now(), null);
+            assertFalse(recovery.complete(beforeDeparture, beforeDepartureOtp, original, original));
+            expire(database, userId);
+            recovery.request(nationalId, phone);
+            assertNull(deliveries.poll(200, TimeUnit.MILLISECONDS));
+            assertFalse(repository.listUserAccounts().stream().filter(account -> account.id() == userId)
+                    .findFirst().orElseThrow().recoveryVerified());
         } finally {
             execute(database, "DELETE FROM app_users WHERE username IN (?, ?)", adminName, residentName);
             execute(database, "DELETE FROM residents WHERE national_id = ? AND full_name = 'QA OTP resident'", nationalId);

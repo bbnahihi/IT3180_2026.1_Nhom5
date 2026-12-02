@@ -4,6 +4,9 @@ import com.bluemoon.config.Database;
 import com.bluemoon.config.DatabaseBootstrap;
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.model.Domain.AppUser;
+import com.bluemoon.model.Domain.Gender;
+import com.bluemoon.model.Domain.HouseholdRelationship;
+import com.bluemoon.model.Domain.Resident;
 import com.bluemoon.model.Domain.Role;
 import org.junit.jupiter.api.Test;
 
@@ -35,10 +38,10 @@ class ResidentDirectoryTest {
                            (3, 'B202', 'H202', 48, 'Hộ trống', '0900000002', '2020-01-01')
                     """);
             sql.executeUpdate("""
-                    INSERT INTO residents(id, apartment_id, full_name, date_of_birth, gender, relationship, move_in_date)
-                    VALUES (1, 1, 'Nguyễn Văn An', '1990-01-01', 'MALE', 'HEAD', '2020-01-01'),
-                           (2, 2, 'Trần Thị Bình', '1990-01-01', 'FEMALE', 'HEAD', '2020-01-01'),
-                           (3, 1, 'Nguyễn Văn Đạt', '1990-01-01', 'MALE', 'OTHER', '2020-01-01')
+                    INSERT INTO residents(id, apartment_id, full_name, date_of_birth, gender, national_id, relationship, move_in_date)
+                    VALUES (1, 1, 'Nguyễn Văn An', '1990-01-01', 'MALE', '000000000001', 'HEAD', '2020-01-01'),
+                           (2, 2, 'Trần Thị Bình', '1990-01-01', 'FEMALE', NULL, 'HEAD', '2020-01-01'),
+                           (3, 1, 'Nguyễn Văn Đạt', '1990-01-01', 'MALE', NULL, 'OTHER', '2020-01-01')
                     """);
             try {
                 var repository = new AppRepository(database);
@@ -66,9 +69,34 @@ class ResidentDirectoryTest {
                         repository.listResidentDirectory(1L, today.minusDays(1)).getFirst().residenceStatus());
                 assertEquals(PERMANENT_RESIDENCE,
                         repository.listResidentDirectory(1L, today.plusDays(1)).getFirst().residenceStatus());
+
+                assertThrows(SecurityException.class, () -> directory.recordDeparture(resident, 1, 1, today, 3L));
+                assertThrows(IllegalArgumentException.class, () -> directory.recordDeparture(admin, 1, 1, today, null));
+                assertThrows(IllegalArgumentException.class, () -> directory.recordDeparture(admin, 1, 1, today, 2L));
+                assertThrows(IllegalArgumentException.class, () -> directory.recordDeparture(admin, 1, 1, today.plusDays(1), 3L));
+                assertThrows(IllegalArgumentException.class, () -> directory.recordDeparture(admin, 1, 1, LocalDate.of(2019, 12, 31), 3L));
+                var arrival = new Resident(null, 3L, "Nguyễn Văn An", LocalDate.of(1990, 1, 1),
+                        Gender.MALE, "000000000001", HouseholdRelationship.HEAD, today);
+                assertThrows(IllegalArgumentException.class, () -> directory.save(admin, arrival, false));
+                directory.recordDeparture(admin, 1, 1, today, 3L);
+                assertEquals(List.of(3L), directory.list(resident, 1).stream().map(value -> value.id()).toList());
+                assertEquals(HouseholdRelationship.HEAD, directory.list(admin, 1).getFirst().relationship());
+                var departed = directory.search(admin, "nguyen van an", null, true).getFirst().resident();
+                assertEquals(today, departed.moveOutDate());
+                assertEquals(HouseholdRelationship.HEAD, departed.relationship());
+                directory.save(admin, arrival, false);
+                assertEquals(3L, directory.search(admin, "nguyen van an", null).getFirst().apartment().id());
+                assertEquals(2, directory.search(admin, "nguyen van an", null, true).size());
+                assertThrows(IllegalArgumentException.class,
+                        () -> history.record(admin, 1, TEMPORARY_ABSENCE, today, null, "Công tác"));
+                assertEquals(5, history.list(admin).size());
+                assertTrue(directory.search(resident, "nguyen van an", null, true).isEmpty());
+                assertThrows(IllegalArgumentException.class, () -> directory.recordDeparture(admin, 1, 1, today, 3L));
+                directory.recordDeparture(admin, 1, 3, today, null);
+                assertTrue(directory.list(admin, 1).isEmpty());
             } finally {
                 sql.executeUpdate("DELETE FROM residence_changes WHERE resident_id IN (1, 2, 3)");
-                sql.executeUpdate("DELETE FROM residents WHERE id IN (1, 2, 3)");
+                sql.executeUpdate("DELETE FROM residents WHERE apartment_id IN (1, 2, 3)");
                 sql.executeUpdate("DELETE FROM apartments WHERE id IN (1, 2, 3)");
                 sql.executeUpdate("DELETE FROM app_users WHERE id = 1");
             }

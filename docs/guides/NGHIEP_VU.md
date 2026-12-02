@@ -28,7 +28,7 @@ Tầng nghiệp vụ kiểm tra quyền và hiệu lực của phiên đăng nh�
 | Nhóm | Trường và quy tắc chính |
 |---|---|
 | Căn hộ/hộ | Mã căn gồm một chữ cái và 3-4 chữ số, như A101 hoặc P1002; tầng lấy từ phần số trước hai chữ số cuối, trong khoảng 1-30. Mã căn và mã hộ khẩu duy nhất, mã hộ có dạng `HK-...`. Diện tích dương, tối đa hai chữ số thập phân; ngày nhận nhà không ở tương lai. Có tình trạng đang ở/trống/cho thuê và cờ tính phí cho các kỳ mới. |
-| Nhân khẩu | Họ tên 2-50 ký tự chữ và khoảng trắng; ngày sinh trước hôm nay; ngày chuyển đến không trước ngày sinh và không ở tương lai. Người từ 14 tuổi cần CCCD/CMND 9 hoặc 12 chữ số; số giấy tờ không trùng. Cư dân đầu tiên của hộ phải là chủ hộ. Thay chủ hộ cần xác nhận, chủ hộ cũ chuyển sang quan hệ Khác. |
+| Nhân khẩu | Họ tên 2-50 ký tự chữ và khoảng trắng; ngày sinh trước hôm nay; ngày chuyển đến không trước ngày sinh và không ở tương lai. Người từ 14 tuổi cần CCCD/CMND 9 hoặc 12 chữ số. Số giấy tờ duy nhất trong danh sách nhân khẩu hiện hành. Nhân khẩu đầu tiên là chủ hộ. Khi đổi chủ hộ cùng căn hộ, chủ hộ cũ chuyển sang quan hệ Khác sau khi xác nhận. Khi chủ hộ chuyển đi, chọn người thay nếu còn nhân khẩu. Ngày chuyển đi từ ngày chuyển đến đến hôm nay và hồ sơ cũ giữ nguyên quan hệ cùng lịch sử cư trú. |
 | Phương tiện | Căn hộ đang hoạt động, loại xe và biển số. Biển số được chuẩn hóa, không trùng biển số đang hoạt động. Xe đã ngừng đăng ký vẫn giữ trong dữ liệu nhưng không tính ở lần phát hành sau. |
 | Hóa đơn tiện ích | Một hóa đơn cho mỗi căn/kỳ/loại điện, nước hoặc internet. Số tiền nguyên VND dương, tối đa 13 chữ số; có nhà cung cấp và mã đối chiếu tùy chọn. Trước khi phát hành thì sửa/xóa được; phát hành rồi thì bị chặn. |
 | Yêu cầu cư dân | Căn hộ, người báo, phân loại, tiêu đề, mô tả, trạng thái và ghi chú xử lý. Yêu cầu mới ở trạng thái Tiếp nhận; bản ghi lưu thời điểm tạo và lần cập nhật gần nhất. Chưa có bảng lưu riêng từng lần chuyển trạng thái. |
@@ -50,7 +50,7 @@ Người liên hệ được quản lý trong hồ sơ căn hộ (`apartments.ho
 | Cách tính | Số tiền |
 |---|---|
 | Theo diện tích (`PER_M2`) | Diện tích × đơn giá |
-| Theo nhân khẩu (`PER_RESIDENT`) | Số cư dân trong hộ tại lần phát hành × đơn giá |
+| Theo nhân khẩu (`PER_RESIDENT`) | Số nhân khẩu chưa chuyển đi tại lần phát hành × đơn giá |
 | Theo xe máy/ô tô (`PER_MOTORCYCLE`, `PER_CAR`) | Số xe đúng loại đang hoạt động tại lần phát hành × đơn giá |
 | Theo căn (`FIXED`) | Đơn giá cố định |
 | Theo hóa đơn (`EXTERNAL_BILL`) | Số tiền nhập trên hóa đơn nhà cung cấp của căn/kỳ |

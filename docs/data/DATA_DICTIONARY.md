@@ -9,7 +9,7 @@ Tài liệu giải thích mục đích các bảng trong database. Tên cột, k
 | `app_users` | Tài khoản, thông tin đăng nhập, vai trò và trạng thái. | Tài khoản cư dân có thể gắn với căn hộ; các bảng nghiệp vụ tham chiếu tới người ghi nhận. |
 | `account_login_state` | Số lần đăng nhập sai và thời điểm hết khóa tạm. | Một dòng cho mỗi tài khoản; xóa cùng tài khoản. |
 | `apartments` | Mã căn, hộ khẩu, diện tích, liên hệ, ngày nhận nhà và tình trạng căn. | Hồ sơ gốc cho cư dân, phương tiện, hóa đơn và các khoản theo căn. |
-| `residents` | Nhân khẩu, giấy tờ, quan hệ với chủ hộ và ngày chuyển đến. | Mỗi người thuộc một căn hộ; một căn hộ có tối đa một chủ hộ. |
+| `residents` | Hồ sơ theo từng lần cư trú tại một căn hộ, với giấy tờ, quan hệ, ngày đến và ngày đi. | Giữ hồ sơ đã chuyển đi. Mỗi số giấy tờ chỉ có một hồ sơ hiện hành và mỗi căn hộ tối đa một chủ hộ hiện hành. |
 | `residence_changes` | Lịch sử thường trú, tạm trú hoặc tạm vắng và người ghi nhận. | Gắn với cư dân và tài khoản ghi nhận; hiện chưa dùng để tính số nhân khẩu. |
 | `vehicles` | Loại xe, biển số và trạng thái đăng ký. | Thuộc một căn hộ; biển số đang hoạt động phải duy nhất. |
 
