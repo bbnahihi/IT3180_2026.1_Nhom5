@@ -14,7 +14,7 @@ public final class RecoveryRepository {
             FROM account_recovery r
             JOIN app_users u ON u.id = r.user_id AND u.phone = r.verified_phone
             JOIN residents p ON p.id = r.resident_id AND p.national_id = r.verified_national_id
-                AND p.apartment_id = u.apartment_id
+                AND p.apartment_id = u.apartment_id AND p.move_out_date IS NULL
             WHERE u.active = TRUE AND u.role = 'RESIDENT'
             """;
     private static final String NEW_CODE_ALLOWED = "(requested_at IS NULL OR requested_at <= CURRENT_TIMESTAMP - INTERVAL 5 MINUTE)";
@@ -29,7 +29,7 @@ public final class RecoveryRepository {
             lockUser(connection, userId);
             String query = """
                     SELECT p.id FROM app_users u JOIN residents p ON p.apartment_id = u.apartment_id
-                    WHERE u.id = ? AND u.active = TRUE AND u.role = 'RESIDENT' AND u.phone = ? AND p.national_id = ?
+                    WHERE u.id = ? AND u.active = TRUE AND u.role = 'RESIDENT' AND u.phone = ? AND p.active_national_id = ?
                     FOR UPDATE
                     """;
             Long residentId = findId(connection, query, userId, phone, nationalId);

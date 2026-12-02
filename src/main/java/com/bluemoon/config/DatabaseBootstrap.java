@@ -28,6 +28,7 @@ public final class DatabaseBootstrap {
                 if (!sql.isBlank()) statement.execute(sql);
             }
             ensureApartmentProfile(connection);
+            ensureResidentProfile(connection);
             ensureUserProfile(connection);
             ensureFeeCalculationBasis(connection);
             ensureFeeProfile(connection);
@@ -101,6 +102,25 @@ public final class DatabaseBootstrap {
             try (Statement statement = connection.createStatement()) {
                 statement.executeUpdate("ALTER TABLE fee_types ADD COLUMN active BOOLEAN NOT NULL DEFAULT TRUE");
             }
+        }
+    }
+
+    private static void ensureResidentProfile(Connection connection) throws SQLException {
+        if (hasColumn(connection, "residents", "move_out_date")) return;
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    ALTER TABLE residents
+                        ADD COLUMN move_out_date DATE NULL,
+                        MODIFY COLUMN head_apartment_id BIGINT GENERATED ALWAYS AS (
+                            IF(move_out_date IS NULL AND relationship = 'HEAD', apartment_id, NULL)
+                        ) STORED,
+                        ADD COLUMN active_national_id VARCHAR(12) GENERATED ALWAYS AS (
+                            IF(move_out_date IS NULL, national_id, NULL)
+                        ) STORED,
+                        ADD UNIQUE KEY uq_resident_active_national_id (active_national_id),
+                        DROP INDEX national_id,
+                        ADD CONSTRAINT chk_resident_dates CHECK (move_out_date IS NULL OR move_out_date >= move_in_date)
+                    """);
         }
     }
 

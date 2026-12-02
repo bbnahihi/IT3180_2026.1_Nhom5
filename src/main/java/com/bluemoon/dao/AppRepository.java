@@ -5,6 +5,7 @@ import com.bluemoon.model.AnnualFeeEntry;
 import com.bluemoon.model.Domain.*;
 import com.bluemoon.model.PaymentCorrection;
 import com.bluemoon.service.BillingRules;
+import com.bluemoon.service.HouseholdHeadExistsException;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -145,7 +146,7 @@ public final class AppRepository {
                 FROM app_users u LEFT JOIN account_login_state s ON s.user_id = u.id
                 LEFT JOIN account_recovery r ON r.user_id = u.id
                 LEFT JOIN residents p ON p.id = r.resident_id AND p.apartment_id = u.apartment_id
-                    AND p.national_id = r.verified_national_id
+                    AND p.active_national_id = r.verified_national_id
                 ORDER BY u.display_name, u.username
                 """;
         List<UserAccount> users = new ArrayList<>();
@@ -702,10 +703,20 @@ public final class AppRepository {
     }
 
     public List<Resident> listResidents(long apartmentId) throws SQLException {
-        String sql = "SELECT id, apartment_id, full_name, date_of_birth, gender, national_id, relationship, move_in_date "
-                + "FROM residents WHERE apartment_id = ? ORDER BY relationship = 'HEAD' DESC, full_name";
+        try (Connection connection = database.openConnection()) {
+            return currentResidents(connection, apartmentId);
+        }
+    }
+
+    private static List<Resident> currentResidents(Connection connection, long apartmentId) throws SQLException {
+        String sql = """
+                SELECT id, apartment_id, full_name, date_of_birth, gender, national_id, relationship,
+                       move_in_date, move_out_date
+                FROM residents WHERE apartment_id = ? AND move_out_date IS NULL
+                ORDER BY relationship = 'HEAD' DESC, full_name
+                """;
         List<Resident> residents = new ArrayList<>();
-        try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
+        try (PreparedStatement query = connection.prepareStatement(sql)) {
             query.setLong(1, apartmentId);
             try (ResultSet result = query.executeQuery()) {
                 while (result.next()) residents.add(readResident(result));
@@ -715,24 +726,33 @@ public final class AppRepository {
     }
 
     public List<ResidentDirectoryEntry> listResidentDirectory(Long apartmentId, LocalDate asOf) throws SQLException {
+        return listResidentDirectory(apartmentId, asOf, false);
+    }
+
+    public List<ResidentDirectoryEntry> listResidentDirectory(Long apartmentId, LocalDate asOf,
+                                                              boolean includeDeparted) throws SQLException {
         String sql = """
                 SELECT a.id AS apartment_id, a.code, a.household_code, a.area_m2, a.household_name,
                        a.contact_phone, a.move_in_date AS apartment_move_in, a.occupancy_status, a.active,
                        a.household_move_in_date,
                        r.id AS resident_id, r.full_name, r.date_of_birth, r.gender, r.national_id,
-                       r.relationship, r.move_in_date AS resident_move_in,
+                       r.relationship, r.move_in_date AS resident_move_in, r.move_out_date,
                        (SELECT c.status FROM residence_changes c
                         WHERE c.resident_id = r.id AND c.start_date <= ?
                           AND (c.end_date IS NULL OR c.end_date >= ?)
+                          AND (r.move_out_date IS NULL OR r.move_out_date > ?)
                         ORDER BY c.start_date DESC, c.id DESC LIMIT 1) AS residence_status
                 FROM apartments a LEFT JOIN residents r ON r.apartment_id = a.id
+                    AND (? OR r.move_out_date IS NULL)
                 """ + (apartmentId == null ? "" : "WHERE a.id = ?\n")
-                + "ORDER BY a.code, r.relationship = 'HEAD' DESC, r.full_name";
+                + "ORDER BY a.code, r.move_out_date IS NOT NULL, r.relationship = 'HEAD' DESC, r.full_name";
         List<ResidentDirectoryEntry> entries = new ArrayList<>();
         try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
             query.setDate(1, Date.valueOf(asOf));
             query.setDate(2, Date.valueOf(asOf));
-            if (apartmentId != null) query.setLong(3, apartmentId);
+            query.setDate(3, Date.valueOf(asOf));
+            query.setBoolean(4, includeDeparted);
+            if (apartmentId != null) query.setLong(5, apartmentId);
             try (ResultSet result = query.executeQuery()) {
                 while (result.next()) {
                     Apartment apartment = new Apartment(result.getLong("apartment_id"), result.getString("code"),
@@ -746,7 +766,8 @@ public final class AppRepository {
                             result.getString("full_name"), result.getDate("date_of_birth").toLocalDate(),
                             Gender.valueOf(result.getString("gender")), result.getString("national_id"),
                             HouseholdRelationship.valueOf(result.getString("relationship")),
-                            result.getDate("resident_move_in").toLocalDate());
+                            result.getDate("resident_move_in").toLocalDate(),
+                            result.getObject("move_out_date", LocalDate.class));
                     String status = result.getString("residence_status");
                     entries.add(new ResidentDirectoryEntry(apartment, resident,
                             status == null ? null : ResidenceStatus.valueOf(status)));
@@ -760,18 +781,20 @@ public final class AppRepository {
         try (Connection connection = database.openConnection()) {
             connection.setAutoCommit(false);
             try {
-                try (PreparedStatement lock = connection.prepareStatement("SELECT id FROM apartments WHERE id = ? FOR UPDATE")) {
-                    lock.setLong(1, resident.apartmentId());
-                    try (ResultSet result = lock.executeQuery()) {
-                        if (!result.next()) throw new SQLException("Không tìm thấy căn hộ cần cập nhật.");
-                    }
+                lockResidentApartment(connection, resident.apartmentId());
+                var household = currentResidents(connection, resident.apartmentId());
+                var otherHead = household.stream().filter(value -> value.relationship() == HouseholdRelationship.HEAD
+                        && !value.id().equals(resident.id())).findFirst().orElse(null);
+                if (resident.relationship() != HouseholdRelationship.HEAD && otherHead == null) {
+                    throw new IllegalArgumentException("Hộ đang có cư dân phải có đúng một chủ hộ.");
                 }
-                if (replaceHead && resident.relationship() == HouseholdRelationship.HEAD) {
+                if (resident.relationship() == HouseholdRelationship.HEAD && otherHead != null && !replaceHead) {
+                    throw new HouseholdHeadExistsException(otherHead.fullName());
+                }
+                if (otherHead != null && resident.relationship() == HouseholdRelationship.HEAD) {
                     try (PreparedStatement replace = connection.prepareStatement(
-                            "UPDATE residents SET relationship = 'OTHER' WHERE apartment_id = ? "
-                                    + "AND relationship = 'HEAD' AND id <> ?")) {
-                        replace.setLong(1, resident.apartmentId());
-                        replace.setLong(2, resident.id() == null ? -1 : resident.id());
+                            "UPDATE residents SET relationship = 'OTHER' WHERE id = ?")) {
+                        replace.setLong(1, otherHead.id());
                         replace.executeUpdate();
                     }
                 }
@@ -785,7 +808,7 @@ public final class AppRepository {
                 } else {
                     try (PreparedStatement update = connection.prepareStatement(
                             "UPDATE residents SET full_name = ?, date_of_birth = ?, gender = ?, national_id = ?, "
-                                    + "relationship = ?, move_in_date = ? WHERE id = ? AND apartment_id = ?")) {
+                                    + "relationship = ?, move_in_date = ? WHERE id = ? AND apartment_id = ? AND move_out_date IS NULL")) {
                         update.setString(1, resident.fullName());
                         update.setDate(2, Date.valueOf(resident.dateOfBirth()));
                         update.setString(3, resident.gender().name());
@@ -805,12 +828,62 @@ public final class AppRepository {
         }
     }
 
+    public void recordResidentDeparture(long apartmentId, long residentId, LocalDate moveOutDate,
+                                        Long replacementHeadId) throws SQLException {
+        try (Connection connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                lockResidentApartment(connection, apartmentId);
+                var household = currentResidents(connection, apartmentId);
+                var resident = household.stream().filter(value -> value.id() == residentId).findFirst()
+                        .orElseThrow(() -> new IllegalArgumentException("Nhân khẩu đã chuyển đi hoặc không thuộc căn hộ này."));
+                if (moveOutDate.isBefore(resident.moveInDate())) {
+                    throw new IllegalArgumentException("Ngày chuyển đi phải từ ngày chuyển đến trở đi.");
+                }
+                if (resident.relationship() == HouseholdRelationship.HEAD && household.size() > 1) {
+                    boolean validReplacement = household.stream().anyMatch(value -> value.id() != residentId
+                            && value.id().equals(replacementHeadId));
+                    if (!validReplacement) {
+                        throw new IllegalArgumentException("Chọn chủ hộ mới trong số nhân khẩu còn lại của căn hộ.");
+                    }
+                } else if (replacementHeadId != null) {
+                    throw new IllegalArgumentException("Hồ sơ này không cần đổi chủ hộ.");
+                }
+                try (PreparedStatement update = connection.prepareStatement("UPDATE residents SET move_out_date = ? WHERE id = ?")) {
+                    update.setDate(1, Date.valueOf(moveOutDate));
+                    update.setLong(2, residentId);
+                    update.executeUpdate();
+                }
+                if (replacementHeadId != null) {
+                    try (PreparedStatement update = connection.prepareStatement("UPDATE residents SET relationship = 'HEAD' WHERE id = ?")) {
+                        update.setLong(1, replacementHeadId);
+                        update.executeUpdate();
+                    }
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException exception) {
+                connection.rollback();
+                throw exception;
+            }
+        }
+    }
+
+    private static void lockResidentApartment(Connection connection, long apartmentId) throws SQLException {
+        try (PreparedStatement lock = connection.prepareStatement("SELECT id FROM apartments WHERE id = ? FOR UPDATE")) {
+            lock.setLong(1, apartmentId);
+            try (ResultSet result = lock.executeQuery()) {
+                if (!result.next()) throw new IllegalArgumentException("Không tìm thấy căn hộ cần cập nhật.");
+            }
+        }
+    }
+
     private static Resident readResident(ResultSet result) throws SQLException {
         Date birthDate = result.getDate("date_of_birth");
         Date moveInDate = result.getDate("move_in_date");
         return new Resident(result.getLong("id"), result.getLong("apartment_id"), result.getString("full_name"),
                 birthDate.toLocalDate(), Gender.valueOf(result.getString("gender")), result.getString("national_id"),
-                HouseholdRelationship.valueOf(result.getString("relationship")), moveInDate.toLocalDate());
+                HouseholdRelationship.valueOf(result.getString("relationship")), moveInDate.toLocalDate(),
+                result.getObject("move_out_date", LocalDate.class));
     }
 
     public List<ResidenceChange> listResidenceChanges() throws SQLException {
@@ -841,17 +914,18 @@ public final class AppRepository {
 
     public void saveResidenceChange(long residentId, ResidenceStatus status, LocalDate startDate,
                                     LocalDate endDate, String reason, long recordedBy) throws SQLException {
-        String sql = "INSERT INTO residence_changes(resident_id, status, start_date, end_date, reason, recorded_by) "
-                + "VALUES (?, ?, ?, ?, ?, ?)";
+        String sql = """
+                INSERT INTO residence_changes(resident_id, status, start_date, end_date, reason, recorded_by)
+                SELECT id, ?, ?, ?, ?, ? FROM residents WHERE id = ? AND move_out_date IS NULL
+                """;
         try (Connection connection = database.openConnection(); PreparedStatement insert = connection.prepareStatement(sql)) {
-            insert.setLong(1, residentId);
-            insert.setString(2, status.name());
-            insert.setDate(3, Date.valueOf(startDate));
-            if (endDate == null) insert.setNull(4, Types.DATE);
-            else insert.setDate(4, Date.valueOf(endDate));
-            insert.setString(5, reason);
-            insert.setLong(6, recordedBy);
-            insert.executeUpdate();
+            insert.setString(1, status.name());
+            insert.setDate(2, Date.valueOf(startDate));
+            insert.setObject(3, endDate, Types.DATE);
+            insert.setString(4, reason);
+            insert.setLong(5, recordedBy);
+            insert.setLong(6, residentId);
+            if (insert.executeUpdate() != 1) throw new IllegalArgumentException("Nhân khẩu đã chuyển đi hoặc không tồn tại.");
         }
     }
 
@@ -1021,7 +1095,7 @@ public final class AppRepository {
                 JOIN fee_rates r ON r.fee_type_id = f.id
                   AND r.effective_from = (SELECT MAX(r2.effective_from) FROM fee_rates r2
                                           WHERE r2.fee_type_id = f.id AND r2.effective_from <= ?)
-                LEFT JOIN (SELECT apartment_id, COUNT(*) AS resident_count FROM residents GROUP BY apartment_id) rc
+                LEFT JOIN (SELECT apartment_id, COUNT(*) AS resident_count FROM residents WHERE move_out_date IS NULL GROUP BY apartment_id) rc
                   ON rc.apartment_id = a.id
                 LEFT JOIN (SELECT apartment_id,
                                   COUNT(CASE WHEN vehicle_type = 'MOTORCYCLE' THEN 1 END) AS motorcycle_count,
@@ -1316,7 +1390,7 @@ public final class AppRepository {
                     SELECT apartment_id, SUM(remaining_amount) AS credit_balance
                     FROM apartment_credits GROUP BY apartment_id
                 ), resident_counts AS (
-                    SELECT apartment_id, COUNT(*) AS resident_count FROM residents GROUP BY apartment_id
+                    SELECT apartment_id, COUNT(*) AS resident_count FROM residents WHERE move_out_date IS NULL GROUP BY apartment_id
                 ), debts AS (
                     SELECT COALESCE(MAX(c.apartment_code_snapshot), MAX(a.code)) AS code,
                            COALESCE(MAX(c.household_name_snapshot), MAX(a.household_name)) AS household_name,

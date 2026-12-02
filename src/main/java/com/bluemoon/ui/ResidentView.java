@@ -20,6 +20,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
@@ -45,6 +46,7 @@ final class ResidentView extends VBox {
     private final AppUser user;
     private final javafx.scene.control.TextField search = Ui.textField("Mã căn, họ tên, CCCD, điện thoại hoặc tầng");
     private final ComboBox<ResidenceStatus> statusFilter = new ComboBox<>();
+    private final CheckBox includeDeparted = new CheckBox("Gồm người đã chuyển đi");
     private final TableView<ResidentDirectoryEntry> table = new TableView<>();
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
@@ -72,6 +74,7 @@ final class ResidentView extends VBox {
         clear.setOnAction(event -> {
             search.clear();
             statusFilter.setValue(null);
+            includeDeparted.setSelected(false);
             load();
         });
         var toolbar = Ui.toolbar(search, statusFilter, find, clear);
@@ -83,7 +86,11 @@ final class ResidentView extends VBox {
             export.disableProperty().bind(Bindings.createBooleanBinding(
                     () -> table.getItems().stream().noneMatch(entry -> entry.resident() != null), table.getItems()));
             export.setOnAction(event -> exportRoster());
-            toolbar.getChildren().addAll(export, add);
+            includeDeparted.setOnAction(event -> {
+                if (includeDeparted.isSelected()) statusFilter.setValue(null);
+                load();
+            });
+            toolbar.getChildren().addAll(includeDeparted, export, add);
         }
         toolbar.disableProperty().bind(busy);
         tableStatus.setWrapText(true);
@@ -110,18 +117,30 @@ final class ResidentView extends VBox {
                 ? "" : entry.resident().nationalId());
         directoryColumn("Liên hệ", 96, entry -> entry.apartment().contactPhone()).visibleProperty()
                 .bind(table.widthProperty().greaterThanOrEqualTo(900));
-        directoryColumn("Cư trú", 100, entry -> entry.resident() == null ? "" : ResidenceChangeView.statusName(entry.residenceStatus()));
+        directoryColumn("Cư trú", 100, entry -> {
+            Resident resident = entry.resident();
+            if (resident == null) return "";
+            return resident.moveOutDate() == null ? ResidenceChangeView.statusName(entry.residenceStatus())
+                    : "Đã chuyển đi · " + Ui.date(resident.moveOutDate());
+        }).setPrefWidth(158);
         var actions = Ui.<ResidentDirectoryEntry>actionColumn("Thao tác", entry -> {
             Button details = Ui.button("Chi tiết", false);
             details.disableProperty().bind(busy);
             details.setOnAction(event -> showDetails(entry));
-            if (user.role() != Role.ADMIN || entry.resident() == null) return new HBox(details);
+            if (user.role() != Role.ADMIN || entry.resident() == null || entry.resident().moveOutDate() != null) {
+                return new HBox(details);
+            }
             Button edit = Ui.button("Sửa", false);
             edit.disableProperty().bind(busy);
             edit.setOnAction(event -> edit(entry));
-            return new HBox(8, details, edit);
+            Button depart = Ui.button("Chuyển đi", false);
+            depart.disableProperty().bind(busy);
+            depart.setOnAction(event -> prepare("Đang tải nhân khẩu trong hộ…", "Không tải được hồ sơ căn hộ",
+                    () -> services.residents().list(user, entry.apartment().id()),
+                    residents -> showDepartureDialog(entry, residents)));
+            return new HBox(8, details, edit, depart);
         });
-        if (user.role() == Role.ADMIN) actions.setMinWidth(146);
+        if (user.role() == Role.ADMIN) actions.setMinWidth(226);
         table.getColumns().add(actions);
         table.setSelectionModel(null);
     }
@@ -138,10 +157,11 @@ final class ResidentView extends VBox {
         if (busy.get()) return;
         String term = search.getText();
         ResidenceStatus status = statusFilter.getValue();
+        boolean showDeparted = includeDeparted.isSelected();
         busy.set(true);
         table.getItems().clear();
         tableStatus.setText("Đang tải hồ sơ cư dân…");
-        Ui.runInBackground(() -> services.residents().search(user, term, status), rows -> {
+        Ui.runInBackground(() -> services.residents().search(user, term, status, showDeparted), rows -> {
             tableStatus.setText("Không tìm thấy hồ sơ phù hợp.");
             table.getItems().setAll(rows);
             busy.set(false);
@@ -290,6 +310,56 @@ final class ResidentView extends VBox {
                 Ui.error("Không lưu được hồ sơ nhân khẩu", failure);
             }
         });
+    }
+
+    private void showDepartureDialog(ResidentDirectoryEntry selected, List<Resident> household) {
+        Resident resident = household.stream().filter(member -> member.id().equals(selected.resident().id()))
+                .findFirst().orElse(null);
+        if (resident == null) {
+            Ui.info("Hồ sơ đã thay đổi", "Nhân khẩu này đã chuyển đi. Danh sách sẽ được cập nhật.");
+            load();
+            return;
+        }
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Ghi nhận chuyển đi");
+        dialog.setHeaderText(resident.fullName() + " · " + selected.apartment().code());
+        dialog.initOwner(getScene().getWindow());
+        ButtonType save = new ButtonType("Xác nhận chuyển đi", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
+
+        GridPane form = new GridPane();
+        form.setHgap(14);
+        form.setVgap(12);
+        var moveOut = new DatePicker(LocalDate.now());
+        moveOut.getStyleClass().add("form-field");
+        addRow(form, 0, "Ngày chuyển đi", moveOut);
+        var successor = new ComboBox<Resident>();
+        boolean needsSuccessor = resident.relationship() == HouseholdRelationship.HEAD && household.size() > 1;
+        if (needsSuccessor) {
+            successor.getItems().setAll(household.stream().filter(member -> !member.id().equals(resident.id())).toList());
+            successor.setPromptText("Chọn nhân khẩu còn lại");
+            successor.setConverter(new javafx.util.StringConverter<>() {
+                @Override public String toString(Resident member) {
+                    return member == null ? "" : member.fullName() + " · " + Ui.date(member.dateOfBirth());
+                }
+                @Override public Resident fromString(String value) { return null; }
+            });
+            successor.getStyleClass().add("form-field");
+            addRow(form, 1, "Chủ hộ mới", successor);
+            dialog.getDialogPane().lookupButton(save).disableProperty().bind(successor.valueProperty().isNull());
+        }
+        dialog.getDialogPane().setContent(form);
+        dialog.getDialogPane().lookupButton(save).addEventFilter(ActionEvent.ACTION, event -> {
+            event.consume();
+            LocalDate date = moveOut.getValue();
+            Resident replacement = successor.getValue();
+            Ui.submitInBackground(dialog, save, "Đang ghi nhận…", () -> {
+                services.residents().recordDeparture(user, selected.apartment().id(), resident.id(), date,
+                        replacement == null ? null : replacement.id());
+                return null;
+            }, ignored -> {}, failure -> Ui.error("Không ghi nhận được ngày chuyển đi", failure));
+        });
+        if (dialog.showAndWait().filter(save::equals).isPresent()) load();
     }
 
     private void showDetails(ResidentDirectoryEntry selected) {

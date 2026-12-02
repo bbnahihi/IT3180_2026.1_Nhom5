@@ -33,12 +33,12 @@ final class ResidentRosterExporter {
                 sheet.getRow(0).getCell(0).setCellStyle(heading);
                 row(sheet.createRow(1), "Không phải biểu mẫu chính thức của cơ quan nhà nước.");
                 row(sheet.createRow(2), "Ngày xuất: " + Ui.date(exportDate));
-                sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, 8));
-                sheet.addMergedRegion(new CellRangeAddress(1, 1, 0, 8));
+                sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, 9));
+                sheet.addMergedRegion(new CellRangeAddress(1, 1, 0, 9));
                 Row header = sheet.createRow(3);
                 row(header, "Căn hộ", "Mã hộ khẩu", "Họ và tên", "Ngày sinh", "Giới tính", "CCCD / CMND",
-                        "Quan hệ với chủ hộ", "Ngày chuyển đến", "Tình trạng cư trú");
-                int[] widths = {12, 17, 36, 14, 13, 18, 22, 20, 22};
+                        "Quan hệ với chủ hộ", "Ngày chuyển đến", "Tình trạng cư trú", "Ngày chuyển đi");
+                int[] widths = {12, 17, 36, 14, 13, 18, 22, 20, 22, 20};
                 for (int i = 0; i < widths.length; i++) {
                     sheet.setColumnWidth(i, widths[i] * 256);
                     header.getCell(i).setCellStyle(heading);
@@ -51,7 +51,8 @@ final class ResidentRosterExporter {
                             resident.fullName(), Ui.date(resident.dateOfBirth()),
                             resident.gender() == Gender.MALE ? "Nam" : "Nữ", resident.nationalId(),
                             ResidentView.relationshipName(resident.relationship()), Ui.date(resident.moveInDate()),
-                            ResidenceChangeView.statusName(entry.residenceStatus()));
+                            resident.moveOutDate() == null ? ResidenceChangeView.statusName(entry.residenceStatus()) : "Đã chuyển đi",
+                            resident.moveOutDate() == null ? "" : Ui.date(resident.moveOutDate()));
                 }
                 sheet.createFreezePane(0, 4);
                 sheet.setRepeatingRows(CellRangeAddress.valueOf("4:4"));

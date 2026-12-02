@@ -28,12 +28,18 @@ public final class ResidentService {
     }
 
     public List<ResidentDirectoryEntry> search(AppUser user, String term, ResidenceStatus status) throws SQLException {
+        return search(user, term, status, false);
+    }
+
+    public List<ResidentDirectoryEntry> search(AppUser user, String term, ResidenceStatus status,
+                                               boolean includeDeparted) throws SQLException {
         AccessRules.requireSignedIn(user);
         Long apartmentId = user.role() == Role.RESIDENT ? user.apartmentId() : null;
         if (user.role() == Role.RESIDENT && apartmentId == null) return List.of();
         String query = normalize(term);
         Integer floor = query.matches("\\d{1,2}") ? Integer.valueOf(query) : null;
-        return repository.listResidentDirectory(apartmentId, LocalDate.now()).stream().filter(entry -> {
+        return repository.listResidentDirectory(apartmentId, LocalDate.now(), includeDeparted && user.role() == Role.ADMIN)
+                .stream().filter(entry -> {
             if (status != null && entry.residenceStatus() != status) return false;
             if (query.isEmpty()) return true;
             var apartment = entry.apartment();
@@ -55,6 +61,16 @@ public final class ResidentService {
             throw new SecurityException("Bạn chỉ được xem nhân khẩu trong căn hộ của mình.");
         }
         return repository.listResidents(apartmentId);
+    }
+
+    public void recordDeparture(AppUser user, long apartmentId, long residentId, LocalDate moveOutDate,
+                                Long replacementHeadId) throws SQLException {
+        AccessRules.requireRole(user, Role.ADMIN);
+        if (apartmentId <= 0 || residentId <= 0) throw new IllegalArgumentException("Chọn nhân khẩu cần ghi nhận.");
+        if (moveOutDate == null || moveOutDate.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("Chọn ngày chuyển đi không muộn hơn hôm nay.");
+        }
+        repository.recordResidentDeparture(apartmentId, residentId, moveOutDate, replacementHeadId);
     }
 
     public void save(AppUser user, Resident resident, boolean replaceHead) throws SQLException {

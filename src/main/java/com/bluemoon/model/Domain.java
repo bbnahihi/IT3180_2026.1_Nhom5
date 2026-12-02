@@ -73,7 +73,12 @@ public final class Domain {
 
     public record Resident(Long id, long apartmentId, String fullName, LocalDate dateOfBirth,
                            Gender gender, String nationalId, HouseholdRelationship relationship,
-                           LocalDate moveInDate) {}
+                           LocalDate moveInDate, LocalDate moveOutDate) {
+        public Resident(Long id, long apartmentId, String fullName, LocalDate dateOfBirth,
+                        Gender gender, String nationalId, HouseholdRelationship relationship, LocalDate moveInDate) {
+            this(id, apartmentId, fullName, dateOfBirth, gender, nationalId, relationship, moveInDate, null);
+        }
+    }
 
     public record ResidentDirectoryEntry(Apartment apartment, Resident resident, ResidenceStatus residenceStatus) {}
 
