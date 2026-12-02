@@ -50,7 +50,7 @@ Quy trình và phạm vi nằm trong [kế hoạch kiểm thử](QA_TEST_PLAN.md
 | FUN-03 | Đạt | Cư dân đầu tiên là chủ hộ, thêm con được |
 | FUN-04 | Đạt | Chủ hộ thứ hai bị từ chối |
 | FUN-05 | Đạt | Khoản thu QA_SERVICE lưu đúng cách tính và đơn giá |
-| FUN-06 | Đạt | Đơn giá âm, đơn giá 0 và trùng ngày đều bị chặn |
+| FUN-06 | Đạt | Đơn giá âm và trùng ngày bị chặn; đơn giá 0 được lưu theo US-008 |
 | FUN-07 | Đạt | 16 khoản, tổng 10.161.750 đồng, khớp bảng chuẩn |
 | FUN-08 | Đạt | Thu 100.000 đồng, còn nợ 380.000 đồng |
 | FUN-09 | Đạt | Thu tiếp 380.000 đồng, khoản đã đủ, có hai phiếu |

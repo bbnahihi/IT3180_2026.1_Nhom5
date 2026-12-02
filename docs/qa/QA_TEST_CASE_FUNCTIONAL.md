@@ -32,7 +32,7 @@ Cột ưu tiên: 1 là buộc phải đạt trước nghiệm thu, 2 là nên đ
 | Mã | Ưu tiên | Dữ liệu đầu vào | Thao tác | Kết quả mong đợi |
 |---|---|---|---|---|
 | FUN-05 | 1 | Mã QA_SERVICE, tính theo m², đơn giá 10.000 đồng, hiệu lực 01/01/2026 | Tạo khoản thu mới | Lưu đúng cách tính và đơn giá khởi tạo |
-| FUN-06 | 1 | Đơn giá âm, đơn giá 0, thiếu ngày hiệu lực, trùng ngày hiệu lực | Lưu đơn giá | Trường hợp nào sai cũng bị từ chối |
+| FUN-06 | 1 | Đơn giá âm, thiếu ngày hiệu lực, trùng ngày hiệu lực; đơn giá 0 với ngày hiệu lực hợp lệ | Lưu đơn giá | Đơn giá âm và dữ liệu thiếu/trùng bị từ chối; đơn giá 0 được lưu và kỳ phát hành sau đó tạo khoản 0 đồng |
 | FUN-19 | 2 | Khoản thu đang tắt | Phát hành kỳ thu | Khoản đang tắt không xuất hiện trong bảng kê |
 
 ## Phát hành kỳ thu

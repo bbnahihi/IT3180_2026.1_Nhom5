@@ -14,7 +14,7 @@ Chạy checklist này sau khi sửa lỗi hoặc thay bản dựng. Kết quả 
 | Chạy | Mã case liên quan | Kiểm tra và kết quả mong đợi | Bằng chứng cần ghi |
 |---|---|---|---|
 | [ ] | FUN-14, FUN-15, UI-06 đến UI-08 | Đăng nhập theo vai trò; mật khẩu sai và đổi mật khẩu sai bị xử lý đúng; khóa sau 5 lần sai và mở lại theo quy tắc. | Ảnh hoặc log, kết quả thực tế và vai trò. |
-| [ ] | INT-08, SC-05 | Kế toán không làm được việc quản trị; quản trị không ghi được phiếu thu; kiểm tra quyền ở service và menu. | Case/vai trò đã thử, dữ liệu trước và sau. |
+| [ ] | INT-08, SC-05 | Cả hai vai trò nội bộ quản lý khoản thu. Chỉ kế toán phát hành kỳ, quản lý hóa đơn tiện ích và ghi phiếu thu. Chỉ ban quản trị sửa hồ sơ; kiểm tra cả service và menu. | Case/vai trò đã thử, dữ liệu trước và sau. |
 | [ ] | FUN-01 đến FUN-04, UI-14 | Tạo và tra cứu căn hộ, nhân khẩu; mã căn trùng và chủ hộ thứ hai bị từ chối. | Ảnh, dữ liệu kiểm tra và kết quả đối chiếu. |
 | [ ] | FUN-05 đến FUN-07, FUN-20, INT-01 | Tạo khoản phí, phát hành kỳ, đối chiếu số lượng và tổng tiền; phát hành trùng bị từ chối. | Truy vấn SQL hoặc bảng kê, bản dựng và dữ liệu. |
 | [ ] | FUN-21, FUN-29 | Đổi giá giữa tháng rồi phát hành sau ngày đổi; kỳ dùng giá đầu tháng và dữ liệu kỳ cũ không đổi. | Snapshot đơn giá, kỳ, ngày hiệu lực và số tiền. |

@@ -78,9 +78,9 @@ Các chức năng này hồi quy riêng được. Menu hiện theo role; source 
 ## Kịch bản demo luồng chính
 
 1. Trên database demo riêng mới, đăng nhập admin; kiểm tra 8 căn, 18 nhân khẩu và đúng hai khoản bắt buộc đang bật.
-2. Phát hành kỳ 10/2026, ngày phát hành 01/10/2026, hạn nộp 15/11/2026; kiểm tra 16 khoản và tổng 10.161.750 đồng.
+2. Chuyển sang tài khoản kế toán và phát hành kỳ 10/2026, ngày phát hành 01/10/2026, hạn nộp 15/11/2026; kiểm tra 16 khoản và tổng 10.161.750 đồng.
 3. Xem bảng kê A101: dịch vụ 480.000 đồng, quản lý 336.000 đồng, tổng 816.000 đồng. Thử in và đối chiếu bản in.
-4. Đăng nhập accountant; thu dịch vụ A101 lần đầu 100.000 đồng, lần hai 380.000 đồng; kiểm tra hai phiếu và dịch vụ hết nợ. Phí quản lý vẫn còn nợ 336.000 đồng.
+4. Thu dịch vụ A101 lần đầu 100.000 đồng, lần hai 380.000 đồng; kiểm tra hai phiếu và dịch vụ hết nợ. Phí quản lý vẫn còn nợ 336.000 đồng.
 5. Thu dịch vụ A102 số tiền 600.000 đồng; kiểm tra cấn 525.000 đồng và dư 75.000 đồng. Phí quản lý vẫn còn nợ 367.500 đồng.
-6. Đăng nhập admin, phát hành kỳ 11/2026; kiểm tra A102 được cấn 75.000 đồng số dư và số dư còn lại bằng 0.
+6. Kế toán phát hành kỳ 11/2026; kiểm tra A102 được cấn 75.000 đồng số dư và số dư còn lại bằng 0.
 7. Đối chiếu lịch sử, bảng kê, công nợ và tổng quan theo kỳ đang chọn. Test quyền và case lỗi làm riêng; demo chạy thuận lợi không có nghĩa đã qua toàn bộ kế hoạch QA.
