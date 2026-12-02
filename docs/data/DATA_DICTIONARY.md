@@ -34,6 +34,7 @@ Các trường `_snapshot` trong `charges` lưu dữ liệu dùng để tính ti
 | `transfer_submissions` | Báo chuyển khoản tiện ích của cư dân và kết quả xử lý. | Gắn với khoản phải thu và người gửi. Khi xác nhận, mỗi báo cáo gắn với một phiếu thu duy nhất. |
 | `apartment_credits` | Phần tiền nộp dư còn lại của căn hộ. | Sinh ra từ một phiếu thu; số dư giảm dần khi được dùng cho kỳ sau. |
 | `credit_applications` | Lần dùng số dư để thanh toán khoản phải thu. | Nối một khoản dư với một khoản phải thu và lưu số tiền đã dùng. |
+| `contribution_campaigns` | Ngày bắt đầu, ngày kết thúc và người tạo đợt đóng góp tự nguyện. | Một đợt gắn với một loại thu tự nguyện; các loại thu tự nguyện cũ không cần bản ghi tại đây. |
 | `contributions` | Tiền đóng góp tự nguyện đã nhận. | Gắn với căn hộ, loại đóng góp và người ghi nhận; không tạo công nợ bắt buộc. |
 
 ## Thông báo cư dân

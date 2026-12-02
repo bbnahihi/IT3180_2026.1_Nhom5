@@ -19,24 +19,34 @@
 
 Dữ liệu bị từ chối thì sửa theo nội dung báo lỗi rồi lưu lại.
 
-### Thiết lập và phát hành kỳ thu
+### Thiết lập khoản thu
 
-1. Vào **Khoản thu**, tạo khoản thu và chọn cách tính.
-2. Thêm đơn giá kèm ngày bắt đầu áp dụng. Phí theo hóa đơn thì nhập hóa đơn ở **Điện, nước, internet** trước khi phát hành.
-3. Mở **Kỳ thu**, chọn tháng, ngày phát hành và hạn nộp rồi phát hành.
-4. Mở bảng kê của kỳ vừa tạo, kiểm tra khoản thu và số tiền trước khi in thông báo hoặc thu tiền.
-
-Mỗi tháng chỉ phát hành được một kỳ, nên kiểm tra hồ sơ, đơn giá và hóa đơn trước bước này.
+Ban quản trị và kế toán đều có thể mở **Tài chính → Khoản thu** để tạo khoản thu, chọn cách tính, thêm đơn giá kèm ngày hiệu lực và bật hoặc ngừng áp dụng khoản thu.
 
 ### Các việc khác
 
 - **Yêu cầu cư dân:** xem yêu cầu mới, phân loại, cập nhật trạng thái và ghi chú xử lý.
-- **Biến động cư trú:** lưu trạng thái, thời gian và lý do để tra cứu.
-- **Đóng góp:** tạo loại đóng góp rồi ghi số tiền thực nhận. Khoản này theo dõi riêng, không nhập vào công nợ.
+- **Biến động cư trú:** ghi nhận thường trú, tạm trú hoặc tạm vắng theo ngày và lưu lịch sử. Ngày bắt đầu và ngày kết thúc đều được tính; khi các khoảng thời gian chồng nhau, dùng bản ghi có ngày bắt đầu gần nhất, rồi đến lần ghi nhận mới nhất nếu trùng ngày.
+- **Cư dân:** tìm theo căn hộ hoặc họ tên, chọn trạng thái cư trú rồi bấm **Tìm kiếm**. **Chưa ghi nhận** nghĩa là không có biến động nào có hiệu lực hôm nay. Bấm **Xóa lọc** để xem lại toàn bộ danh sách.
+- **Xuất Excel** lưu các nhân khẩu đang hiển thị (không gồm căn hộ chưa có nhân khẩu) thành tệp `.xlsx` tiếng Việt. Chưa có tệp mẫu của cơ quan nhà nước để đối chiếu, nên đây không phải biểu mẫu chính thức. Kiểm tra mẫu cơ quan tiếp nhận yêu cầu trước khi gửi; tệp có thông tin định danh cá nhân.
+- **Đóng góp:** chọn quỹ để xem thời gian áp dụng, tổng thực nhận và các phiếu đóng góp; có thể xuất CSV cho quỹ đang chọn.
 - Trong **Tài khoản**, mở **Thao tác** ở dòng tài khoản cần quản lý. Chọn **Khóa tài khoản**, **Mở khóa tài khoản** hoặc **Đổi vai trò**, rồi nhập mật khẩu quản trị để xác nhận. Khi đổi sang vai trò cư dân, chọn căn hộ đang hoạt động. Sau khi bị khóa hoặc đổi vai trò, người dùng cần đăng nhập lại để sử dụng tài khoản với trạng thái mới.
 - Chọn **Xác minh số nhận OTP** sau khi đối chiếu giấy tờ và xác minh cư dân sở hữu số điện thoại hiển thị. Nếu cần hỗ trợ trực tiếp, chọn **Cấp lại mật khẩu**, nhập mật khẩu quản trị hiện tại rồi đặt mật khẩu mới. Gửi mật khẩu mới qua kênh riêng và nhắc người dùng đổi mật khẩu sau khi đăng nhập. Mục **Lịch sử cấp lại mật khẩu** cho biết thời điểm và người thực hiện các lần cấp lại thành công, kể cả qua SMS.
 
 ## Kế toán
+
+### Theo dõi đóng góp tự nguyện
+
+Trong **Tài chính → Đóng góp**, bấm **Tạo đợt đóng góp** và nhập mã, tên quỹ, ngày bắt đầu và ngày kết thúc. Chọn quỹ rồi bấm **Ghi nhận đóng góp** để lưu số tiền và ngày thực nhận của từng căn hộ. Với đợt có thời hạn, ngày thực nhận phải nằm trong khoảng đã chọn, kể cả hai ngày đầu và cuối. Không lập phiếu nếu hộ không đóng. Tổng đã nhận và CSV chỉ gồm các phiếu của quỹ đang chọn; các khoản này không phát sinh công nợ.
+
+### Chuẩn bị và phát hành kỳ thu
+
+1. Kiểm tra danh mục và đơn giá ở **Tài chính → Khoản thu**.
+2. Mở **Tài chính → Điện, nước, internet** để nhập, sửa hoặc xóa hóa đơn của tháng trước khi phát hành.
+3. Mở **Tài chính → Kỳ thu**, chọn tháng, ngày phát hành và hạn nộp, rồi phát hành. Mỗi tháng chỉ có một kỳ.
+4. Mở **Bảng kê** của kỳ vừa tạo để kiểm tra khoản thu và số tiền trước khi in hoặc gửi thông báo.
+
+### Ghi nhận thanh toán
 
 1. Trong nhóm **Tài chính**, mở **Thu nợ** để tìm các khoản còn nợ theo căn hộ hoặc kỳ thu.
 2. Bấm **Thu** ở dòng cần ghi nhận, rồi nhập người nộp, ngày thu, số tiền, hình thức thanh toán và mã đối chiếu.
@@ -82,6 +92,7 @@ Quản trị viên và kế toán dùng **Tài chính → Thông báo thu phí**
 
 - **Căn hộ của tôi** và **Cư dân trong hộ** hiện thông tin thuộc hộ của tài khoản đang đăng nhập.
 - **Bảng kê phải thu**, **Công nợ** và **Lịch sử thu** để theo dõi khoản cần nộp và khoản đã ghi nhận. Trong **Lịch sử thu**, chọn một phiếu để xem **Lịch sử xử lý**, xuất PDF hoặc in biên lai của căn mình.
+- Trong **Lịch sử thu**, bấm **Sao kê phí cả năm**, nhập năm rồi chọn nơi lưu PDF. Sao kê cộng tiền theo ngày thực nhận, ghi riêng các khoản hoàn hoặc hủy theo ngày hiệu lực và in tổng thực thu. Bản sao kê của cư dân hiện hiển thị trạng thái chưa ký số.
 - **Thông báo thu phí** hiển thị thông báo kỳ thu, nhắc nợ và xác nhận đã nhận tiền của căn hộ. Bấm **Làm mới** để cập nhật. Dùng mã `PT-…` trong xác nhận để tìm và xuất biên lai tại **Lịch sử thu**.
 - Mở **Tài chính → Thanh toán** để xem các khoản tiện ích còn nợ, rồi chọn **Báo chuyển khoản**. Khi có nút **Xem mã QR**, quét bằng ứng dụng ngân hàng để điền số tiền còn nợ và nội dung của khoản đang xem. Kiểm tra tên người nhận, số tài khoản và số tiền trước khi chuyển.
 - Sau khi chuyển tiền, nhập tên người chuyển, ngày, số tiền và mã giao dịch do ngân hàng cấp. Mở **Chuyển khoản của căn hộ** để theo dõi kết quả. Công nợ giảm sau khi kế toán xác nhận. Nếu báo cáo bị từ chối, xem lý do trước khi gửi lại.

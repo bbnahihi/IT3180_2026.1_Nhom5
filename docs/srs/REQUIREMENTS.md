@@ -10,8 +10,8 @@ Quy tắc tính phí chi tiết nằm trong [hướng dẫn nghiệp vụ](../gu
 
 | Vai trò | Việc chính |
 |---|---|
-| Ban quản trị (`ADMIN`) | Quản lý hồ sơ, khoản thu, kỳ thu, tiện ích, phương tiện, yêu cầu cư dân, đóng góp và tài khoản. |
-| Kế toán (`ACCOUNTANT`) | Tra cứu bảng kê và công nợ, ghi nhận thanh toán, xem lịch sử thu, ghi nhận đóng góp. |
+| Ban quản trị (`ADMIN`) | Quản lý hồ sơ, danh mục khoản thu, phương tiện, yêu cầu cư dân và tài khoản. |
+| Kế toán (`ACCOUNTANT`) | Quản lý danh mục khoản thu và hóa đơn tiện ích, phát hành kỳ thu, tra cứu bảng kê và công nợ, ghi nhận thanh toán và đóng góp, xem lịch sử thu. |
 | Cư dân (`RESIDENT`) | Xem thông tin căn hộ và cư dân trong hộ, theo dõi khoản phải thu và lịch sử, gửi yêu cầu cho ban quản trị. |
 
 Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục trên giao diện không thay được việc kiểm tra quyền.
@@ -35,9 +35,9 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 
 ### Khoản thu và kỳ thu
 
-- Ban quản trị tạo khoản thu, bật/tắt khoản thu và đặt đơn giá theo ngày hiệu lực.
+- Ban quản trị và kế toán tạo khoản thu, bật/tắt khoản thu và đặt đơn giá theo ngày hiệu lực.
 - Hệ thống tính được theo diện tích, nhân khẩu, phương tiện, mức cố định hoặc hóa đơn tiện ích.
-- Phát hành kỳ tháng thì hệ thống tạo bảng kê cho các căn hộ và khoản thu đủ điều kiện. Mỗi tháng chỉ có một kỳ.
+- Khi kế toán phát hành kỳ tháng, hệ thống tạo bảng kê cho các căn hộ và khoản thu đủ điều kiện. Mỗi tháng chỉ có một kỳ.
 - Bảng kê lưu cách tính, số lượng, đơn giá và số tiền tại lúc phát hành. Sửa hồ sơ sau đó không tính lại kỳ đã phát hành.
 
 ### Thanh toán và đối soát
@@ -49,7 +49,7 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 
 ### Tiện ích, đóng góp và yêu cầu cư dân
 
-- Ban quản trị nhập hóa đơn điện, nước hoặc internet trước khi phát hành kỳ.
+- Kế toán nhập hóa đơn điện, nước hoặc internet trước khi phát hành kỳ.
 - Đóng góp tự nguyện ghi nhận riêng, không cộng vào công nợ bắt buộc.
 - Cư dân gửi yêu cầu; ban quản trị phân loại, cập nhật trạng thái và ghi chú xử lý.
 

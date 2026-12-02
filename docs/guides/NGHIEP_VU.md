@@ -8,12 +8,14 @@ Tài liệu mô tả luồng quản lý thu phí và các quy tắc đang áp d�
 |---|---|---|
 | Xem tổng quan, hồ sơ căn hộ và nhân khẩu | Có | Có; hồ sơ căn hộ xem qua mục Cư dân |
 | Thêm/sửa căn hộ, nhân khẩu | Có | Không |
-| Xem danh mục khoản thu và danh sách kỳ qua service | Có | Có; không có menu quản lý riêng |
-| Tạo khoản thu, cập nhật đơn giá, bật/tắt khoản thu, phát hành kỳ | Có | Không |
+| Xem danh mục khoản thu và quản lý loại phí, đơn giá, trạng thái áp dụng | Có | Có |
+| Phát hành kỳ thu | Không | Có |
 | Xem bảng kê, công nợ, in thông báo và lịch sử thu | Có | Có |
 | Ghi nhận thanh toán cho khoản phải thu | Không | Có |
-| Xem và ghi nhận đóng góp tự nguyện | Có | Có |
-| Quản lý phương tiện, hóa đơn tiện ích và yêu cầu cư dân | Có | Không |
+| Xem sổ đóng góp và tổng quỹ | Có | Có |
+| Tạo đợt đóng góp tự nguyện và ghi nhận tiền đóng góp | Không | Có |
+| Quản lý phương tiện và yêu cầu cư dân | Có | Không |
+| Nhập, sửa, xóa hóa đơn tiện ích trước khi phát hành kỳ | Không | Có |
 | Ghi nhận biến động cư trú | Có | Không |
 | Xem biến động cư trú qua service | Có | Có; menu hiện chỉ dành cho ban quản trị |
 | Xem danh sách và tạo tài khoản | Có | Không |
@@ -30,12 +32,12 @@ Tầng nghiệp vụ kiểm tra quyền và hiệu lực của phiên đăng nh�
 | Phương tiện | Căn hộ đang hoạt động, loại xe và biển số. Biển số được chuẩn hóa, không trùng biển số đang hoạt động. Xe đã ngừng đăng ký vẫn giữ trong dữ liệu nhưng không tính ở lần phát hành sau. |
 | Hóa đơn tiện ích | Một hóa đơn cho mỗi căn/kỳ/loại điện, nước hoặc internet. Số tiền nguyên VND dương, tối đa 13 chữ số; có nhà cung cấp và mã đối chiếu tùy chọn. Trước khi phát hành thì sửa/xóa được; phát hành rồi thì bị chặn. |
 | Yêu cầu cư dân | Căn hộ, người báo, phân loại, tiêu đề, mô tả, trạng thái và ghi chú xử lý. Yêu cầu mới ở trạng thái Tiếp nhận; bản ghi lưu thời điểm tạo và lần cập nhật gần nhất. Chưa có bảng lưu riêng từng lần chuyển trạng thái. |
-| Khoản thu | Mã duy nhất, tên, bắt buộc/tự nguyện, cách tính và trạng thái áp dụng. Khoản bắt buộc có lịch sử đơn giá dương kèm ngày hiệu lực, không trùng ngày bắt đầu trong cùng loại phí. Khoản tự nguyện không có đơn giá bắt buộc. |
+| Khoản thu | Mã duy nhất, tên, bắt buộc/tự nguyện, cách tính và trạng thái áp dụng. Khoản bắt buộc có lịch sử đơn giá không âm kèm ngày hiệu lực, không trùng ngày bắt đầu trong cùng loại phí. Đơn giá 0 được phép và tạo khoản 0 đồng ở kỳ phát hành sau. Khoản tự nguyện không có đơn giá bắt buộc. |
 | Kỳ thu | Tháng/năm duy nhất; ngày phát hành thuộc tháng của kỳ; hạn nộp cùng ngày hoặc sau ngày phát hành. |
 | Bảng kê | Lưu mã căn, tên hộ, cách tính, số lượng tính phí, đơn giá và số tiền tại thời điểm phát hành. Số đã thanh toán thay đổi khi thu tiền hoặc cấn trừ. |
 | Công nợ | Tổng hợp khoản phải thu, đã cấn trừ và còn nợ theo hộ trong kỳ; lọc được theo trạng thái và khoảng tầng. Diện tích, nhân khẩu và số dư nộp trước hiện ở đây là dữ liệu hiện tại, không phải snapshot lịch sử. |
 | Giao dịch | Người nộp 1-50 ký tự, ngày thu không ở tương lai, số tiền nguyên VND dương, hình thức tiền mặt/chuyển khoản, mã giao dịch bắt buộc tối đa 120 ký tự, ghi chú tối đa 500 ký tự và người ghi nhận. |
-| Đóng góp | Lưu từng lần nhận tiền nguyên VND dương, ngày không ở tương lai, căn hộ và loại đóng góp đang hoạt động. Không tạo khoản phải thu. |
+| Đóng góp | Mỗi đợt có mã, tên, ngày bắt đầu và kết thúc (tính cả hai ngày). Phiếu thu chỉ ghi số tiền nguyên VND dương, cho căn hộ đang hoạt động, với ngày thực nhận trong đợt và không ở tương lai. Hộ không đóng thì không có phiếu; không tạo khoản phải thu. |
 | CSV | Xuất các dòng đang hiện trên bảng. Tệp UTF-8 có BOM và dòng `sep=,` để Excel mở đúng; số tiền để dạng số, không kèm ký hiệu tiền. Ghi đè thì có xác nhận trước. |
 | Tài khoản | Tên tài khoản nội bộ 3-64 ký tự, tên hiển thị 2-120 ký tự. Tài khoản mới cần email hoặc số điện thoại duy nhất để đăng nhập. Email chuẩn hóa chữ thường, số điện thoại Việt Nam chuẩn hóa về dạng 10 số. Mật khẩu ít nhất 8 ký tự, tối đa 72 byte UTF-8 và được băm bằng BCrypt. Đổi mật khẩu yêu cầu mật khẩu hiện tại và mật khẩu mới khác mật khẩu cũ. Cấp lại mật khẩu yêu cầu quản trị viên xác minh danh tính người dùng, nhập lại mật khẩu quản trị và xác nhận mật khẩu mới cho tài khoản khác đang hoạt động. |
 
@@ -71,9 +73,15 @@ Mốc chọn giá nằm trong `AppRepository.issuePeriod()`. Ví dụ phí dịc
 
 Truy vấn hiện dùng ngày đầu kỳ. Case MySQL ngày 25/11 đã kiểm tra ngày phát hành sau ngày đổi giá; bộ dữ liệu không có thay đổi giá giữa tháng thì không phát hiện được chỗ lệch này.
 
+### Phí dịch vụ khi hộ chuyển đến giữa tháng (RAW-011 / PB-009 / NFR-004)
+
+Trong hồ sơ căn hộ, nhập **Ngày hộ thực tế chuyển đến** khi đã xác nhận; đây không phải ngày nhận nhà hay ngày đăng ký của một nhân khẩu. Nếu ngày này sau ngày 01 và thuộc tháng đang phát hành, chỉ phí dịch vụ theo diện tích (`SERVICE`, `PER_M2`) được tính bằng `diện tích × đơn giá đầu kỳ × số ngày từ ngày chuyển đến (tính cả ngày đó) đến hết tháng / tổng số ngày trong tháng`. Làm tròn một lần đến đồng (`HALF_UP`). Ví dụ: hộ 48 m² chuyển đến ngày 16/10, đơn giá 10.000 đồng/m², tính 16/31 ngày = 247.742 đồng.
+
+Để trống nếu chưa có ngày chuyển đến đáng tin cậy: phí vẫn tính đủ tháng, kể cả hồ sơ cũ. Không suy ra thời gian ở từ tạm trú, tạm vắng, tình trạng căn hộ hay ngày nhận nhà. Quy tắc này không điều chỉnh khoản thu khác hoặc các tháng ngoài tháng chuyển đến.
+
 ### Dữ liệu giữ lại sau phát hành
 
-Cách tính, số lượng, đơn giá, số tiền, mã căn và tên hộ của từng khoản giữ nguyên sau khi phát hành. `quantity_snapshot` lưu số lượng đã dùng để tính khoản đó. Với kỳ phát hành trước khi hệ thống lưu mã căn và tên hộ, chứng từ in lại dùng hồ sơ hiện tại vì dữ liệu tại lúc phát hành không còn sẵn.
+Cách tính, số lượng, đơn giá, số tiền, mã căn và tên hộ của từng khoản giữ nguyên sau khi phát hành. `quantity_snapshot` lưu số lượng đã dùng để tính khoản đó (diện tích đầy đủ nếu tính theo m²). Với phí dịch vụ tính theo ngày, bảng kê lưu thêm ngày hộ chuyển đến đã dùng lúc phát hành để hiển thị tỷ lệ ngày trên bảng kê và giấy báo; sửa hồ sơ căn hộ không đổi kỳ đã phát hành. Với kỳ phát hành trước khi hệ thống lưu mã căn và tên hộ, chứng từ in lại dùng hồ sơ hiện tại vì dữ liệu tại lúc phát hành không còn sẵn.
 
 ## Thu tiền, công nợ và nộp dư
 
@@ -100,21 +108,21 @@ Ví dụ A102 có phí dịch vụ 525.000 đồng, kế toán nhận 600.000 đ
 
 1. Mở ứng dụng. Chưa có tài khoản thì tạo quản trị đầu tiên, có rồi thì đăng nhập.
 2. Ban quản trị thêm căn hộ, cư dân và phương tiện cần quản lý.
-3. Tạo khoản thu, chọn cách tính và đặt đơn giá kèm ngày hiệu lực. Không có khoản thu hay mức giá khởi tạo sẵn.
-4. Nhập hóa đơn tiện ích của tháng nếu có, rồi phát hành kỳ với hạn nộp phù hợp.
-5. Kiểm tra bảng kê, công thức và thông báo trước khi thu tiền.
-6. Kế toán đăng nhập bằng tài khoản được quản trị tạo, ghi nhận tiền nộp cho từng khoản.
+3. Ban quản trị hoặc kế toán tạo khoản thu, chọn cách tính và đặt đơn giá kèm ngày hiệu lực. Không có khoản thu hay mức giá khởi tạo sẵn.
+4. Kế toán nhập hóa đơn tiện ích của tháng nếu có, rồi phát hành kỳ với hạn nộp phù hợp.
+5. Kế toán kiểm tra bảng kê và công thức trước khi gửi thông báo hoặc thu tiền.
+6. Kế toán ghi nhận tiền nộp cho từng khoản.
 7. Đối chiếu công nợ, lịch sử thu và số dư. Số dư được xét cấn khi phát hành kỳ sau.
 
 Các bước và số liệu kiểm tra cụ thể nằm trong [hướng dẫn QA](../qa/QA.md).
 
 ## Phần mở rộng
 
-- **Phương tiện:** admin đăng ký hoặc ngừng đăng ký xe, bật loại phí xe khi muốn đưa vào kỳ mới. Đơn giá do ban quản trị đặt, không có mức khởi tạo sẵn.
-- **Tiện ích:** admin nhập hóa đơn trước khi phát hành. Mỗi căn/kỳ/loại dịch vụ có một hóa đơn; lưu lại cùng bộ khóa sẽ cập nhật số tiền thay vì tạo bản ghi thứ hai.
+- **Phương tiện:** ban quản trị đăng ký hoặc ngừng đăng ký xe. Ban quản trị hoặc kế toán bật loại phí xe và đặt đơn giá trước khi đưa vào kỳ mới; không có mức khởi tạo sẵn.
+- **Tiện ích:** kế toán nhập hóa đơn trước khi phát hành. Mỗi căn/kỳ/loại dịch vụ có một hóa đơn; lưu lại cùng bộ khóa sẽ cập nhật số tiền thay vì tạo bản ghi thứ hai.
 - **Yêu cầu cư dân:** admin tiếp nhận, phân loại, cập nhật trạng thái và ghi chú; vẫn tra cứu được bản ghi đã hoàn tất.
 - **Biến động cư trú:** admin ghi người, trạng thái, khoảng ngày và lý do; chưa tác động tới công thức phí nhân khẩu.
-- **Đóng góp:** admin tạo loại tự nguyện; cả admin và accountant ghi số tiền thực nhận. Theo dõi riêng, không cộng vào công nợ bắt buộc.
+- **Đóng góp:** kế toán tạo đợt và ghi nhận tiền thực nhận. Ban quản trị xem và xuất sổ theo quỹ. Tổng quỹ cộng từ các phiếu của quỹ đã chọn; quỹ cũ không có khoảng ngày vẫn xem được. Đóng góp không cộng vào công nợ bắt buộc.
 - **CSV:** xuất bảng kê, lịch sử thu, tiện ích hoặc đóng góp, giữ nguyên dữ liệu sau lọc. Mở bằng Excel hay trình đọc CSV thì kiểm tra lại mã hóa và nội dung.
 
 ## Điều kiện chấp nhận
