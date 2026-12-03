@@ -53,15 +53,19 @@ CREATE TABLE IF NOT EXISTS residents (
     full_name VARCHAR(50) COLLATE utf8mb4_0900_ai_ci NOT NULL,
     date_of_birth DATE NOT NULL,
     gender ENUM('MALE', 'FEMALE') NOT NULL,
-    national_id VARCHAR(12) NULL UNIQUE,
+    national_id VARCHAR(12) NULL,
     relationship ENUM('HEAD', 'WIFE', 'HUSBAND', 'CHILD', 'PARENT', 'TENANT', 'OTHER') NOT NULL,
-    head_apartment_id BIGINT GENERATED ALWAYS AS (
-        CASE WHEN relationship = 'HEAD' THEN apartment_id ELSE NULL END
-    ) STORED,
     move_in_date DATE NOT NULL,
+    move_out_date DATE NULL,
+    head_apartment_id BIGINT GENERATED ALWAYS AS (
+        IF(move_out_date IS NULL AND relationship = 'HEAD', apartment_id, NULL)
+    ) STORED,
+    active_national_id VARCHAR(12) GENERATED ALWAYS AS (IF(move_out_date IS NULL, national_id, NULL)) STORED,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_resident_household_head (head_apartment_id),
+    UNIQUE KEY uq_resident_active_national_id (active_national_id),
     KEY ix_resident_apartment (apartment_id),
+    CONSTRAINT chk_resident_dates CHECK (move_out_date IS NULL OR move_out_date >= move_in_date),
     CONSTRAINT chk_resident_national_id CHECK (national_id IS NULL OR national_id REGEXP '^([0-9]{9}|[0-9]{12})$'),
     CONSTRAINT fk_resident_apartment FOREIGN KEY (apartment_id) REFERENCES apartments(id) ON DELETE RESTRICT
 );
