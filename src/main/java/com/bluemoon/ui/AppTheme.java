@@ -8,12 +8,38 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.DialogPane;
+import javafx.scene.text.Font;
 import javafx.stage.Window;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.List;
+import java.util.Objects;
 import java.util.prefs.Preferences;
 
 final class AppTheme {
-    private static final String STYLESHEET = AppTheme.class.getResource("/ui/app.css").toExternalForm();
+    private static final List<String> STYLESHEETS = List.of(
+            AppTheme.class.getResource("/ui/app.css").toExternalForm(),
+            AppTheme.class.getResource("/css/bluemoon.css").toExternalForm());
+
+    static {
+        for (String resource : List.of("BeVietnamPro-Regular", "BeVietnamPro-Medium", "BeVietnamPro-SemiBold",
+                "BeVietnamPro-Bold", "IBMPlexSans-Medium", "IBMPlexSans-SemiBold")) {
+            String path = "/fonts/" + resource + ".ttf";
+            try (var input = Objects.requireNonNull(AppTheme.class.getResourceAsStream(path), path)) {
+                Font font = Objects.requireNonNull(Font.loadFont(input, 14), path);
+                System.getLogger(AppTheme.class.getName()).log(System.Logger.Level.INFO,
+                        "{0}: family=\"{1}\", name=\"{2}\"", resource, font.getFamily(), font.getName());
+            } catch (IOException failure) {
+                throw new UncheckedIOException(path, failure);
+            }
+        }
+    }
+
+    static void applyStylesheets(Scene scene) {
+        scene.getStylesheets().addAll(STYLESHEETS);
+    }
+
     private static final String DARK_CLASS = "theme-dark";
     private static final String DARK_KEY = "darkTheme";
 
@@ -26,7 +52,7 @@ final class AppTheme {
 
     AppTheme(Scene scene) {
         this.scene = scene;
-        scene.getStylesheets().add(STYLESHEET);
+        applyStylesheets(scene);
         styleRoot(scene.getRoot());
         scene.rootProperty().addListener((observable, previous, root) -> styleRoot(root));
         Window.getWindows().addListener(windows);
@@ -59,10 +85,8 @@ final class AppTheme {
     private void styleDialog(Window window) {
         if (window.getScene() == null || !(window.getScene().getRoot() instanceof DialogPane pane)) return;
         styleRoot(pane);
-        if (dark.get()) {
-            if (!pane.getStylesheets().contains(STYLESHEET)) pane.getStylesheets().add(STYLESHEET);
-        } else {
-            pane.getStylesheets().remove(STYLESHEET);
+        for (String stylesheet : STYLESHEETS) {
+            if (!pane.getStylesheets().contains(stylesheet)) pane.getStylesheets().add(stylesheet);
         }
     }
 }

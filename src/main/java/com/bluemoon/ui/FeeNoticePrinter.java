@@ -65,7 +65,7 @@ final class FeeNoticePrinter {
     private static VBox layoutPage(List<ChargeSummary> charges, PageLayout layout) {
         VBox page = page(charges);
         Scene scene = new Scene(page, 700, 1200);
-        scene.getStylesheets().add(FeeNoticePrinter.class.getResource("/ui/app.css").toExternalForm());
+        AppTheme.applyStylesheets(scene);
         page.applyCss();
         page.resize(700, page.prefHeight(700));
         page.layout();

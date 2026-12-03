@@ -1,18 +1,29 @@
 package com.bluemoon.ui;
 
-import javafx.scene.layout.StackPane;
-import javafx.scene.shape.Circle;
-import javafx.scene.shape.Shape;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 
-final class MoonMark extends StackPane {
+final class MoonMark extends ImageView {
+    static final Image TILE = load("tile");
+    private static final Image ON_DARK = load("on-dark");
+
     MoonMark() {
-        setPrefSize(36, 36);
-        Circle moon = new Circle(13);
-        Circle cutout = new Circle(11);
-        cutout.setTranslateX(7);
-        cutout.setTranslateY(-5);
-        Shape crescent = Shape.subtract(moon, cutout);
-        crescent.getStyleClass().add("moon-mark");
-        getChildren().add(crescent);
+        this(false);
+    }
+
+    MoonMark(boolean darkBackground) {
+        this(darkBackground ? ON_DARK : TILE, 36);
+    }
+
+    MoonMark(Image image, double size) {
+        super(image);
+        setFitWidth(size);
+        setFitHeight(size);
+        setPreserveRatio(true);
+        setMouseTransparent(true);
+    }
+
+    private static Image load(String variant) {
+        return new Image(MoonMark.class.getResource("/ui/brand/bluemoon-mark-" + variant + ".png").toExternalForm());
     }
 }

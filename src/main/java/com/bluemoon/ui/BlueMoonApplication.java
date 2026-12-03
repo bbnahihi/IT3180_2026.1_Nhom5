@@ -56,6 +56,7 @@ public final class BlueMoonApplication extends Application {
                 new BankReconciliationService(new BankTransactionRepository(database)),
                 new ResidentNoticeService(new ResidentNoticeRepository(database)));
         stage.setTitle("BlueMoon | Quản lý thu phí");
+        stage.getIcons().add(MoonMark.TILE);
         stage.setWidth(1280);
         stage.setHeight(820);
         stage.setMinWidth(1080);
