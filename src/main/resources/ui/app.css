@@ -93,51 +93,11 @@
 .login-logo .label, .brand-title { -fx-text-fill: -bm-brand; -fx-font-size: 20px; -fx-font-weight: 700; }
 .moon-mark { -fx-fill: #f0b95e; }
 
-.app-shell, .page { -fx-background-color: -bm-page; }
-.app-sidebar {
-    -fx-background-color: -bm-sidebar;
-    -fx-pref-width: 248px;
-    -fx-padding: 24px 16px 16px 16px;
-    -fx-spacing: 12px;
-}
-.sidebar-brand { -fx-padding: 0 12px 14px 12px; }
-.sidebar-brand .label { -fx-text-fill: white; -fx-font-size: 21px; -fx-font-weight: 700; }
-.sidebar-scroll { -fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0; }
-.sidebar-scroll > .viewport { -fx-background-color: transparent; }
-.sidebar-scroll > .scroll-bar:vertical { -fx-background-color: transparent; -fx-pref-width: 8px; }
-.sidebar-scroll > .scroll-bar:vertical .thumb { -fx-background-color: #4865a6; -fx-background-radius: 8px; }
-.sidebar-nav { -fx-spacing: 4px; }
-.sidebar-section {
-    -fx-padding: 12px 12px 2px 12px;
-    -fx-text-fill: #b6c5ef;
-    -fx-font-size: 12px;
-    -fx-font-weight: 700;
-}
-.nav-button {
-    -fx-background-color: transparent;
-    -fx-background-radius: 8px;
-    -fx-border-color: transparent;
-    -fx-border-radius: 8px;
-    -fx-border-width: 2px;
-    -fx-text-fill: #dce6ff;
-    -fx-alignment: center-left;
-    -fx-padding: 10px 12px;
-    -fx-font-size: 13px;
-    -fx-cursor: hand;
-}
-.nav-button:hover { -fx-background-color: rgba(255,255,255,0.12); }
-.nav-button:focused { -fx-border-color: #b8c9ff; }
-.nav-button:selected { -fx-background-color: -bm-nav-active; -fx-text-fill: -bm-nav-active-text; -fx-font-weight: 700; }
-.sidebar-user { -fx-border-color: #4865a6 transparent transparent transparent; -fx-padding: 13px 9px 0 9px; }
-.sidebar-user .label { -fx-text-fill: white; }
-.sidebar-user .sidebar-role { -fx-text-fill: #b6c5ef; -fx-font-size: 12px; }
-.app-topbar {
-    -fx-background-color: -bm-surface;
-    -fx-border-color: transparent transparent -bm-outline transparent;
-    -fx-padding: 14px 24px;
-}
-.navigation-location { -fx-text-fill: -bm-secondary-text; -fx-font-weight: 600; }
-.page { -fx-padding: 28px 32px 32px 32px; }
+.sidebar-scroll { -fx-padding: 0; }
+.sidebar-scroll > .scroll-bar:vertical { -fx-pref-width: 8px; }
+.sidebar-scroll > .scroll-bar:vertical .thumb { -fx-background-color: -bm-sidebar-label; }
+.sidebar-nav { -fx-spacing: 1px; }
+.page { -fx-padding: 0; }
 .page-title { -fx-text-fill: -bm-text; -fx-font-size: 25px; -fx-font-weight: 700; }
 .page-subtitle, .summary-label, .muted { -fx-text-fill: -bm-muted; }
 .form-label { -fx-text-fill: -bm-secondary-text; -fx-font-weight: 600; }

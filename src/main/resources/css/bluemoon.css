@@ -142,7 +142,7 @@
     -fx-background-color: -bm-canvas;
     -fx-background-radius: 24;
     -fx-padding: 16 24 24 24;
-    -fx-spacing: 20;
+    -fx-spacing: 16;
 }
 
 /* =========================================================================
@@ -151,8 +151,14 @@
 .bm-sidebar { -fx-background-color: -bm-moon-900; -fx-pref-width: 248; -fx-min-width: 248; -fx-max-width: 248; -fx-padding: 16 12 16 0; -fx-spacing: 12; }
 .bm-sidebar.bm-collapsed { -fx-pref-width: 72; -fx-min-width: 72; -fx-max-width: 72; -fx-padding: 16 0 16 0; -fx-alignment: top-center; }
 
-.bm-brand { -fx-padding: 0 0 4 20; -fx-spacing: 10; -fx-alignment: center-left; }  /* HBox: ImageView 34px + Label + toggle */
+.bm-brand { -fx-padding: 0 0 4 16; -fx-spacing: 10; -fx-alignment: center-left; }  /* HBox: ImageView 34px + Label + toggle */
 .bm-sidebar.bm-collapsed .bm-brand { -fx-padding: 0 0 4 0; -fx-alignment: center; }
+.bm-sidebar.bm-collapsed .sidebar-nav { -fx-spacing: 4; }
+.bm-sidebar.bm-collapsed .bm-nav-label { -fx-opacity: 0.8; -fx-background-insets: 0; }
+.bm-sidebar-toggle:focused, .bm-icon-button:focused, .menu-button.bm-user-card:focused {
+    -fx-border-color: -bm-blue-700; -fx-border-width: 2; -fx-border-radius: 10;
+}
+.bm-sidebar-toggle:focused { -fx-border-color: -bm-ink-inverse; }
 .bm-brand-name { -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: -bm-ink-inverse; }
 
 .bm-sidebar-toggle {
@@ -173,8 +179,8 @@
     -fx-background-radius: 0; -fx-border-color: transparent;
     -fx-shape: "M0,0 H226 Q236,0 233,9 L226,36 H0 Z";
     -fx-scale-shape: true;
-    -fx-pref-height: 36; -fx-min-height: 36; -fx-max-width: 100000;
-    -fx-padding: 0 16 0 20;
+    -fx-pref-height: 34; -fx-min-height: 34; -fx-max-width: 100000;
+    -fx-padding: 0 12 0 16;
     -fx-alignment: center-left; -fx-graphic-text-gap: 12;
     -fx-font-family: "Be Vietnam Pro Medium"; -fx-font-size: 14px;
     -fx-text-fill: -bm-sidebar-ink; -fx-cursor: hand;
@@ -217,6 +223,13 @@
 .bm-topbar-title { -fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: -bm-ink; }
 .bm-topbar-divider { -fx-background-color: -bm-border; -fx-pref-width: 1; -fx-max-width: 1; -fx-pref-height: 28; -fx-max-height: 28; }
 
+.bm-main .tab-pane > .tab-header-area { -fx-padding: 0 0 12 0; }
+.bm-main .tab-header-background { -fx-background-color: transparent; }
+.bm-main .tab { -fx-background-color: -bm-surface-sunken; -fx-background-radius: 10; -fx-padding: 5 12; }
+.bm-main .tab:hover { -fx-background-color: -bm-blue-50; }
+.bm-main .tab:selected { -fx-background-color: -bm-blue-100; }
+.bm-main .tab .tab-label { -fx-text-fill: -bm-ink; }
+.bm-main .tab:selected .tab-label { -fx-text-fill: -bm-blue-700; -fx-font-family: "Be Vietnam Pro SemiBold"; }
 .text-field.bm-topbar-search {
     -fx-background-color: -bm-surface-sunken; -fx-background-radius: 999; -fx-border-color: transparent; -fx-border-radius: 999;
     -fx-pref-width: 300; -fx-pref-height: 40; -fx-padding: 0 16 0 40; /* leave room for the search icon stacked on the left */
