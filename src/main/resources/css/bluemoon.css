@@ -1,0 +1,558 @@
+/*
+ * BlueMoon — JavaFX stylesheet (JavaFX 25). Generated from the BlueMoon Design System (tokens.json).
+ *
+ * HOW TO USE
+ *   1. Load the 6 TTF files in fonts/ with Font.loadFont(...) BEFORE any scene is created (see HANDOFF.md).
+ *   2. scene.getStylesheets().add(getClass().getResource("/css/bluemoon.css").toExternalForm());
+ *   3. Add the style classes below (getStyleClass().add("...") or styleClass="..." in FXML).
+ *
+ * FONT FAMILY NAMES — JavaFX matches the family name stored in each TTF:
+ *   Be Vietnam Pro            (Regular 400, Bold 700 via -fx-font-weight: bold)
+ *   Be Vietnam Pro Medium     (500)
+ *   Be Vietnam Pro SemiBold   (600)
+ *   IBM Plex Sans Medm        (500, money and numbers)
+ *   IBM Plex Sans SmBld       (600, KPI figures, totals)
+ * If Font.loadFont(...).getFamily() prints a different name on your machine, search-and-replace it in this file.
+ *
+ * COLORS are looked-up colors on .root: use them anywhere as -fx-background-color: -bm-blue-600;
+ * JavaFX has no CSS variables for sizes, so sizes are written inline — they follow the tokens:
+ *   spacing 4 8 12 16 20 24 32 40 · radius 6 10 16 24 999 · control 36 / 44 · table row 44 / header 40
+ *   sidebar 248 / collapsed 72 · topbar 60 · nav item 36 · icon 18
+ */
+
+/* =========================================================================
+   1. Tokens (looked-up colors)
+   ========================================================================= */
+.root {
+    /* Brand */
+    -bm-moon-900: #0E1838;   /* sidebar ground, logo tile */
+    -bm-moon-800: #1A2650;   /* sidebar hover, sidebar tooltip */
+    -bm-moon-700: #2A3A70;   /* sidebar hairlines, menu badge */
+    -bm-sidebar-ink: #C3CBE6;
+    -bm-sidebar-label: #8592BD;
+    -bm-gold-400: #F5B83D;   /* active menu tab, notification dot, logo stars */
+    -bm-blue-600: #2B56D9;   /* primary */
+    -bm-blue-700: #1F45B8;
+    -bm-blue-800: #183A99;
+    -bm-blue-100: #DCE5FF;
+    -bm-blue-50:  #EDF2FF;
+    /* Neutrals */
+    -bm-canvas: #F4F6FB;
+    -bm-surface: #FFFFFF;
+    -bm-surface-sunken: #EEF1F7;
+    -bm-border: #E3E7F0;
+    -bm-border-strong: #848EA8;
+    -bm-ink: #141B34;
+    -bm-ink-muted: #566079;
+    -bm-ink-subtle: #646D8A;
+    -bm-ink-inverse: #FFFFFF;
+    -bm-scrim: rgba(14, 24, 56, 0.45);
+    /* Status */
+    -bm-success: #14734A;  -bm-success-bg: #E3F5EB;
+    -bm-warning: #8F4E00;  -bm-warning-bg: #FFF1D6;
+    -bm-danger:  #B42A23;  -bm-danger-bg:  #FDEAE8;
+    -bm-info:    #1D58B5;  -bm-info-bg:    #E5EFFD;
+    /* Pastel avatars */
+    -bm-avatar-blue-bg: #DCE6FF;   -bm-avatar-blue-ink: #2345A6;
+    -bm-avatar-peach-bg: #FCE2D2;  -bm-avatar-peach-ink: #8F3A12;
+    -bm-avatar-mint-bg: #D9F2E3;   -bm-avatar-mint-ink: #1B6A43;
+    -bm-avatar-lilac-bg: #ECE2FB;  -bm-avatar-lilac-ink: #5E2F98;
+    -bm-avatar-butter-bg: #FFF0C2; -bm-avatar-butter-ink: #765200;
+    -bm-avatar-aqua-bg: #D5F0F3;   -bm-avatar-aqua-ink: #0E6270;
+    -bm-avatar-rose-bg: #FBE0EC;   -bm-avatar-rose-ink: #8E2A55;
+
+    /* Re-point Modena's base colors so untouched controls already look close */
+    -fx-base: #FFFFFF;
+    -fx-background: -bm-canvas;
+    -fx-control-inner-background: -bm-surface;
+    -fx-accent: -bm-blue-600;
+    -fx-focus-color: -bm-blue-600;
+    -fx-faint-focus-color: transparent;
+    -fx-selection-bar: -bm-blue-50;
+    -fx-selection-bar-non-focused: -bm-blue-50;
+    -fx-text-base-color: -bm-ink;
+    -fx-text-background-color: -bm-ink;
+    -fx-text-inner-color: -bm-ink;
+    -fx-mark-highlight-color: transparent;
+
+    -fx-font-family: "Be Vietnam Pro";
+    -fx-font-size: 14px;
+    -fx-text-fill: -bm-ink;
+    -fx-background-color: -bm-canvas;
+}
+.root.theme-dark {
+    -bm-canvas: #111827;
+    -bm-surface: #1B263A;
+    -bm-surface-sunken: #212F46;
+    -bm-border: #344258;
+    -bm-border-strong: #7188AA;
+    -bm-ink: #EFF4FC;
+    -bm-ink-muted: #BDCBDE;
+    -bm-ink-subtle: #AAB9CE;
+    -bm-blue-600: #315FD8;
+    -bm-blue-700: #A9C3FF;
+    -bm-blue-800: #2448B5;
+    -bm-blue-100: #394D78;
+    -bm-blue-50: #293E64;
+    -bm-success: #6EE7AF; -bm-success-bg: #13372D;
+    -bm-warning: #F2C277; -bm-warning-bg: #47351F;
+    -bm-danger: #FFAAA4; -bm-danger-bg: #492B32;
+    -bm-info: #A9C3FF; -bm-info-bg: #293E64;
+    -fx-base: -bm-surface;
+    -fx-background: -bm-canvas;
+    -fx-accent: -bm-blue-700;
+    -fx-focus-color: -bm-blue-700;
+}
+.theme-dark .bm-primary:hover { -fx-background-color: -bm-blue-800; }
+.theme-dark .bm-link, .theme-dark .hyperlink.bm-link { -fx-text-fill: -bm-blue-700; }
+.theme-dark .button.bm-danger { -fx-background-color: -bm-danger-bg; -fx-text-fill: -bm-danger; }
+.theme-dark .button.bm-danger:hover { -fx-background-color: derive(-bm-danger-bg, 15%); }
+
+/* Cư dân (RESIDENT): add "bm-resident" to the root node of the main window */
+.root.bm-resident, .bm-resident { -fx-font-size: 16px; }
+
+/* =========================================================================
+   2. Typography helpers (Label style classes)
+   ========================================================================= */
+.bm-display  { -fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: -bm-ink; }
+.bm-h1       { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: -bm-ink; }
+.bm-h2       { -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-font-size: 18px; -fx-text-fill: -bm-ink; }
+.bm-h3       { -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-font-size: 15px; -fx-text-fill: -bm-ink; }
+.bm-body-lg  { -fx-font-size: 16px; }
+.bm-body     { -fx-font-size: 14px; }
+.bm-strong   { -fx-font-family: "Be Vietnam Pro SemiBold"; }
+.bm-label    { -fx-font-family: "Be Vietnam Pro Medium"; -fx-font-size: 13px; -fx-text-fill: -bm-ink; }
+.bm-caption  { -fx-font-size: 12px; -fx-text-fill: -bm-ink-muted; }
+.bm-overline { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -bm-sidebar-label; } /* text in UPPERCASE in code; JavaFX has no letter-spacing */
+.bm-muted    { -fx-text-fill: -bm-ink-muted; }
+.bm-subtle   { -fx-text-fill: -bm-ink-subtle; }
+.bm-money        { -fx-font-family: "IBM Plex Sans Medm"; -fx-font-size: 14px; }
+.bm-money-strong { -fx-font-family: "IBM Plex Sans SmBld"; -fx-font-size: 14px; }
+.bm-debt     { -fx-text-fill: -bm-danger; }
+.bm-link, .hyperlink.bm-link { -fx-text-fill: -bm-blue-600; -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-border-color: transparent; -fx-padding: 0; -fx-underline: false; -fx-cursor: hand; }
+.bm-link:hover, .hyperlink.bm-link:hover { -fx-text-fill: -bm-blue-700; -fx-underline: true; }
+.hyperlink.bm-link:visited { -fx-text-fill: -bm-blue-600; }
+
+/* =========================================================================
+   3. App shell: window ground + rounded content panel
+   ========================================================================= */
+.bm-app  { -fx-background-color: -bm-moon-900; -fx-padding: 12 12 12 0; }          /* BorderPane */
+.bm-app.bm-collapsed { }                                                           /* toggle with .bm-sidebar.bm-collapsed */
+.bm-main {                                                                         /* center VBox */
+    -fx-background-color: -bm-canvas;
+    -fx-background-radius: 24;
+    -fx-padding: 16 24 24 24;
+    -fx-spacing: 20;
+}
+
+/* =========================================================================
+   4. Sidebar (VBox, prefWidth 248 / collapsed 72)
+   ========================================================================= */
+.bm-sidebar { -fx-background-color: -bm-moon-900; -fx-pref-width: 248; -fx-min-width: 248; -fx-max-width: 248; -fx-padding: 16 12 16 0; -fx-spacing: 12; }
+.bm-sidebar.bm-collapsed { -fx-pref-width: 72; -fx-min-width: 72; -fx-max-width: 72; -fx-padding: 16 0 16 0; -fx-alignment: top-center; }
+
+.bm-brand { -fx-padding: 0 0 4 20; -fx-spacing: 10; -fx-alignment: center-left; }  /* HBox: ImageView 34px + Label + toggle */
+.bm-sidebar.bm-collapsed .bm-brand { -fx-padding: 0 0 4 0; -fx-alignment: center; }
+.bm-brand-name { -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: -bm-ink-inverse; }
+
+.bm-sidebar-toggle {
+    -fx-background-color: transparent; -fx-border-color: -bm-moon-700; -fx-border-radius: 10; -fx-background-radius: 10;
+    -fx-pref-width: 32; -fx-pref-height: 32; -fx-min-width: 32; -fx-min-height: 32; -fx-padding: 0; -fx-cursor: hand;
+}
+.bm-sidebar-toggle:hover { -fx-background-color: -bm-moon-800; }
+.bm-sidebar-toggle .ikonli-font-icon { -fx-icon-color: -bm-sidebar-ink; -fx-icon-size: 16; }
+
+.bm-nav-label { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -bm-sidebar-label; -fx-padding: 4 0 4 20; }
+.bm-nav-separator { -fx-background-color: -bm-moon-700; -fx-pref-height: 1; -fx-min-height: 1; -fx-max-height: 1; }
+.bm-sidebar.bm-collapsed .bm-nav-label { -fx-text-fill: transparent; -fx-font-size: 1px; -fx-pref-height: 1; -fx-min-height: 1; -fx-max-height: 1; -fx-pref-width: 24; -fx-max-width: 24; -fx-background-color: -bm-moon-700; -fx-padding: 0; }
+
+/* Menu item = ToggleButton in one ToggleGroup (graphic = FontIcon, text = label).
+   Signature shape: flush with the window's left edge, right edge cut on a 14° slant. */
+.bm-nav-item {
+    -fx-background-color: transparent;
+    -fx-background-radius: 0; -fx-border-color: transparent;
+    -fx-shape: "M0,0 H226 Q236,0 233,9 L226,36 H0 Z";
+    -fx-scale-shape: true;
+    -fx-pref-height: 36; -fx-min-height: 36; -fx-max-width: 100000;
+    -fx-padding: 0 16 0 20;
+    -fx-alignment: center-left; -fx-graphic-text-gap: 12;
+    -fx-font-family: "Be Vietnam Pro Medium"; -fx-font-size: 14px;
+    -fx-text-fill: -bm-sidebar-ink; -fx-cursor: hand;
+}
+.bm-nav-item .ikonli-font-icon { -fx-icon-color: -bm-sidebar-ink; -fx-icon-size: 18; }
+.bm-nav-item:hover { -fx-background-color: -bm-moon-800; -fx-text-fill: -bm-ink-inverse; }
+.bm-nav-item:hover .ikonli-font-icon { -fx-icon-color: -bm-ink-inverse; }
+.bm-nav-item:selected { -fx-background-color: -bm-gold-400; -fx-text-fill: -bm-moon-900; -fx-font-family: "Be Vietnam Pro SemiBold"; }
+.bm-nav-item:selected .ikonli-font-icon { -fx-icon-color: -bm-moon-900; }
+.bm-nav-item:focused { -fx-border-color: -bm-ink-inverse; -fx-border-width: 2; -fx-border-insets: 1; }
+.bm-resident .bm-nav-item { -fx-pref-height: 44; -fx-min-height: 44; -fx-font-size: 15px; }
+
+/* Collapsed: icon only (setContentDisplay(GRAPHIC_ONLY) + Tooltip on every item), 44×36 parallelogram */
+.bm-sidebar.bm-collapsed .bm-nav-item {
+    -fx-shape: "M7,0 H44 L37,36 H0 Z";
+    -fx-pref-width: 44; -fx-max-width: 44; -fx-min-width: 44;
+    -fx-padding: 0; -fx-alignment: center;
+}
+
+/* Count badge on a menu item (Label as part of the graphic HBox) */
+.bm-nav-badge {
+    -fx-background-color: -bm-moon-700; -fx-background-radius: 999; -fx-text-fill: -bm-ink-inverse;
+    -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-font-size: 11px; -fx-padding: 1 6 1 6; -fx-min-width: 20; -fx-alignment: center;
+}
+.bm-nav-item:selected .bm-nav-badge { -fx-background-color: -bm-moon-900; }
+.bm-nav-dot { -fx-background-color: -bm-gold-400; -fx-background-radius: 999; -fx-pref-width: 8; -fx-pref-height: 8; -fx-max-width: 8; -fx-max-height: 8; } /* collapsed badge */
+
+/* =========================================================================
+   5. Top bar (HBox, height 60) — page title, search, settings, notifications, user
+   ========================================================================= */
+.bm-topbar {
+    -fx-background-color: -bm-border, -bm-surface;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 16, 15;
+    -fx-effect: dropshadow(gaussian, rgba(14,24,56,0.06), 4, 0, 0, 1);
+    -fx-pref-height: 60; -fx-min-height: 60; -fx-max-height: 60;
+    -fx-padding: 0 12 0 20; -fx-spacing: 12; -fx-alignment: center-left;
+}
+.bm-topbar-crumb { -fx-font-size: 12px; -fx-text-fill: -bm-ink-muted; }
+.bm-topbar-title { -fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: -bm-ink; }
+.bm-topbar-divider { -fx-background-color: -bm-border; -fx-pref-width: 1; -fx-max-width: 1; -fx-pref-height: 28; -fx-max-height: 28; }
+
+.text-field.bm-topbar-search {
+    -fx-background-color: -bm-surface-sunken; -fx-background-radius: 999; -fx-border-color: transparent; -fx-border-radius: 999;
+    -fx-pref-width: 300; -fx-pref-height: 40; -fx-padding: 0 16 0 40; /* leave room for the search icon stacked on the left */
+    -fx-prompt-text-fill: -bm-ink-subtle;
+}
+.text-field.bm-topbar-search:focused { -fx-background-color: -bm-blue-100, -bm-blue-600, -bm-surface; -fx-background-insets: -3, 0, 1; -fx-background-radius: 999; }
+
+.bm-icon-button {
+    -fx-background-color: -bm-border, -bm-surface; -fx-background-insets: 0, 1; -fx-background-radius: 999;
+    -fx-pref-width: 40; -fx-pref-height: 40; -fx-min-width: 40; -fx-min-height: 40; -fx-padding: 0; -fx-cursor: hand;
+}
+.bm-icon-button:hover { -fx-background-color: -bm-border, -bm-surface-sunken; }
+.bm-icon-button .ikonli-font-icon { -fx-icon-color: -bm-ink; -fx-icon-size: 18; }
+.bm-count-badge {
+    -fx-background-color: -bm-surface, -bm-danger; -fx-background-insets: -2, 0; -fx-background-radius: 999;
+    -fx-text-fill: -bm-ink-inverse; -fx-font-family: "IBM Plex Sans SmBld"; -fx-font-size: 11px; -fx-padding: 0 5 0 5; -fx-min-width: 18; -fx-min-height: 18; -fx-alignment: center;
+}
+
+/* User card = MenuButton (graphic: avatar + VBox name/role) */
+.menu-button.bm-user-card {
+    -fx-background-color: transparent; -fx-background-radius: 999; -fx-padding: 2 12 2 4; -fx-cursor: hand;
+}
+.menu-button.bm-user-card:hover, .menu-button.bm-user-card:showing { -fx-background-color: -bm-surface-sunken; }
+.menu-button.bm-user-card > .arrow-button > .arrow { -fx-background-color: -bm-ink-muted; }
+.bm-user-name { -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-font-size: 14px; -fx-text-fill: -bm-ink; }
+.bm-role-tag {
+    -fx-background-color: -bm-blue-50; -fx-background-radius: 999; -fx-text-fill: -bm-blue-700;
+    -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-font-size: 11px; -fx-padding: 0 6 0 6;
+}
+
+/* Popups: ContextMenu (user menu, row actions) */
+.context-menu {
+    -fx-background-color: -bm-border, -bm-surface; -fx-background-insets: 0, 1; -fx-background-radius: 16, 15;
+    -fx-padding: 6; -fx-effect: dropshadow(gaussian, rgba(14,24,56,0.12), 24, 0, 0, 8);
+}
+.context-menu .menu-item { -fx-background-radius: 10; -fx-padding: 8 10 8 10; }
+.context-menu .menu-item .label { -fx-text-fill: -bm-ink; -fx-font-family: "Be Vietnam Pro Medium"; }
+.context-menu .menu-item:focused, .context-menu .menu-item:hover { -fx-background-color: -bm-canvas; }
+.context-menu .menu-item:focused .label { -fx-text-fill: -bm-ink; }
+.context-menu .menu-item.bm-danger .label { -fx-text-fill: -bm-danger; }
+.context-menu .separator .line { -fx-border-color: -bm-border; -fx-border-width: 1 0 0 0; }
+
+.tooltip {
+    -fx-background-color: -bm-moon-800; -fx-background-radius: 6; -fx-text-fill: -bm-ink-inverse;
+    -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-font-size: 12px; -fx-padding: 6 10 6 10;
+    -fx-effect: dropshadow(gaussian, rgba(14,24,56,0.12), 24, 0, 0, 8);
+}
+
+/* =========================================================================
+   6. Page header
+   ========================================================================= */
+.bm-pagehead { -fx-alignment: top-left; -fx-spacing: 24; }
+.bm-period-chip {
+    -fx-background-color: -bm-border, -bm-surface; -fx-background-insets: 0, 1; -fx-background-radius: 999;
+    -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-font-size: 13px; -fx-text-fill: -bm-ink; -fx-padding: 4 10 4 10; -fx-cursor: hand;
+}
+.bm-period-chip .ikonli-font-icon { -fx-icon-color: -bm-blue-600; -fx-icon-size: 14; }
+
+/* =========================================================================
+   7. Buttons — one primary per page
+   ========================================================================= */
+.button.bm-btn {
+    -fx-background-radius: 10; -fx-border-radius: 10;
+    -fx-pref-height: 36; -fx-min-height: 36; -fx-padding: 0 16 0 16;
+    -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-font-size: 14px; -fx-graphic-text-gap: 8; -fx-cursor: hand;
+}
+.button.bm-btn .ikonli-font-icon { -fx-icon-size: 16; }
+.button.bm-primary { -fx-background-color: -bm-blue-600; -fx-text-fill: -bm-ink-inverse; }
+.button.bm-primary .ikonli-font-icon { -fx-icon-color: -bm-ink-inverse; }
+.button.bm-primary:hover { -fx-background-color: -bm-blue-700; }
+.button.bm-primary:pressed { -fx-background-color: -bm-blue-800; }
+.button.bm-secondary { -fx-background-color: -bm-border-strong, -bm-surface; -fx-background-insets: 0, 1; -fx-background-radius: 10, 9; -fx-text-fill: -bm-ink; }
+.button.bm-secondary .ikonli-font-icon { -fx-icon-color: -bm-ink; }
+.button.bm-secondary:hover { -fx-background-color: -bm-blue-600, -bm-blue-50; -fx-text-fill: -bm-blue-700; }
+.button.bm-secondary:hover .ikonli-font-icon { -fx-icon-color: -bm-blue-700; }
+.button.bm-secondary:pressed { -fx-background-color: -bm-blue-600, -bm-blue-100; }
+.button.bm-ghost { -fx-background-color: transparent; -fx-text-fill: -bm-ink-muted; }
+.button.bm-ghost .ikonli-font-icon { -fx-icon-color: -bm-ink-muted; }
+.button.bm-ghost:hover { -fx-background-color: -bm-surface-sunken; -fx-text-fill: -bm-ink; }
+.button.bm-danger { -fx-background-color: -bm-danger; -fx-text-fill: -bm-ink-inverse; }
+.button.bm-danger .ikonli-font-icon { -fx-icon-color: -bm-ink-inverse; }
+.button.bm-danger:hover { -fx-background-color: derive(-bm-danger, -10%); }
+.button.bm-btn:disabled { -fx-opacity: 1; -fx-background-color: -bm-border, -bm-surface-sunken; -fx-background-insets: 0, 1; -fx-text-fill: -bm-ink-subtle; }
+.button.bm-btn:disabled .ikonli-font-icon { -fx-icon-color: -bm-ink-subtle; }
+.button.bm-btn:focused { -fx-border-color: -bm-blue-600; -fx-border-width: 2; -fx-border-insets: -4; -fx-border-radius: 13; }
+.button.bm-sm { -fx-pref-height: 32; -fx-min-height: 32; -fx-padding: 0 12 0 12; -fx-font-size: 13px; }
+.button.bm-lg, .bm-resident .button.bm-btn { -fx-pref-height: 44; -fx-min-height: 44; -fx-padding: 0 20 0 20; -fx-font-size: 15px; }
+.button.bm-icon-only { -fx-pref-width: 36; -fx-min-width: 36; -fx-padding: 0; }
+.button.bm-icon-only.bm-sm { -fx-pref-width: 32; -fx-min-width: 32; }
+.button.bm-block { -fx-max-width: 100000; }
+
+/* =========================================================================
+   8. Status pill (Label) — always with text
+   ========================================================================= */
+.bm-pill {
+    -fx-background-radius: 999; -fx-padding: 3 10 3 10;
+    -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-font-size: 12px;
+    -fx-background-color: -bm-surface-sunken; -fx-text-fill: -bm-ink-muted;
+    -fx-graphic-text-gap: 6;  /* graphic: new Circle(3) — its fill follows the text via .bm-pill-dot below */
+}
+.bm-pill .bm-pill-dot { -fx-fill: -bm-ink-muted; }
+.bm-pill.paid,    .bm-pill.success { -fx-background-color: -bm-success-bg; -fx-text-fill: -bm-success; }
+.bm-pill.partial, .bm-pill.warning { -fx-background-color: -bm-warning-bg; -fx-text-fill: -bm-warning; }
+.bm-pill.unpaid,  .bm-pill.danger  { -fx-background-color: -bm-danger-bg;  -fx-text-fill: -bm-danger; }
+.bm-pill.over,    .bm-pill.info    { -fx-background-color: -bm-info-bg;    -fx-text-fill: -bm-info; }
+.bm-pill.paid .bm-pill-dot, .bm-pill.success .bm-pill-dot { -fx-fill: -bm-success; }
+.bm-pill.partial .bm-pill-dot, .bm-pill.warning .bm-pill-dot { -fx-fill: -bm-warning; }
+.bm-pill.unpaid .bm-pill-dot, .bm-pill.danger .bm-pill-dot { -fx-fill: -bm-danger; }
+.bm-pill.over .bm-pill-dot, .bm-pill.info .bm-pill-dot { -fx-fill: -bm-info; }
+
+/* =========================================================================
+   9. Avatar (Label, initials) — residents round, apartments rounded square
+   ========================================================================= */
+.bm-avatar {
+    -fx-background-radius: 999; -fx-alignment: center;
+    -fx-pref-width: 32; -fx-pref-height: 32; -fx-min-width: 32; -fx-min-height: 32; -fx-max-width: 32; -fx-max-height: 32;
+    -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-font-size: 13px;
+    -fx-background-color: -bm-avatar-blue-bg; -fx-text-fill: -bm-avatar-blue-ink;
+}
+.bm-avatar.sm { -fx-pref-width: 24; -fx-pref-height: 24; -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-font-size: 10px; }
+.bm-avatar.lg { -fx-pref-width: 40; -fx-pref-height: 40; -fx-min-width: 40; -fx-min-height: 40; -fx-max-width: 40; -fx-max-height: 40; -fx-font-size: 15px; }
+.bm-avatar.xl { -fx-pref-width: 56; -fx-pref-height: 56; -fx-min-width: 56; -fx-min-height: 56; -fx-max-width: 56; -fx-max-height: 56; -fx-font-size: 20px; }
+.bm-avatar.apt { -fx-background-radius: 10; -fx-font-family: "IBM Plex Sans SmBld"; -fx-font-size: 11px; }
+.bm-avatar.blue   { -fx-background-color: -bm-avatar-blue-bg;   -fx-text-fill: -bm-avatar-blue-ink; }
+.bm-avatar.peach  { -fx-background-color: -bm-avatar-peach-bg;  -fx-text-fill: -bm-avatar-peach-ink; }
+.bm-avatar.mint   { -fx-background-color: -bm-avatar-mint-bg;   -fx-text-fill: -bm-avatar-mint-ink; }
+.bm-avatar.lilac  { -fx-background-color: -bm-avatar-lilac-bg;  -fx-text-fill: -bm-avatar-lilac-ink; }
+.bm-avatar.butter { -fx-background-color: -bm-avatar-butter-bg; -fx-text-fill: -bm-avatar-butter-ink; }
+.bm-avatar.aqua   { -fx-background-color: -bm-avatar-aqua-bg;   -fx-text-fill: -bm-avatar-aqua-ink; }
+.bm-avatar.rose   { -fx-background-color: -bm-avatar-rose-bg;   -fx-text-fill: -bm-avatar-rose-ink; }
+
+/* =========================================================================
+   10. Cards, KPI cards, progress
+   ========================================================================= */
+.bm-card {
+    -fx-background-color: -bm-border, -bm-surface; -fx-background-insets: 0, 1; -fx-background-radius: 16, 15;
+    -fx-effect: dropshadow(gaussian, rgba(14,24,56,0.06), 4, 0, 0, 1);
+}
+.bm-kpi { -fx-padding: 20; -fx-spacing: 8; }                       /* VBox inside a .bm-card */
+.bm-kpi-label { -fx-font-family: "Be Vietnam Pro Medium"; -fx-font-size: 13px; -fx-text-fill: -bm-ink-muted; }
+.bm-kpi-value { -fx-font-family: "IBM Plex Sans SmBld"; -fx-font-size: 28px; -fx-text-fill: -bm-ink; }
+.bm-kpi-unit  { -fx-font-family: "IBM Plex Sans Medm"; -fx-font-size: 16px; -fx-text-fill: -bm-ink-muted; }
+.bm-kpi-chip  { -fx-background-color: -bm-blue-50; -fx-background-radius: 10; -fx-pref-width: 32; -fx-pref-height: 32; -fx-max-width: 32; -fx-max-height: 32; -fx-alignment: center; }
+.bm-kpi-chip .ikonli-font-icon { -fx-icon-color: -bm-blue-600; -fx-icon-size: 16; }
+.bm-kpi-chip.success { -fx-background-color: -bm-success-bg; } .bm-kpi-chip.success .ikonli-font-icon { -fx-icon-color: -bm-success; }
+.bm-kpi-chip.danger  { -fx-background-color: -bm-danger-bg; }  .bm-kpi-chip.danger .ikonli-font-icon  { -fx-icon-color: -bm-danger; }
+.bm-kpi-chip.moon    { -fx-background-color: -bm-moon-900; }   .bm-kpi-chip.moon .ikonli-font-icon    { -fx-icon-color: -bm-gold-400; }
+/* Trend: arrow follows the number (▲/▼), color follows the meaning (good/bad) */
+.bm-trend { -fx-background-radius: 999; -fx-padding: 1 6 1 6; -fx-font-family: "IBM Plex Sans SmBld"; -fx-font-size: 12px; }
+.bm-trend.good { -fx-background-color: -bm-success-bg; -fx-text-fill: -bm-success; }
+.bm-trend.bad  { -fx-background-color: -bm-danger-bg;  -fx-text-fill: -bm-danger; }
+
+.progress-bar.bm-progress { -fx-pref-height: 8; -fx-min-height: 8; -fx-max-height: 8; -fx-padding: 0; }
+.progress-bar.bm-progress > .track { -fx-background-color: -bm-surface-sunken; -fx-background-radius: 999; -fx-background-insets: 0; }
+.progress-bar.bm-progress > .bar { -fx-background-color: -bm-blue-600; -fx-background-radius: 999; -fx-background-insets: 0; -fx-padding: 4; }
+.progress-bar.bm-progress.done > .bar { -fx-background-color: -bm-success; }
+
+/* Resident bill card */
+.bm-bill { -fx-padding: 20; -fx-spacing: 6; }
+.bm-bill-amount { -fx-font-family: "IBM Plex Sans SmBld"; -fx-font-size: 40px; -fx-text-fill: -bm-danger; }
+.bm-bill-amount.paid { -fx-text-fill: -bm-success; }
+.bm-bill-amount.over { -fx-text-fill: -bm-info; }
+
+/* Recent list rows (transactions, requests) */
+.bm-feed-row { -fx-padding: 10 0 10 0; -fx-spacing: 12; -fx-alignment: center-left; -fx-border-color: transparent transparent -bm-border transparent; }
+
+/* =========================================================================
+   11. Data table (TableView) — the most important component
+   ========================================================================= */
+.table-view.bm-table {
+    -fx-background-color: -bm-surface; -fx-background-insets: 0; -fx-padding: 0;
+    -fx-border-color: transparent; -fx-table-cell-border-color: transparent;
+    -fx-fixed-cell-size: 44;
+}
+.bm-resident .table-view.bm-table { -fx-fixed-cell-size: 46; }
+.table-view.bm-table:focused { -fx-background-color: -bm-surface; -fx-background-insets: 0; }
+.table-view.bm-table .column-header-background { -fx-background-color: -bm-border, -bm-surface-sunken; -fx-background-insets: 0, 1 0 1 0; }
+.table-view.bm-table .column-header, .table-view.bm-table .filler { -fx-background-color: transparent; -fx-border-color: transparent; -fx-pref-height: 40; -fx-padding: 0 12 0 12; }
+.table-view.bm-table .column-header .label { -fx-font-family: "Be Vietnam Pro Medium"; -fx-font-size: 13px; -fx-text-fill: -bm-ink-muted; -fx-alignment: center-left; }
+.table-view.bm-table .column-header .arrow { -fx-background-color: -bm-blue-600; }
+.table-view.bm-table .column-header.money .label { -fx-alignment: center-right; }
+.table-view.bm-table .table-row-cell {
+    -fx-background-color: -bm-border, -bm-surface; -fx-background-insets: 0, 0 0 1 0;
+    -fx-text-fill: -bm-ink;
+}
+.table-view.bm-table .table-row-cell:hover { -fx-background-color: -bm-border, -bm-canvas; }
+.table-view.bm-table .table-row-cell:selected { -fx-background-color: -bm-blue-100, -bm-blue-50; }
+.table-view.bm-table .table-row-cell:empty { -fx-background-color: -bm-surface; }
+.table-view.bm-table .table-cell { -fx-padding: 0 12 0 12; -fx-alignment: center-left; -fx-text-fill: -bm-ink; -fx-border-color: transparent; }
+.table-view.bm-table .table-row-cell:selected .table-cell { -fx-text-fill: -bm-ink; }
+/* Money column: column.getStyleClass().add("money") — cells inherit the column's style class */
+.table-view.bm-table .table-cell.money { -fx-alignment: center-right; -fx-font-family: "IBM Plex Sans Medm"; }
+.table-view.bm-table .table-cell.money.debt { -fx-text-fill: -bm-danger; }
+.table-view.bm-table .placeholder .label { -fx-text-fill: -bm-ink-muted; }
+.bm-table-total { -fx-background-color: -bm-canvas; -fx-pref-height: 44; -fx-padding: 0 16 0 16; -fx-alignment: center-left; } /* HBox under the table */
+.bm-table-total .label { -fx-font-family: "Be Vietnam Pro SemiBold"; }
+
+/* Table card: VBox.bm-card > toolbar HBox + TableView + pager HBox */
+.bm-toolbar { -fx-padding: 16 16 12 16; -fx-spacing: 12; -fx-alignment: center-left; }
+.bm-count-tag { -fx-background-color: -bm-surface-sunken; -fx-background-radius: 999; -fx-padding: 2 8 2 8; -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-font-size: 12px; -fx-text-fill: -bm-ink-muted; }
+.text-field.bm-search { -fx-background-color: -bm-surface-sunken; -fx-background-radius: 10; -fx-pref-width: 240; -fx-pref-height: 36; -fx-padding: 0 12 0 36; -fx-prompt-text-fill: -bm-ink-subtle; }
+.text-field.bm-search:focused { -fx-background-color: -bm-blue-100, -bm-blue-600, -bm-surface; -fx-background-insets: -3, 0, 1; -fx-background-radius: 13, 10, 9; }
+.bm-pager { -fx-padding: 12 16 12 16; -fx-spacing: 4; -fx-alignment: center-right; }
+.bm-pager .label { -fx-font-size: 13px; -fx-text-fill: -bm-ink-muted; }
+.button.bm-page { -fx-background-color: transparent; -fx-background-radius: 10; -fx-pref-height: 32; -fx-min-width: 32; -fx-padding: 0 8 0 8; -fx-font-family: "IBM Plex Sans Medm"; -fx-text-fill: -bm-ink; }
+.button.bm-page:hover { -fx-background-color: -bm-surface-sunken; }
+.button.bm-page.current { -fx-background-color: -bm-blue-600; -fx-text-fill: -bm-ink-inverse; }
+.button.bm-page.nav { -fx-background-color: -bm-border, -bm-surface; -fx-background-insets: 0, 1; }
+.button.bm-page:disabled { -fx-opacity: 0.5; }
+
+/* Scroll bars (thin, quiet) */
+.table-view.bm-table .scroll-bar, .scroll-pane .scroll-bar { -fx-background-color: transparent; -fx-pref-width: 10; -fx-pref-height: 10; }
+.scroll-bar .thumb { -fx-background-color: -bm-border; -fx-background-radius: 999; -fx-background-insets: 2; }
+.scroll-bar .thumb:hover { -fx-background-color: -bm-border-strong; }
+.scroll-bar .increment-button, .scroll-bar .decrement-button { -fx-pref-height: 0; -fx-pref-width: 0; -fx-padding: 0; }
+.scroll-bar .increment-arrow, .scroll-bar .decrement-arrow { -fx-shape: " "; -fx-padding: 0; }
+.scroll-pane, .scroll-pane > .viewport { -fx-background-color: transparent; }
+
+/* Empty state (VBox, center) */
+.bm-empty { -fx-alignment: center; -fx-spacing: 8; -fx-padding: 40 24 40 24; }
+.bm-empty-art { -fx-background-color: -bm-blue-50; -fx-background-radius: 999; -fx-pref-width: 64; -fx-pref-height: 64; -fx-max-width: 64; -fx-max-height: 64; -fx-alignment: center; }
+.bm-empty-art .ikonli-font-icon { -fx-icon-color: -bm-blue-600; -fx-icon-size: 26; }
+
+/* =========================================================================
+   12. Form fields
+   ========================================================================= */
+.bm-field { -fx-spacing: 6; }                                                  /* VBox: label, control, help/error */
+.bm-field-label { -fx-font-family: "Be Vietnam Pro Medium"; -fx-font-size: 13px; -fx-text-fill: -bm-ink; }
+.bm-required { -fx-text-fill: -bm-danger; }
+.bm-help  { -fx-font-size: 12px; -fx-text-fill: -bm-ink-muted; }
+.bm-error-text { -fx-font-family: "Be Vietnam Pro Medium"; -fx-font-size: 12px; -fx-text-fill: -bm-danger; -fx-graphic-text-gap: 6; }
+.bm-error-text .ikonli-font-icon { -fx-icon-color: -bm-danger; -fx-icon-size: 14; }
+
+.text-field.bm-input, .password-field.bm-input, .text-area.bm-input,
+.combo-box-base.bm-input, .date-picker.bm-input {
+    -fx-background-color: -bm-border-strong, -bm-surface;
+    -fx-background-insets: 0, 1; -fx-background-radius: 10, 9;
+    -fx-pref-height: 36; -fx-padding: 0 12 0 12;
+    -fx-font-size: 14px; -fx-text-fill: -bm-ink; -fx-prompt-text-fill: -bm-ink-subtle;
+    -fx-highlight-fill: -bm-blue-100; -fx-highlight-text-fill: -bm-ink;
+}
+.text-area.bm-input { -fx-padding: 4; -fx-pref-height: 80; }
+.text-area.bm-input .content { -fx-background-color: transparent; }
+.text-field.bm-input:hover, .password-field.bm-input:hover, .combo-box-base.bm-input:hover { -fx-background-color: -bm-ink-muted, -bm-surface; }
+.text-field.bm-input:focused, .password-field.bm-input:focused, .text-area.bm-input:focused,
+.combo-box-base.bm-input:focused, .date-picker.bm-input:focused {
+    -fx-background-color: -bm-blue-100, -bm-blue-600, -bm-surface;
+    -fx-background-insets: -3, 0, 1; -fx-background-radius: 13, 10, 9;
+}
+/* Error: node.getStyleClass().add("error") (remove when fixed) */
+.text-field.bm-input.error, .password-field.bm-input.error, .combo-box-base.bm-input.error, .date-picker.bm-input.error {
+    -fx-background-color: -bm-danger-bg, -bm-danger, -bm-surface;
+    -fx-background-insets: -3, 0, 1; -fx-background-radius: 13, 10, 9;
+}
+.text-field.bm-input:disabled, .password-field.bm-input:disabled, .combo-box-base.bm-input:disabled {
+    -fx-opacity: 1; -fx-background-color: -bm-border, -bm-surface-sunken; -fx-text-fill: -bm-ink-subtle;
+}
+/* Money input: right aligned, tabular figures */
+.text-field.bm-input.money { -fx-alignment: center-right; -fx-font-family: "IBM Plex Sans Medm"; }
+.bm-lg.text-field, .bm-lg.password-field, .bm-auth .bm-input, .bm-resident .bm-input { -fx-pref-height: 44; }
+.combo-box-base.bm-input > .arrow-button { -fx-background-color: transparent; -fx-padding: 0 4 0 8; }
+.combo-box-base.bm-input > .arrow-button > .arrow { -fx-background-color: -bm-ink-muted; }
+.combo-box-popup > .list-view, .date-picker-popup {
+    -fx-background-color: -bm-border, -bm-surface; -fx-background-insets: 0, 1; -fx-background-radius: 10;
+    -fx-effect: dropshadow(gaussian, rgba(14,24,56,0.12), 24, 0, 0, 8);
+}
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell { -fx-padding: 8 12 8 12; -fx-background-color: -bm-surface; }
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:hover { -fx-background-color: -bm-canvas; }
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:selected { -fx-background-color: -bm-blue-50; -fx-text-fill: -bm-ink; }
+
+/* Checkbox / radio */
+.check-box > .box, .radio-button > .radio {
+    -fx-background-color: -bm-border-strong, -bm-surface; -fx-background-insets: 0, 1.5; -fx-background-radius: 6, 5; -fx-padding: 3;
+}
+.radio-button > .radio { -fx-background-radius: 999; }
+.check-box:selected > .box, .radio-button:selected > .radio { -fx-background-color: -bm-blue-600; }
+.check-box:selected > .box > .mark { -fx-background-color: -bm-ink-inverse; }
+.radio-button:selected > .radio > .dot { -fx-background-color: -bm-ink-inverse; }
+.check-box:focused > .box, .radio-button:focused > .radio { -fx-effect: dropshadow(gaussian, #DCE5FF, 0, 1, 0, 0); }
+
+/* Segmented choice (HBox of ToggleButtons, e.g. Chuyển khoản / Tiền mặt) */
+.bm-segment { -fx-background-color: -bm-surface-sunken; -fx-background-radius: 10; -fx-padding: 3; -fx-spacing: 2; }
+.bm-segment .toggle-button { -fx-background-color: transparent; -fx-background-radius: 8; -fx-pref-height: 30; -fx-padding: 0 12 0 12; -fx-text-fill: -bm-ink-muted; -fx-font-family: "Be Vietnam Pro Medium"; }
+.bm-segment .toggle-button:selected { -fx-background-color: -bm-surface; -fx-text-fill: -bm-ink; -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-effect: dropshadow(gaussian, rgba(14,24,56,0.06), 4, 0, 0, 1); }
+
+/* Password strength (HBox of 4 Regions + Label) */
+.bm-strength-bar { -fx-background-color: -bm-surface-sunken; -fx-background-radius: 999; -fx-pref-height: 4; -fx-max-height: 4; }
+.bm-strength-bar.on { -fx-background-color: -bm-warning; }
+.bm-strength.strong .bm-strength-bar.on { -fx-background-color: -bm-success; }
+
+/* =========================================================================
+   13. Dialogs (custom modal Stage: StackPane.bm-scrim > VBox.bm-dialog)
+   ========================================================================= */
+.bm-scrim { -fx-background-color: -bm-scrim; -fx-padding: 24; }
+.bm-dialog {
+    -fx-background-color: -bm-surface; -fx-background-radius: 16;
+    -fx-effect: dropshadow(gaussian, rgba(14,24,56,0.18), 40, 0, 0, 16);
+    -fx-pref-width: 520; -fx-max-width: 520;
+}
+.bm-dialog-head { -fx-padding: 20 20 16 20; -fx-spacing: 12; -fx-alignment: top-left; }
+.bm-dialog-title { -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-font-size: 18px; -fx-text-fill: -bm-ink; }
+.bm-dialog-sub { -fx-font-size: 13px; -fx-text-fill: -bm-ink-muted; }
+.bm-dialog-body { -fx-padding: 0 20 20 20; -fx-spacing: 16; }
+.bm-dialog-foot { -fx-padding: 16 20 16 20; -fx-spacing: 12; -fx-alignment: center-right; -fx-border-color: -bm-border transparent transparent transparent; }
+.bm-summary { -fx-background-color: -bm-canvas; -fx-background-radius: 10; -fx-padding: 12 16 12 16; -fx-spacing: 6; }
+/* If the app uses javafx.scene.control.Dialog instead: */
+.dialog-pane { -fx-background-color: -bm-surface; -fx-padding: 0; }
+.dialog-pane > .header-panel { -fx-background-color: -bm-surface; -fx-padding: 20 20 8 20; }
+.dialog-pane > .header-panel .label { -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-font-size: 18px; }
+.dialog-pane > .content { -fx-padding: 8 20 20 20; }
+.dialog-pane > .button-bar > .container { -fx-padding: 16 20 16 20; -fx-border-color: -bm-border transparent transparent transparent; }
+
+/* =========================================================================
+   14. Alerts (inline, HBox: icon + VBox title/text)
+   ========================================================================= */
+.bm-alert { -fx-background-color: -bm-info-bg; -fx-background-radius: 10; -fx-padding: 12 16 12 16; -fx-spacing: 12; -fx-alignment: top-left; }
+.bm-alert .ikonli-font-icon { -fx-icon-color: -bm-info; -fx-icon-size: 18; }
+.bm-alert-title { -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-text-fill: -bm-ink; }
+.bm-alert-text { -fx-text-fill: -bm-ink; -fx-wrap-text: true; }
+.bm-alert.success { -fx-background-color: -bm-success-bg; } .bm-alert.success .ikonli-font-icon { -fx-icon-color: -bm-success; }
+.bm-alert.warning { -fx-background-color: -bm-warning-bg; } .bm-alert.warning .ikonli-font-icon { -fx-icon-color: -bm-warning; }
+.bm-alert.danger  { -fx-background-color: -bm-danger-bg; }  .bm-alert.danger .ikonli-font-icon  { -fx-icon-color: -bm-danger; }
+
+/* =========================================================================
+   15. Auth screens (Đăng nhập, Quên mật khẩu, Tạo quản trị đầu tiên)
+   GridPane/HBox.bm-auth: left .bm-auth-brand (50%), right .bm-auth-panel (50%)
+   ========================================================================= */
+.bm-auth { -fx-background-color: -bm-surface; -fx-padding: 12; -fx-spacing: 12; }
+.bm-auth-brand { -fx-background-color: -bm-moon-900; -fx-background-radius: 24; -fx-padding: 32 40 32 40; -fx-spacing: 12; }
+.bm-auth-logo-text { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: -bm-ink-inverse; }
+.bm-auth-headline { -fx-font-size: 36px; -fx-font-weight: bold; -fx-text-fill: -bm-ink-inverse; -fx-wrap-text: true; }
+.bm-auth-headline-accent { -fx-font-size: 36px; -fx-font-weight: bold; -fx-fill: -bm-gold-400; } /* Text node inside a TextFlow */
+.bm-auth-lead { -fx-font-size: 15px; -fx-text-fill: -bm-sidebar-ink; -fx-wrap-text: true; }
+.bm-auth-dot { -fx-background-color: -bm-moon-700; -fx-background-radius: 999; -fx-pref-width: 8; -fx-pref-height: 8; -fx-max-height: 8; }
+.bm-auth-dot.on { -fx-background-color: -bm-gold-400; -fx-pref-width: 24; }
+.bm-auth-panel { -fx-padding: 24 32 24 32; }
+.bm-auth-form { -fx-max-width: 420; -fx-spacing: 16; -fx-alignment: center-left; }
+.bm-auth-title { -fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: -bm-ink; }
+.bm-auth-foot { -fx-font-size: 12px; -fx-text-fill: -bm-ink-muted; -fx-text-alignment: center; }
