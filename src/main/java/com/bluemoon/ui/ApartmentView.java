@@ -4,7 +4,6 @@ import com.bluemoon.model.Domain.Apartment;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.OccupancyStatus;
 import com.bluemoon.model.Domain.Role;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
@@ -15,7 +14,6 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
-import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.GridPane;
@@ -25,12 +23,11 @@ import javafx.scene.layout.VBox;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Locale;
-import java.util.function.Function;
 
 final class ApartmentView extends VBox {
     private final AppServices services;
     private final AppUser user;
-    private final javafx.scene.control.TextField search = Ui.textField("Tìm căn hộ, hộ khẩu, cư dân hoặc tầng");
+    private final javafx.scene.control.TextField search = Ui.textField("Tìm mã căn, mã hộ hoặc liên hệ");
     private final TableView<Apartment> table = Ui.table();
     private final Label tableStatus = Ui.label("", "muted");
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
@@ -41,36 +38,42 @@ final class ApartmentView extends VBox {
         setSpacing(18);
         setPadding(new Insets(28, 32, 32, 32));
         getStyleClass().add("page");
-        var add = Ui.button("Thêm căn hộ", true);
-        add.setVisible(user.role() == Role.ADMIN);
-        add.setManaged(user.role() == Role.ADMIN);
-        add.setOnAction(event -> edit(null));
+        search.setPrefWidth(240);
+        search.setAccessibleText("Tìm theo mã căn, mã hộ khẩu, tên, số điện thoại hoặc tầng");
+        search.setTooltip(new javafx.scene.control.Tooltip(search.getAccessibleText()));
+        search.setOnAction(event -> load());
         var find = Ui.button("Tìm kiếm", user.role() != Role.ADMIN);
         find.setOnAction(event -> load());
-        search.setOnAction(event -> load());
         var refresh = Ui.button("Xóa lọc", false);
         refresh.setOnAction(event -> {
             search.clear();
             load();
         });
-        var toolbar = Ui.toolbar(search, find, refresh, add);
+        var toolbar = Ui.toolbar(search, find, refresh);
+        if (user.role() == Role.ADMIN) {
+            var add = Ui.button("Thêm căn hộ", true);
+            add.setOnAction(event -> edit(null));
+            toolbar.getChildren().add(add);
+        }
         toolbar.disableProperty().bind(loading);
-        getChildren().addAll(Ui.pageHeader("Căn hộ", ""), toolbar, table);
-        VBox.setVgrow(table, Priority.ALWAYS);
+        getChildren().addAll(Ui.pageHeader("Căn hộ", ""), Ui.tableCard(table, toolbar));
         configureTable();
         load();
     }
 
     private void configureTable() {
         table.setPlaceholder(Ui.empty(tableStatus));
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.getColumns().add(column("Mã căn", Apartment::code));
-        table.getColumns().add(column("Tầng", apartment -> apartment.floor() == 0 ? "Chưa xác định" : Integer.toString(apartment.floor())));
-        table.getColumns().add(column("Mã hộ khẩu", Apartment::householdCode));
-        table.getColumns().add(column("Diện tích", apartment -> apartment.areaM2().stripTrailingZeros().toPlainString() + " m²"));
-        table.getColumns().add(column("Người liên hệ", Apartment::householdName));
-        table.getColumns().add(column("Số điện thoại", Apartment::contactPhone));
-        table.getColumns().add(column("Tình trạng", apartment -> statusName(apartment.occupancyStatus())));
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        table.getColumns().add(Ui.textColumn("Mã căn", 84, 96, Apartment::code));
+        table.getColumns().add(Ui.textColumn("Tầng", 64, 84,
+                apartment -> apartment.floor() == 0 ? "Chưa xác định" : Integer.toString(apartment.floor())));
+        table.getColumns().add(Ui.textColumn("Mã hộ khẩu", 104, 112, Apartment::householdCode));
+        table.getColumns().add(Ui.textColumn("Diện tích", 84, 92,
+                apartment -> apartment.areaM2().stripTrailingZeros().toPlainString() + " m²"));
+        table.getColumns().add(Ui.textColumn("Người liên hệ", 160, 220, Apartment::householdName));
+        table.getColumns().add(Ui.textColumn("Số điện thoại", 128, 144, Apartment::contactPhone));
+        table.getColumns().add(Ui.textColumn("Tình trạng", 112, 124,
+                apartment -> statusName(apartment.occupancyStatus())));
         if (user.role() == Role.ADMIN) {
             table.getColumns().add(Ui.actionColumn("Thao tác", apartment -> {
                 Button edit = Ui.button("Sửa", false);
@@ -202,11 +205,5 @@ final class ApartmentView extends VBox {
         grid.add(label, 0, row);
         grid.add(field, 1, row);
         GridPane.setHgrow(field, Priority.ALWAYS);
-    }
-
-    private static TableColumn<Apartment, String> column(String title, Function<Apartment, String> value) {
-        TableColumn<Apartment, String> column = new TableColumn<>(title);
-        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
-        return column;
     }
 }

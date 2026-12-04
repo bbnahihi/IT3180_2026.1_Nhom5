@@ -5,7 +5,6 @@ import com.bluemoon.model.Domain.BillingPeriod;
 import com.bluemoon.model.Domain.ChargeStatus;
 import com.bluemoon.model.Domain.HouseholdDebt;
 import javafx.beans.binding.Bindings;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Insets;
 import javafx.scene.control.ComboBox;
@@ -50,10 +49,12 @@ final class DebtView extends VBox {
         setPadding(new Insets(28, 32, 32, 32));
         getStyleClass().add("page");
         periodFilter.setPromptText("Chọn kỳ thu");
+        periodFilter.setPrefWidth(135);
         periodFilter.getStyleClass().add("bm-input");
         statusFilter.getItems().setAll("Tất cả trạng thái", "Còn nợ", "Quá hạn", AGED_DEBT,
                 "Chưa đóng", "Đóng thiếu", "Đã đóng đủ", "Không phát sinh");
         statusFilter.setValue("Tất cả trạng thái");
+        statusFilter.setPrefWidth(175);
         statusFilter.getStyleClass().add("bm-input");
         apartmentFilter.setPromptText("Mã căn hộ");
         apartmentFilter.setAccessibleText("Lọc theo mã căn hộ");
@@ -72,30 +73,37 @@ final class DebtView extends VBox {
                 metric("Còn nợ", "0 ₫", "summary-warn"),
                 metric("Hộ đã hoàn tất", "0/0", ""));
         for (var node : summaries.getChildren()) HBox.setHgrow(node, Priority.ALWAYS);
+        floorFrom.setAccessibleText("Từ tầng");
+        floorFrom.setTooltip(new javafx.scene.control.Tooltip("Từ tầng"));
+        floorTo.setAccessibleText("Đến tầng");
+        floorTo.setTooltip(new javafx.scene.control.Tooltip("Đến tầng"));
         var toolbar = Ui.toolbar(periodFilter, apartmentFilter, statusFilter, floorFrom, floorTo, filter, export);
         toolbar.disableProperty().bind(loading);
-        getChildren().addAll(Ui.pageHeader("Công nợ", ""), toolbar, summaries, table, footer);
+        getChildren().addAll(Ui.pageHeader("Công nợ theo hộ", ""), summaries, Ui.tableCard(table, toolbar), footer);
         table.setSelectionModel(null);
-        VBox.setVgrow(table, Priority.ALWAYS);
         configureTable();
         refresh();
     }
 
     private void configureTable() {
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.getColumns().add(column("Kỳ thu", HouseholdDebt::period));
-        table.getColumns().add(column("Căn hộ", HouseholdDebt::apartmentCode));
-        table.getColumns().add(column("Người liên hệ", HouseholdDebt::householdName));
-        table.getColumns().add(column("Tầng", row -> Integer.toString(row.floor())));
-        table.getColumns().add(column("Diện tích", row -> row.areaM2().stripTrailingZeros().toPlainString() + " m²"));
-        table.getColumns().add(column("Nhân khẩu", row -> Integer.toString(row.residentCount())));
-        table.getColumns().add(Ui.moneyColumn("Phải thu", row -> row.totalDue()));
-        table.getColumns().add(Ui.moneyColumn("Đã thanh toán", row -> row.paid()));
-        table.getColumns().add(Ui.moneyColumn("Còn nợ", row -> row.balance()));
-        table.getColumns().add(Ui.moneyColumn("Số dư nộp trước", row -> row.creditBalance()));
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        table.getColumns().add(column("Kỳ thu", 90, HouseholdDebt::period));
+        table.getColumns().add(column("Căn hộ", 84, HouseholdDebt::apartmentCode));
+        table.getColumns().add(column("Người liên hệ", 170, HouseholdDebt::householdName));
+        table.getColumns().add(Ui.moneyColumn("Phải thu", HouseholdDebt::totalDue));
+        table.getColumns().add(Ui.moneyColumn("Đã thu", HouseholdDebt::paid));
+        var balance = Ui.<HouseholdDebt>moneyColumn("Còn nợ", HouseholdDebt::balance);
+        balance.getStyleClass().add("balance");
+        table.getColumns().add(balance);
         table.getColumns().add(Ui.chargeStatusColumn(HouseholdDebt::status));
-        table.getColumns().add(column("Lần thu cuối", row -> row.lastPaidAt() == null ? "—"
+        var credit = Ui.<HouseholdDebt>moneyColumn("Số dư nộp trước", HouseholdDebt::creditBalance);
+        credit.setMinWidth(140);
+        table.getColumns().add(credit);
+        table.getColumns().add(column("Lần thu cuối", 155, row -> row.lastPaidAt() == null ? "—"
                 : row.lastPaidAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))));
+        table.getColumns().add(column("Tầng", 72, row -> Integer.toString(row.floor())));
+        table.getColumns().add(column("Diện tích", 96, row -> row.areaM2().stripTrailingZeros().toPlainString() + " m²"));
+        table.getColumns().add(column("Nhân khẩu", 100, row -> Integer.toString(row.residentCount())));
     }
 
     private void refresh() {
@@ -171,7 +179,8 @@ final class DebtView extends VBox {
         long complete = debts.stream().filter(row -> row.status() == ChargeStatus.PAID).count();
         long billed = debts.stream().filter(row -> row.totalDue().signum() > 0).count();
         String rate = totalDue.signum() == 0 ? "" : " · "
-                + paid.multiply(BigDecimal.valueOf(100)).divide(totalDue, 1, RoundingMode.HALF_UP).toPlainString() + "%";
+                + paid.multiply(BigDecimal.valueOf(100)).divide(totalDue, 1, RoundingMode.HALF_UP)
+                        .toPlainString().replace('.', ',') + "%";
         setMetric(0, "Tổng phải thu", Ui.money(totalDue), "");
         setMetric(1, "Đã thanh toán", Ui.money(paid) + rate, "summary-accent");
         setMetric(2, "Còn nợ", Ui.money(balance), "summary-warn");
@@ -215,6 +224,7 @@ final class DebtView extends VBox {
         floor.getItems().addAll(java.util.stream.IntStream.rangeClosed(1, 30)
                 .mapToObj(value -> "Tầng " + value).toList());
         floor.setValue("Tất cả tầng");
+        floor.setPrefWidth(122);
         floor.getStyleClass().add("bm-input");
         return floor;
     }
@@ -233,10 +243,8 @@ final class DebtView extends VBox {
         };
     }
 
-    private static TableColumn<HouseholdDebt, String> column(String title,
-                                                              Function<HouseholdDebt, String> value) {
-        TableColumn<HouseholdDebt, String> column = new TableColumn<>(title);
-        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
-        return column;
+    private static TableColumn<HouseholdDebt, String> column(String title, double width,
+                                                             Function<HouseholdDebt, String> value) {
+        return Ui.textColumn(title, 64, width, value);
     }
 }

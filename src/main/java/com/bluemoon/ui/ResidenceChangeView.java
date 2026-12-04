@@ -4,8 +4,8 @@ import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.ResidenceChange;
 import com.bluemoon.model.Domain.ResidenceStatus;
 import com.bluemoon.model.Domain.ResidentDirectoryEntry;
+import com.bluemoon.model.Domain.Role;
 import com.bluemoon.service.ResidenceChangeService;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
@@ -16,7 +16,6 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
-import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.layout.GridPane;
@@ -26,7 +25,6 @@ import javafx.scene.layout.VBox;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.function.Function;
 
 final class ResidenceChangeView extends VBox {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -45,30 +43,33 @@ final class ResidenceChangeView extends VBox {
         getStyleClass().add("page");
         Button refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> load());
-        Button add = Ui.button("Ghi nhận biến động", true);
-        add.setOnAction(event -> addChange());
-        var toolbar = Ui.toolbar(refresh, add);
+        var toolbar = Ui.toolbar(refresh);
+        if (user.role() == Role.ADMIN) {
+            Button add = Ui.button("Ghi nhận biến động", true);
+            add.setOnAction(event -> addChange());
+            toolbar.getChildren().add(add);
+        }
         toolbar.disableProperty().bind(busy);
         tableStatus.setWrapText(true);
         actionStatus.visibleProperty().bind(actionStatus.textProperty().isNotEmpty());
         actionStatus.managedProperty().bind(actionStatus.visibleProperty());
-        getChildren().addAll(Ui.pageHeader("Biến động cư trú", ""), toolbar, actionStatus, table);
+        getChildren().addAll(Ui.pageHeader("Biến động cư trú", ""), Ui.tableCard(table, toolbar, actionStatus));
         table.setSelectionModel(null);
-        VBox.setVgrow(table, Priority.ALWAYS);
         configureTable();
         load();
     }
 
     private void configureTable() {
         table.setPlaceholder(Ui.empty(tableStatus));
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.getColumns().add(column("Nhân khẩu", ResidenceChange::residentName));
-        table.getColumns().add(column("Căn hộ", ResidenceChange::apartmentCode));
-        table.getColumns().add(column("Trạng thái", change -> statusName(change.status())));
-        table.getColumns().add(column("Từ ngày", change -> DATE.format(change.startDate())));
-        table.getColumns().add(column("Đến ngày", change -> change.endDate() == null ? "Không xác định" : DATE.format(change.endDate())));
-        table.getColumns().add(column("Lý do", ResidenceChange::reason));
-        table.getColumns().add(column("Người ghi nhận", ResidenceChange::recordedBy));
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        table.getColumns().add(Ui.textColumn("Nhân khẩu", 132, 168, ResidenceChange::residentName));
+        table.getColumns().add(Ui.textColumn("Căn hộ", 64, 76, ResidenceChange::apartmentCode));
+        table.getColumns().add(Ui.textColumn("Trạng thái", 92, 104, change -> statusName(change.status())));
+        table.getColumns().add(Ui.textColumn("Từ ngày", 88, 100, change -> DATE.format(change.startDate())));
+        table.getColumns().add(Ui.textColumn("Đến ngày", 96, 116,
+                change -> change.endDate() == null ? "Không xác định" : DATE.format(change.endDate())));
+        table.getColumns().add(Ui.textColumn("Lý do", 180, 280, ResidenceChange::reason));
+        table.getColumns().add(Ui.textColumn("Người ghi nhận", 128, 160, ResidenceChange::recordedBy));
     }
 
     private void load() {
@@ -192,11 +193,5 @@ final class ResidenceChangeView extends VBox {
     private static void addRow(GridPane form, int row, String title, javafx.scene.Node field) {
         Label label = new Label(title); label.getStyleClass().add("bm-field-label"); label.setLabelFor(field);
         form.add(label, 0, row); form.add(field, 1, row); GridPane.setHgrow(field, Priority.ALWAYS);
-    }
-
-    private static <T> TableColumn<ResidenceChange, String> column(String title, Function<ResidenceChange, String> value) {
-        TableColumn<ResidenceChange, String> column = new TableColumn<>(title);
-        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
-        return column;
     }
 }

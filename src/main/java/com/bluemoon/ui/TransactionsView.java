@@ -6,24 +6,19 @@ import com.bluemoon.model.Domain.PaymentRecord;
 import com.bluemoon.model.Domain.Role;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.concurrent.Task;
-import javafx.geometry.Insets;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.SelectionMode;
 import javafx.scene.control.TextFormatter;
-import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.function.Function;
 
 final class TransactionsView extends VBox {
     private final AppServices services;
@@ -37,11 +32,10 @@ final class TransactionsView extends VBox {
     TransactionsView(AppServices services, AppUser user) {
         this.services = services;
         this.user = user;
-        setSpacing(18);
-        setPadding(new Insets(28, 32, 32, 32));
-        getStyleClass().add("page");
         var find = Ui.button("Tìm kiếm", true);
         find.setOnAction(event -> load());
+        search.setAccessibleText(search.getPromptText());
+        search.setPrefWidth(300);
         search.setOnAction(event -> load());
         exportCsv.setDisable(true);
         exportCsv.setOnAction(event -> exportVisibleRows());
@@ -69,8 +63,7 @@ final class TransactionsView extends VBox {
             toolbar.getChildren().add(statement);
         }
         toolbar.disableProperty().bind(loading);
-        getChildren().addAll(Ui.pageHeader("Lịch sử thu", ""), toolbar, table);
-        VBox.setVgrow(table, Priority.ALWAYS);
+        getChildren().add(Ui.tableCard(table, toolbar));
         configureTable();
         load();
     }
@@ -82,14 +75,16 @@ final class TransactionsView extends VBox {
         year.setText(Integer.toString(currentYear));
         year.setTextFormatter(new TextFormatter<String>(change ->
                 change.getControlNewText().matches("[0-9]{0,4}") ? change : null));
-        var label = new Label("Năm sao kê");
+        var label = Ui.label("Năm sao kê", "bm-field-label");
         label.setLabelFor(year);
+        var field = new VBox(8, label, year);
+        field.getStyleClass().add("bm-field");
         var dialog = new Dialog<ButtonType>();
         dialog.initOwner(owner);
         dialog.setTitle("Sao kê phí cả năm");
         var submit = new ButtonType("Chọn tệp PDF", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(submit, ButtonType.CANCEL);
-        dialog.getDialogPane().setContent(new VBox(8, label, year));
+        dialog.getDialogPane().setContent(field);
         var action = dialog.getDialogPane().lookupButton(submit);
         action.disableProperty().bind(year.textProperty().length().isNotEqualTo(4));
         action.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
@@ -106,20 +101,26 @@ final class TransactionsView extends VBox {
     }
 
     private void configureTable() {
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.getColumns().add(column("Ngày thu", payment -> payment.paidAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
-        table.getColumns().add(column("Căn hộ", PaymentRecord::apartmentCode));
-        table.getColumns().add(column("Người liên hệ", PaymentRecord::householdName));
-        table.getColumns().add(column("Người nộp", PaymentRecord::payerName));
-        table.getColumns().add(column("Khoản thu", PaymentRecord::feeName));
-        table.getColumns().add(column("Kỳ", PaymentRecord::period));
-        table.getColumns().add(Ui.moneyColumn("Số tiền nhận", payment -> payment.amount()));
-        table.getColumns().add(Ui.moneyColumn("Đã cấn trừ", payment -> payment.appliedAmount()));
-        table.getColumns().add(Ui.moneyColumn("Nộp dư", payment -> payment.amount().subtract(payment.appliedAmount())));
-        table.getColumns().add(column("Hình thức", payment -> payment.method() == PaymentMethod.CASH ? "Tiền mặt" : "Chuyển khoản"));
-        table.getColumns().add(column("Mã giao dịch", payment -> empty(payment.reference())));
-        table.getColumns().add(column("Ghi chú", payment -> empty(payment.note())));
-        table.getColumns().add(column("Người ghi nhận", PaymentRecord::recordedBy));
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        table.getColumns().add(Ui.textColumn("Ngày thu", 100, 112, payment -> payment.paidAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
+        table.getColumns().add(Ui.textColumn("Căn hộ", 78, 90, PaymentRecord::apartmentCode));
+        table.getColumns().add(Ui.textColumn("Người liên hệ", 140, 180, PaymentRecord::householdName));
+        table.getColumns().add(Ui.textColumn("Người nộp", 130, 150, PaymentRecord::payerName));
+        table.getColumns().add(Ui.textColumn("Khoản thu", 140, 170, PaymentRecord::feeName));
+        table.getColumns().add(Ui.textColumn("Kỳ", 80, 95, PaymentRecord::period));
+        var received = Ui.<PaymentRecord>moneyColumn("Số tiền nhận", PaymentRecord::amount);
+        received.setPrefWidth(138);
+        table.getColumns().add(received);
+        var applied = Ui.<PaymentRecord>moneyColumn("Đã cấn trừ", PaymentRecord::appliedAmount);
+        applied.setPrefWidth(120);
+        table.getColumns().add(applied);
+        var surplus = Ui.<PaymentRecord>moneyColumn("Nộp dư", payment -> payment.amount().subtract(payment.appliedAmount()));
+        surplus.setPrefWidth(110);
+        table.getColumns().add(surplus);
+        table.getColumns().add(Ui.textColumn("Hình thức", 110, 125, payment -> payment.method() == PaymentMethod.CASH ? "Tiền mặt" : "Chuyển khoản"));
+        table.getColumns().add(Ui.textColumn("Mã giao dịch", 120, 145, payment -> empty(payment.reference())));
+        table.getColumns().add(Ui.textColumn("Ghi chú", 130, 190, payment -> empty(payment.note())));
+        table.getColumns().add(Ui.textColumn("Người ghi nhận", 130, 160, PaymentRecord::recordedBy));
     }
 
     private void load() {
@@ -175,9 +176,4 @@ final class TransactionsView extends VBox {
         return value == null || value.isBlank() ? "—" : value;
     }
 
-    private static TableColumn<PaymentRecord, String> column(String title, Function<PaymentRecord, String> value) {
-        TableColumn<PaymentRecord, String> column = new TableColumn<>(title);
-        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
-        return column;
-    }
 }

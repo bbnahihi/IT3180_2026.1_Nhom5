@@ -7,7 +7,6 @@ import com.bluemoon.model.ResidentNotice;
 import com.bluemoon.model.ResidentNotice.Kind;
 import com.bluemoon.model.ResidentNotice.Schedule;
 import com.bluemoon.model.ResidentNotice.Target;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
@@ -22,7 +21,6 @@ import javafx.scene.control.SelectionMode;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
-import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -31,7 +29,6 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 final class ResidentNoticeView extends VBox {
@@ -53,10 +50,11 @@ final class ResidentNoticeView extends VBox {
         this.services = services;
         this.user = user;
         setSpacing(18);
-        setPadding(new Insets(28, 32, 32, 32));
-        getStyleClass().add("page");
         feedback.setWrapText(true);
-        getChildren().addAll(Ui.pageHeader("Thông báo thu phí", ""), feedback, content);
+        feedback.getStyleClass().add("bm-help");
+        feedback.visibleProperty().bind(feedback.textProperty().isNotEmpty());
+        feedback.managedProperty().bind(feedback.visibleProperty());
+        getChildren().addAll(feedback, content);
         VBox.setVgrow(content, Priority.ALWAYS);
         if (user.role() == Role.RESIDENT) {
             content.getChildren().add(historyPane(false));
@@ -96,11 +94,13 @@ final class ResidentNoticeView extends VBox {
         periods.setOnAction(event -> targets.getItems().clear());
         kinds.setOnAction(event -> targets.getItems().clear());
         targets.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-        targets.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        targets.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_NEXT_COLUMN);
         targets.setPlaceholder(Ui.empty("Không có căn hộ phù hợp. Hãy kiểm tra kỳ thu hoặc loại thông báo."));
-        targets.getColumns().add(column("Căn hộ", Target::apartmentCode));
-        targets.getColumns().add(column("Người liên hệ", Target::householdName));
-        targets.getColumns().add(Ui.moneyColumn("Số tiền thông báo", target -> target.amount()));
+        targets.getColumns().add(Ui.textColumn("Căn hộ", 80, 100, Target::apartmentCode));
+        targets.getColumns().add(Ui.textColumn("Người liên hệ", 150, 240, Target::householdName));
+        var amount = Ui.<Target>moneyColumn("Số tiền thông báo", Target::amount);
+        amount.setPrefWidth(165);
+        targets.getColumns().add(amount);
         var load = Ui.button("Tải danh sách", false);
         load.disableProperty().bind(periods.valueProperty().isNull());
         load.setOnAction(event -> loadTargets(""));
@@ -123,10 +123,7 @@ final class ResidentNoticeView extends VBox {
                         count -> loadTargets(count == 0 ? "Không có thông báo mới. " : "Đã gửi đến " + count + " căn hộ. "));
             }
         });
-        VBox box = new VBox(12, Ui.toolbar(periods, kinds, load, selectAll, send), targets);
-        box.setPadding(new Insets(14, 0, 0, 0));
-        VBox.setVgrow(targets, Priority.ALWAYS);
-        return box;
+        return Ui.tableCard(targets, Ui.toolbar(periods, kinds, load, selectAll, send));
     }
 
     private void loadTargets(String message) {
@@ -147,23 +144,23 @@ final class ResidentNoticeView extends VBox {
     private Node historyPane(boolean staff) {
         var refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> loadHistory(""));
-        history.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        history.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
         history.setPlaceholder(Ui.empty("Chưa có thông báo."));
-        if (staff) history.getColumns().add(column("Căn hộ", ResidentNotice::apartmentCode));
-        history.getColumns().add(column("Thông báo", notice -> switch (notice.kind()) {
+        if (staff) history.getColumns().add(Ui.textColumn("Căn hộ", 78, 90, ResidentNotice::apartmentCode));
+        history.getColumns().add(Ui.textColumn("Thông báo", 160, 190, notice -> switch (notice.kind()) {
             case FEE_NOTICE -> "Thông báo kỳ thu";
             case DEBT_REMINDER -> "Nhắc nợ quá hạn";
             case PAYMENT_RECEIVED -> "Đã nhận tiền · PT-" + notice.paymentId();
         }));
-        history.getColumns().add(column("Kỳ thu", ResidentNotice::period));
-        history.getColumns().add(Ui.moneyColumn("Số tiền lúc gửi", notice -> notice.amount()));
-        history.getColumns().add(column("Hạn nộp", notice -> notice.paymentId() == null ? Ui.date(notice.dueOn()) : "—"));
-        history.getColumns().add(column("Thời điểm gửi", notice -> SENT_AT.format(notice.sentAt())));
-        if (staff) history.getColumns().add(column("Người gửi", notice -> notice.sender() == null ? "Lịch nhắc tự động" : notice.sender()));
-        VBox box = new VBox(10, Ui.toolbar(refresh), history);
-        if (staff) box.setPadding(new Insets(14, 0, 0, 0));
-        VBox.setVgrow(history, Priority.ALWAYS);
-        return box;
+        history.getColumns().add(Ui.textColumn("Kỳ thu", 80, 95, ResidentNotice::period));
+        var amount = Ui.<ResidentNotice>moneyColumn("Số tiền lúc gửi", ResidentNotice::amount);
+        amount.setPrefWidth(140);
+        history.getColumns().add(amount);
+        history.getColumns().add(Ui.textColumn("Hạn nộp", 98, 112, notice -> notice.paymentId() == null ? Ui.date(notice.dueOn()) : "—"));
+        history.getColumns().add(Ui.textColumn("Thời điểm gửi", 130, 145, notice -> SENT_AT.format(notice.sentAt())));
+        if (staff) history.getColumns().add(Ui.textColumn("Người gửi", 135, 170,
+                notice -> notice.sender() == null ? "Lịch nhắc tự động" : notice.sender()));
+        return Ui.tableCard(history, Ui.toolbar(refresh));
     }
 
     private void loadHistory(String message) {
@@ -175,6 +172,7 @@ final class ResidentNoticeView extends VBox {
 
     private Node schedulePane() {
         days.setAccessibleText("Số ngày giữa hai lần nhắc");
+        days.getStyleClass().add("bm-input");
         days.setPrefWidth(75);
         var save = Ui.button("Lưu lịch nhắc", true);
         save.setOnAction(event -> {
@@ -190,11 +188,12 @@ final class ResidentNoticeView extends VBox {
             });
         });
         var instructions = Ui.label("Khi BlueMoon đang mở, lịch gửi nhắc nợ trong ứng dụng cho các căn hộ quá hạn. "
-                + "Mỗi căn hộ nhận tối đa một thông báo nhắc nợ mỗi ngày cho một kỳ.", "muted");
+                + "Mỗi căn hộ nhận tối đa một thông báo nhắc nợ mỗi ngày cho một kỳ.", "bm-help");
         instructions.setWrapText(true);
         VBox box = new VBox(12, instructions, Ui.toolbar(scheduleEnabled, new Label("Nhắc lại sau"), days,
                 new Label("ngày"), save), scheduleStatus);
-        box.setPadding(new Insets(16, 0, 0, 0));
+        box.getStyleClass().add("bm-card");
+        box.setPadding(new Insets(20));
         return box;
     }
 
@@ -244,9 +243,4 @@ final class ResidentNoticeView extends VBox {
         };
     }
 
-    private static <T> TableColumn<T, String> column(String title, Function<T, String> value) {
-        var column = new TableColumn<T, String>(title);
-        column.setCellValueFactory(row -> new ReadOnlyStringWrapper(value.apply(row.getValue())));
-        return column;
-    }
 }

@@ -2,7 +2,7 @@ package com.bluemoon.ui;
 
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.BillingPeriod;
-import javafx.beans.property.ReadOnlyStringWrapper;
+import com.bluemoon.model.Domain.Role;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Insets;
 import javafx.scene.control.Alert;
@@ -13,7 +13,6 @@ import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.Spinner;
-import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.GridPane;
@@ -21,7 +20,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.time.LocalDate;
-import java.util.function.Function;
 import java.util.function.LongConsumer;
 
 final class BillingView extends VBox {
@@ -36,29 +34,30 @@ final class BillingView extends VBox {
         this.services = services;
         this.user = user;
         this.viewCharges = viewCharges;
-        setSpacing(18);
-        setPadding(new Insets(28, 32, 32, 32));
-        getStyleClass().add("page");
-        var create = Ui.button("Phát hành kỳ thu", true);
-        create.setOnAction(event -> issue());
         var refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> load());
-        var toolbar = Ui.toolbar(refresh, create);
+        var toolbar = Ui.toolbar(refresh);
+        if (user.role() == Role.ACCOUNTANT) {
+            var create = Ui.button("Phát hành kỳ thu", true);
+            create.setOnAction(event -> issue());
+            toolbar.getChildren().add(create);
+        }
         toolbar.disableProperty().bind(loading);
-        getChildren().addAll(Ui.pageHeader("Kỳ thu", ""), toolbar, table);
-        VBox.setVgrow(table, Priority.ALWAYS);
+        getChildren().add(Ui.tableCard(table, toolbar));
         configureTable();
         load();
     }
 
     private void configureTable() {
         table.setPlaceholder(Ui.empty(status));
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.getColumns().add(column("Kỳ thu", BillingPeriod::label));
-        table.getColumns().add(column("Ngày phát hành", period -> Ui.date(period.issueDate())));
-        table.getColumns().add(column("Hạn nộp", period -> Ui.date(period.dueDate())));
-        table.getColumns().add(column("Số khoản", period -> Integer.toString(period.chargeCount())));
-        table.getColumns().add(Ui.moneyColumn("Tổng phải thu", period -> period.totalAmount()));
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_NEXT_COLUMN);
+        table.getColumns().add(Ui.textColumn("Kỳ thu", 90, 125, BillingPeriod::label));
+        table.getColumns().add(Ui.textColumn("Ngày phát hành", 128, 155, period -> Ui.date(period.issueDate())));
+        table.getColumns().add(Ui.textColumn("Hạn nộp", 96, 130, period -> Ui.date(period.dueDate())));
+        table.getColumns().add(Ui.textColumn("Số khoản", 88, 105, period -> Integer.toString(period.chargeCount())));
+        var due = Ui.<BillingPeriod>moneyColumn("Tổng phải thu", BillingPeriod::totalAmount);
+        due.setPrefWidth(150);
+        table.getColumns().add(due);
         table.getColumns().add(Ui.actionColumn("Thao tác", period -> {
             Button details = Ui.button("Bảng kê", false);
             details.setOnAction(event -> viewCharges.accept(period.id()));
@@ -72,7 +71,8 @@ final class BillingView extends VBox {
         table.getItems().clear();
         status.setText("Đang tải kỳ thu…");
         Ui.runInBackground(() -> services.billing().list(user), periods -> {
-            status.setText("Chưa có kỳ thu. Phát hành kỳ thu để bắt đầu.");
+            status.setText(user.role() == Role.ACCOUNTANT
+                    ? "Chưa có kỳ thu. Phát hành kỳ thu để bắt đầu." : "Chưa có kỳ thu.");
             table.getItems().setAll(periods);
             loading.set(false);
         }, failure -> {
@@ -141,14 +141,9 @@ final class BillingView extends VBox {
         Label label = new Label(title);
         label.getStyleClass().add("bm-field-label");
         label.setLabelFor(field);
+        field.getStyleClass().add("bm-input");
         grid.add(label, 0, row);
         grid.add(field, 1, row);
         GridPane.setHgrow(field, Priority.ALWAYS);
-    }
-
-    private static TableColumn<BillingPeriod, String> column(String title, Function<BillingPeriod, String> value) {
-        TableColumn<BillingPeriod, String> column = new TableColumn<>(title);
-        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
-        return column;
     }
 }

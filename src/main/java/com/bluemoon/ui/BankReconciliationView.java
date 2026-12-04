@@ -4,12 +4,10 @@ import com.bluemoon.model.BankTransaction;
 import com.bluemoon.model.BankVariance;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.ChargeSummary;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.transformation.FilteredList;
 import javafx.concurrent.Task;
-import javafx.geometry.Insets;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
@@ -18,7 +16,6 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
-import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -31,7 +28,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 final class BankReconciliationView extends VBox {
     private final AppServices services;
@@ -48,10 +44,6 @@ final class BankReconciliationView extends VBox {
     BankReconciliationView(AppServices services, AppUser user) {
         this.services = services;
         this.user = user;
-        setSpacing(18);
-        setPadding(new Insets(28, 32, 32, 32));
-        getStyleClass().add("page");
-
         var importButton = Ui.button("Nhập sao kê CSV", true);
         var matchButton = Ui.button("Ghép khoản thu", false);
         var refresh = Ui.button("Làm mới", false);
@@ -65,26 +57,25 @@ final class BankReconciliationView extends VBox {
         toolbar.disableProperty().bind(busy);
         table.disableProperty().bind(busy);
         status.setWrapText(true);
-        var statements = new VBox(14, toolbar, status, table);
-        statements.setPadding(new Insets(14, 0, 0, 0));
-        VBox.setVgrow(table, Priority.ALWAYS);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        var statements = Ui.tableCard(table, toolbar, status);
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
         table.setPlaceholder(Ui.empty("Không có giao dịch trong danh sách này."));
-        table.getColumns().add(column("Ngày giao dịch", row -> Ui.date(row.input().date()), 98));
-        table.getColumns().add(column("Mã giao dịch", row -> row.input().reference(), 110));
-        table.getColumns().add(column("Người chuyển", row -> row.input().payer(), 105));
-        table.getColumns().add(Ui.moneyColumn("Số tiền", row -> row.input().amount()));
-        table.getColumns().add(column("Nội dung", row -> row.input().description(), 115));
-        table.getColumns().add(column("Đối chiếu", row -> row.paymentId() == null ? "Chờ xử lý"
-                : "BM" + row.chargeId() + " · Phiếu #" + row.paymentId(), 135));
+        table.getColumns().add(Ui.textColumn("Ngày giao dịch", 105, 120, row -> Ui.date(row.input().date())));
+        table.getColumns().add(Ui.textColumn("Mã giao dịch", 110, 130, row -> row.input().reference()));
+        table.getColumns().add(Ui.textColumn("Người chuyển", 120, 150, row -> row.input().payer()));
+        var amount = Ui.<BankTransaction>moneyColumn("Số tiền", row -> row.input().amount());
+        amount.setPrefWidth(135);
+        table.getColumns().add(amount);
+        table.getColumns().add(Ui.textColumn("Nội dung", 150, 220, row -> row.input().description()));
+        table.getColumns().add(Ui.textColumn("Đối chiếu", 140, 165, row -> row.paymentId() == null ? "Chờ xử lý"
+                : "BM" + row.chargeId() + " · Phiếu #" + row.paymentId()));
         table.getSelectionModel().selectedItemProperty().addListener((event, before, selected) ->
                 matchButton.setDisable(selected == null || selected.paymentId() != null));
         var tabs = new TabPane(new Tab("Giao dịch sao kê", statements),
                 new Tab("Kiểm tra chênh lệch", variancePanel()));
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox.setVgrow(tabs, Priority.ALWAYS);
-        getChildren().addAll(Ui.pageHeader("Sao kê ngân hàng",
-                "Nhập sao kê, xử lý giao dịch chưa khớp và kiểm tra chênh lệch theo tháng."), tabs);
+        getChildren().add(tabs);
         load();
     }
 
@@ -117,26 +108,27 @@ final class BankReconciliationView extends VBox {
         }
         varianceNotes.managedProperty().bind(varianceNotes.textProperty().isNotEmpty());
         var summary = new VBox(6, varianceDifference, varianceNotes);
-        summary.getStyleClass().add("surface");
-        exceptions.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        exceptions.getColumns().add(column("Nguồn", item -> switch (item.source()) {
+        summary.getStyleClass().add("bm-summary");
+        exceptions.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        exceptions.getColumns().add(Ui.textColumn("Nguồn", 100, 115, item -> switch (item.source()) {
             case STATEMENT -> "Sao kê";
             case RECEIPT -> "Phiếu #" + item.id();
             case CONTRIBUTION -> "Đóng góp #" + item.id();
-        }, 112));
-        exceptions.getColumns().add(column("Mã tham chiếu", item -> item.reference() == null || item.reference().isBlank()
-                ? "—" : item.reference(), 125));
-        exceptions.getColumns().add(column("Ngày", item -> Ui.date(item.date()), 86));
-        exceptions.getColumns().add(Ui.moneyColumn("Số tiền", BankVariance.Item::amount));
-        exceptions.getColumns().add(column("Tình trạng", item -> switch (item.source()) {
+        }));
+        exceptions.getColumns().add(Ui.textColumn("Mã tham chiếu", 115, 135, item -> item.reference() == null || item.reference().isBlank()
+                ? "—" : item.reference()));
+        exceptions.getColumns().add(Ui.textColumn("Ngày", 92, 105, item -> Ui.date(item.date())));
+        var amount = Ui.<BankVariance.Item>moneyColumn("Số tiền", BankVariance.Item::amount);
+        amount.setPrefWidth(135);
+        exceptions.getColumns().add(amount);
+        exceptions.getColumns().add(Ui.textColumn("Tình trạng", 200, 250, item -> switch (item.source()) {
             case STATEMENT -> item.linkedReceiptId() == null ? "Chưa ghép khoản thu"
                     : "Kiểm tra phiếu #" + item.linkedReceiptId() + " đã ghép";
             case RECEIPT -> "Chưa có dòng sao kê khớp";
             case CONTRIBUTION -> "Chưa hỗ trợ ghép đóng góp";
-        }, 206));
-        VBox panel = new VBox(12, controls, intro, summary, Ui.label("Giao dịch cần kiểm tra", "section-title"), exceptions);
-        panel.setPadding(new Insets(14, 0, 0, 0));
-        VBox.setVgrow(exceptions, Priority.ALWAYS);
+        }));
+        var panel = Ui.tableCard(exceptions, controls, intro, summary,
+                Ui.label("Giao dịch cần kiểm tra", "section-title"));
         clearVariance();
         return panel;
     }
@@ -241,19 +233,21 @@ final class BankReconciliationView extends VBox {
         options.setItems(candidates);
         options.setPrefHeight(265);
         options.setPlaceholder(Ui.empty("Không có khoản phải thu phù hợp."));
-        options.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        options.getColumns().add(column("Mã", charge -> PaymentQr.reference(charge.id()), 70));
-        options.getColumns().add(column("Căn hộ", ChargeSummary::apartmentCode, 75));
-        options.getColumns().add(column("Khoản thu", ChargeSummary::feeName, 135));
-        options.getColumns().add(column("Kỳ", ChargeSummary::period, 80));
-        options.getColumns().add(Ui.moneyColumn("Còn nợ", ChargeSummary::balance));
+        options.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_NEXT_COLUMN);
+        options.getColumns().add(Ui.<ChargeSummary>textColumn("Mã", 70, 75, charge -> PaymentQr.reference(charge.id())));
+        options.getColumns().add(Ui.textColumn("Căn hộ", 75, 80, ChargeSummary::apartmentCode));
+        options.getColumns().add(Ui.textColumn("Khoản thu", 135, 150, ChargeSummary::feeName));
+        options.getColumns().add(Ui.textColumn("Kỳ", 75, 80, ChargeSummary::period));
+        var balance = Ui.<ChargeSummary>moneyColumn("Còn nợ", ChargeSummary::balance);
+        balance.setPrefWidth(115);
+        options.getColumns().add(balance);
         search.textProperty().addListener((event, before, term) -> {
             String key = term.strip().toLowerCase(Locale.ROOT);
             options.getSelectionModel().clearSelection();
             candidates.setPredicate(charge -> (charge.apartmentCode() + " " + charge.feeName() + " "
                     + charge.period() + " " + PaymentQr.reference(charge.id())).toLowerCase(Locale.ROOT).contains(key));
         });
-        var effect = Ui.label("Chọn khoản phải thu để xem cách ghi nhận.", "muted");
+        var effect = Ui.label("Chọn khoản phải thu để xem cách ghi nhận.", "bm-help");
         effect.setWrapText(true);
         options.getSelectionModel().selectedItemProperty().addListener((event, before, charge) -> {
             accept.setDisable(charge == null);
@@ -314,10 +308,4 @@ final class BankReconciliationView extends VBox {
         Thread.startVirtualThread(task);
     }
 
-    private static <T> TableColumn<T, String> column(String title, Function<T, String> value, int width) {
-        var column = new TableColumn<T, String>(title);
-        column.setMinWidth(width);
-        column.setCellValueFactory(row -> new ReadOnlyStringWrapper(value.apply(row.getValue())));
-        return column;
-    }
 }

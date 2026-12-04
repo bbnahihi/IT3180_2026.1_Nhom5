@@ -3,7 +3,6 @@ package com.bluemoon.ui;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.CalculationBasis;
 import com.bluemoon.model.Domain.FeeType;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
@@ -14,17 +13,17 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
-import javafx.scene.control.TableColumn;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.function.Function;
 
 final class FeeView extends VBox {
     private final AppServices services;
@@ -37,9 +36,6 @@ final class FeeView extends VBox {
     FeeView(AppServices services, AppUser user) {
         this.services = services;
         this.user = user;
-        setSpacing(18);
-        setPadding(new Insets(28, 32, 32, 32));
-        getStyleClass().add("page");
         var add = Ui.button("Thêm khoản thu", true);
         add.setOnAction(event -> createFee());
         var refresh = Ui.button("Làm mới", false);
@@ -49,19 +45,19 @@ final class FeeView extends VBox {
         table.disableProperty().bind(busy);
         actionStatus.visibleProperty().bind(actionStatus.textProperty().isNotEmpty());
         actionStatus.managedProperty().bind(actionStatus.visibleProperty());
-        getChildren().addAll(Ui.pageHeader("Khoản thu", ""), toolbar, actionStatus, table);
-        VBox.setVgrow(table, Priority.ALWAYS);
+        actionStatus.setWrapText(true);
+        getChildren().add(Ui.tableCard(table, toolbar, actionStatus));
         configureTable();
         load();
     }
 
     private void configureTable() {
         table.setPlaceholder(Ui.empty(tableStatus));
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.getColumns().add(column("Tên khoản thu", FeeType::name));
-        table.getColumns().add(column("Mã", FeeType::code));
-        table.getColumns().add(column("Bắt buộc", fee -> fee.required() ? "Có" : "Không"));
-        table.getColumns().add(column("Cách tính", fee -> switch (fee.basis()) {
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        table.getColumns().add(Ui.textColumn("Tên khoản thu", 130, 155, FeeType::name));
+        table.getColumns().add(Ui.textColumn("Mã", 65, 90, FeeType::code));
+        table.getColumns().add(Ui.textColumn("Bắt buộc", 86, 90, fee -> fee.required() ? "Có" : "Không"));
+        table.getColumns().add(Ui.textColumn("Cách tính", 120, 200, fee -> switch (fee.basis()) {
             case PER_M2 -> "Theo diện tích";
             case PER_RESIDENT -> "Theo nhân khẩu";
             case PER_MOTORCYCLE -> "Theo xe máy";
@@ -70,18 +66,26 @@ final class FeeView extends VBox {
             case EXTERNAL_BILL -> "Theo hóa đơn nhà cung cấp";
             case VOLUNTARY -> "Theo số tiền thực nhận";
         }));
-        table.getColumns().add(column("Đơn giá gần nhất", fee -> fee.unitPrice() == null
-                ? "Chưa có đơn giá hiện hành" : Ui.money(fee.unitPrice())));
-        table.getColumns().add(column("Hiệu lực từ", fee -> Ui.date(fee.effectiveFrom())));
-        table.getColumns().add(column("Trạng thái", fee -> fee.active() ? "Đang áp dụng" : "Ngừng áp dụng"));
-        table.getColumns().add(Ui.actionColumn("Thao tác", fee -> {
-            Button addRate = Ui.button("Đơn giá", false);
+        var rate = Ui.<FeeType>textColumn("Đơn giá gần nhất", 140, 148, fee -> fee.unitPrice() == null
+                ? "Chưa có đơn giá" : Ui.money(fee.unitPrice()));
+        rate.getStyleClass().add("money");
+        table.getColumns().add(rate);
+        table.getColumns().add(Ui.textColumn("Hiệu lực từ", 100, 110, fee -> Ui.date(fee.effectiveFrom())));
+        table.getColumns().add(Ui.textColumn("Trạng thái", 115, 128, fee -> fee.active() ? "Đang áp dụng" : "Ngừng áp dụng"));
+        var actions = Ui.<FeeType>actionColumn("Thao tác", fee -> {
+            var addRate = new MenuItem("Cập nhật đơn giá");
             addRate.setDisable(!fee.required() || !fee.active());
             addRate.setOnAction(event -> addRate(fee));
-            Button toggleStatus = Ui.button(fee.active() ? "Ngừng" : "Áp dụng", false);
+            var toggleStatus = new MenuItem(fee.active() ? "Ngừng áp dụng" : "Áp dụng");
             toggleStatus.setOnAction(event -> toggleStatus(fee));
-            return new HBox(8, addRate, toggleStatus);
-        }));
+            var menu = new MenuButton("", new FontIcon("fth-more-horizontal"), addRate, toggleStatus);
+            menu.getStyleClass().add("bm-row-menu");
+            menu.setAccessibleText("Thao tác cho " + fee.name());
+            return menu;
+        });
+        actions.setMinWidth(90);
+        actions.setPrefWidth(90);
+        table.getColumns().add(actions);
         table.setSelectionModel(null);
     }
 
@@ -112,6 +116,7 @@ final class FeeView extends VBox {
         var code = Ui.textField("Ví dụ: SERVICE");
         var name = Ui.textField("Tên khoản thu");
         var price = Ui.textField("Ví dụ: 3000");
+        price.getStyleClass().add("money");
         var basis = basisPicker();
         ComboBox<Boolean> required = new ComboBox<>();
         required.getItems().setAll(true, false);
@@ -134,7 +139,7 @@ final class FeeView extends VBox {
         addRow(form, 4, priceLabel, price);
         addRow(form, 5, effectiveLabel, effective);
         Label hint = new Label("Khoản đóng góp được ghi nhận theo số tiền thực nhận, không tạo công nợ.");
-        hint.getStyleClass().add("muted");
+        hint.getStyleClass().add("bm-help");
         hint.setVisible(false);
         hint.setManaged(false);
         form.add(hint, 1, 6);
@@ -190,6 +195,7 @@ final class FeeView extends VBox {
         ButtonType save = new ButtonType("Lưu đơn giá", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
         var price = Ui.textField("Ví dụ: 3500");
+        price.getStyleClass().add("money");
         var effective = new DatePicker(LocalDate.now());
         effective.getStyleClass().add("bm-input");
         GridPane form = form();
@@ -285,11 +291,5 @@ final class FeeView extends VBox {
 
     private static BigDecimal decimal(String value) {
         return new BigDecimal(value.trim().replace(',', '.'));
-    }
-
-    private static TableColumn<FeeType, String> column(String title, Function<FeeType, String> value) {
-        TableColumn<FeeType, String> column = new TableColumn<>(title);
-        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
-        return column;
     }
 }

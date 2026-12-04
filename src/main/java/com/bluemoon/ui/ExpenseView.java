@@ -3,7 +3,6 @@ package com.bluemoon.ui;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Expense;
 import com.bluemoon.service.ExpenseService;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
@@ -12,7 +11,6 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
-import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
@@ -22,7 +20,6 @@ import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.function.Function;
 
 final class ExpenseView extends VBox {
     private final ExpenseService service;
@@ -38,8 +35,6 @@ final class ExpenseView extends VBox {
         this.service = service;
         this.user = user;
         setSpacing(18);
-        setPadding(new Insets(28, 32, 32, 32));
-        getStyleClass().add("page");
         Button record = Ui.button("Ghi nhận chi", true);
         record.setOnAction(event -> showExpenseForm(null));
         Button edit = Ui.button("Sửa khoản chi", false);
@@ -54,22 +49,24 @@ final class ExpenseView extends VBox {
         toDate.getStyleClass().add("bm-input");
         toDate.valueProperty().addListener((ignored, old, value) -> load());
         table.setPlaceholder(Ui.empty(tableStatus));
+        total.getStyleClass().add("bm-card");
+        total.setPadding(new Insets(14, 16, 14, 16));
         var toolbar = Ui.toolbar(fromDate, toDate, refresh, edit, record);
         toolbar.disableProperty().bind(loading);
-        getChildren().addAll(Ui.pageHeader("Sổ chi phí", "Kế toán ghi nhận và đối chiếu các khoản chi của tòa nhà."),
-                total, toolbar, table);
-        VBox.setVgrow(table, Priority.ALWAYS);
+        getChildren().addAll(total, Ui.tableCard(table, toolbar));
         configureTable();
         load();
     }
 
     private void configureTable() {
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.getColumns().add(column("Ngày chi", row -> Ui.date(row.date())));
-        table.getColumns().add(column("Loại", Expense::category));
-        table.getColumns().add(column("Nội dung", Expense::description));
-        table.getColumns().add(Ui.moneyColumn("Số tiền", row -> row.amount()));
-        table.getColumns().add(column("Người ghi nhận", Expense::recordedBy));
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_NEXT_COLUMN);
+        table.getColumns().add(Ui.textColumn("Ngày chi", 100, 112, row -> Ui.date(row.date())));
+        table.getColumns().add(Ui.textColumn("Loại", 105, 140, Expense::category));
+        table.getColumns().add(Ui.textColumn("Nội dung", 200, 300, Expense::description));
+        var amount = Ui.<Expense>moneyColumn("Số tiền", Expense::amount);
+        amount.setPrefWidth(140);
+        table.getColumns().add(amount);
+        table.getColumns().add(Ui.textColumn("Người ghi nhận", 130, 160, Expense::recordedBy));
     }
 
     private void load() {
@@ -113,6 +110,7 @@ final class ExpenseView extends VBox {
         description.setWrapText(true);
         description.getStyleClass().add("bm-input");
         TextField amount = Ui.textField("Số tiền VND");
+        amount.getStyleClass().add("money");
         if (editing) {
             spentOn.setValue(original.date());
             category.setText(original.category());
@@ -184,10 +182,4 @@ final class ExpenseView extends VBox {
         GridPane.setHgrow(field, Priority.ALWAYS);
     }
 
-    private static TableColumn<Expense, String> column(String title, Function<Expense, String> value) {
-        TableColumn<Expense, String> column = new TableColumn<>(title);
-        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
-        column.setSortable(false);
-        return column;
-    }
 }

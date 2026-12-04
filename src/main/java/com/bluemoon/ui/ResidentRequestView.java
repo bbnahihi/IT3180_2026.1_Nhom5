@@ -7,7 +7,6 @@ import com.bluemoon.model.Domain.ResidentRequestInput;
 import com.bluemoon.model.Domain.RequestCategory;
 import com.bluemoon.model.Domain.RequestStatus;
 import com.bluemoon.model.Domain.Role;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
@@ -17,7 +16,6 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
-import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
@@ -30,30 +28,30 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.Function;
 
 final class ResidentRequestView extends VBox {
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private final AppServices services;
     private final AppUser user;
-    private final TextField search = Ui.textField("Tìm căn hộ, người báo hoặc nội dung yêu cầu");
+    private final TextField search = Ui.textField("Tìm căn hộ, người báo, yêu cầu");
     private final ComboBox<RequestStatus> statusFilter = new ComboBox<>();
     private final TableView<ResidentRequest> table = Ui.table();
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
+    private final Label actionStatus = Ui.label("", "muted");
+
+    ResidentRequestView(AppServices services, AppUser user) {
         this(services, user, false);
     }
 
     ResidentRequestView(AppServices services, AppUser user, boolean openEditor) {
-    private final Label actionStatus = Ui.label("", "muted");
-
-    ResidentRequestView(AppServices services, AppUser user) {
         this.services = services;
         this.user = user;
         setSpacing(18);
         setPadding(new Insets(28, 32, 32, 32));
         getStyleClass().add("page");
         statusFilter.setPromptText("Tất cả trạng thái");
+        statusFilter.setAccessibleText("Trạng thái yêu cầu");
         statusFilter.getItems().setAll(RequestStatus.values());
         statusFilter.setConverter(new javafx.util.StringConverter<>() {
             @Override public String toString(RequestStatus value) { return value == null ? "" : statusName(value); }
@@ -61,6 +59,8 @@ final class ResidentRequestView extends VBox {
         });
         statusFilter.getStyleClass().add("bm-input");
         statusFilter.setOnAction(event -> load());
+        search.setPrefWidth(240);
+        search.setAccessibleText("Tìm theo căn hộ, người báo, tiêu đề hoặc nội dung yêu cầu");
         search.setOnAction(event -> load());
         Button find = Ui.button("Tìm kiếm", false);
         find.setOnAction(event -> load());
@@ -72,7 +72,7 @@ final class ResidentRequestView extends VBox {
         });
         Button refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> load());
-        var toolbar = Ui.toolbar(search, find, clear, statusFilter, refresh);
+        var toolbar = Ui.toolbar(search, statusFilter, find, clear, refresh);
         if (user.role() == Role.ADMIN || user.role() == Role.RESIDENT) {
             Button add = Ui.button(user.role() == Role.RESIDENT ? "Gửi yêu cầu" : "Tiếp nhận yêu cầu", true);
             add.setOnAction(event -> edit(null));
@@ -82,22 +82,24 @@ final class ResidentRequestView extends VBox {
         tableStatus.setWrapText(true);
         actionStatus.visibleProperty().bind(actionStatus.textProperty().isNotEmpty());
         actionStatus.managedProperty().bind(actionStatus.visibleProperty());
-        getChildren().addAll(Ui.pageHeader("Yêu cầu cư dân", ""), toolbar, actionStatus, table);
-        VBox.setVgrow(table, Priority.ALWAYS);
+        String heading = user.role() == Role.RESIDENT ? "Yêu cầu của tôi" : "Yêu cầu – phản ánh";
+        getChildren().addAll(Ui.pageHeader(heading, ""), Ui.tableCard(table, toolbar, actionStatus));
         configureTable();
         load(openEditor ? () -> edit(null) : null);
     }
 
     private void configureTable() {
         table.setPlaceholder(Ui.empty(tableStatus));
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.getColumns().add(column("Tiếp nhận", request -> dateTime(request.createdAt())));
-        table.getColumns().add(column("Căn hộ", ResidentRequest::apartmentCode));
-        table.getColumns().add(column("Người báo", ResidentRequest::reporterName));
-        table.getColumns().add(column("Tiêu đề", ResidentRequest::subject));
-        table.getColumns().add(column("Nhóm", request -> categoryName(request.category())));
-        table.getColumns().add(column("Trạng thái", request -> statusName(request.status())));
-        table.getColumns().add(column("Cập nhật gần nhất", request -> dateTime(request.updatedAt())));
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        table.getColumns().add(Ui.textColumn("Tiếp nhận", 124, 136, request -> dateTime(request.createdAt())));
+        table.getColumns().add(Ui.textColumn("Căn hộ", 64, 76, ResidentRequest::apartmentCode));
+        table.getColumns().add(Ui.textColumn("Người báo", 144, 180, ResidentRequest::reporterName));
+        table.getColumns().add(Ui.textColumn("Tiêu đề", 200, 260, ResidentRequest::subject));
+        table.getColumns().add(Ui.textColumn("Nhóm", 88, 100,
+                request -> categoryName(request.category())));
+        table.getColumns().add(Ui.textColumn("Trạng thái", 104, 118, request -> statusName(request.status())));
+        table.getColumns().add(Ui.textColumn("Cập nhật gần nhất", 124, 136,
+                request -> dateTime(request.updatedAt())));
         table.getColumns().add(Ui.actionColumn("Thao tác", request -> {
             if (user.role() != Role.ADMIN) {
                 Button details = Ui.button("Chi tiết", false);
@@ -114,12 +116,12 @@ final class ResidentRequestView extends VBox {
     }
 
     private void load() {
-        if (busy.get()) return;
-        String term = search.getText() == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
         load(null);
     }
 
     private void load(Runnable afterLoad) {
+        if (busy.get()) return;
+        String term = search.getText() == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
         RequestStatus selectedStatus = statusFilter.getValue();
         busy.set(true);
         table.getItems().clear();
@@ -134,9 +136,9 @@ final class ResidentRequestView extends VBox {
             tableStatus.setText("Chưa có yêu cầu phù hợp.");
             table.getItems().setAll(requests);
             busy.set(false);
+            if (afterLoad != null) afterLoad.run();
         }, failure -> {
             tableStatus.setText("Không tải được yêu cầu cư dân. Bấm Làm mới để thử lại.");
-            if (afterLoad != null) afterLoad.run();
             busy.set(false);
         });
     }
@@ -337,12 +339,5 @@ final class ResidentRequestView extends VBox {
         grid.add(label, 0, row);
         grid.add(field, 1, row);
         GridPane.setHgrow(field, Priority.ALWAYS);
-    }
-
-    private static TableColumn<ResidentRequest, String> column(String title,
-                                                               Function<ResidentRequest, String> value) {
-        TableColumn<ResidentRequest, String> column = new TableColumn<>(title);
-        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
-        return column;
     }
 }

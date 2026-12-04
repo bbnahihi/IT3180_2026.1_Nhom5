@@ -7,7 +7,6 @@ import com.bluemoon.model.Domain.ContributionFund;
 import com.bluemoon.model.Domain.ContributionRecord;
 import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.Role;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
@@ -17,7 +16,6 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
-import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
@@ -27,7 +25,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.function.Function;
 
 final class ContributionView extends VBox {
     private final AppServices services;
@@ -47,8 +44,6 @@ final class ContributionView extends VBox {
         this.user = user;
         boolean canRecord = user.role() == Role.ACCOUNTANT;
         setSpacing(18);
-        setPadding(new Insets(28, 32, 32, 32));
-        getStyleClass().add("page");
         Button record = Ui.button("Ghi nhận đóng góp", true);
         record.setOnAction(event -> loadRecordOptions(record));
         record.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
@@ -71,23 +66,25 @@ final class ContributionView extends VBox {
         var toolbar = Ui.toolbar(fundFilter, refresh, exportCsv);
         if (canRecord) toolbar.getChildren().addAll(createCampaign, record);
         toolbar.disableProperty().bind(busy);
-        getChildren().addAll(Ui.pageHeader("Đóng góp", "Theo dõi các quỹ tự nguyện, không phát sinh công nợ."),
-                toolbar, new VBox(4, total, fundWindow), table);
-        VBox.setVgrow(table, Priority.ALWAYS);
+        var context = Ui.label("Các quỹ đóng góp tự nguyện không phát sinh công nợ.", "bm-muted");
+        context.setWrapText(true);
+        getChildren().addAll(context, Ui.tableCard(table, toolbar, new VBox(4, total, fundWindow)));
         configureTable();
         load();
     }
 
     private void configureTable() {
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.getColumns().add(column("Ngày nhận", row -> row.receivedOn().format(DAY)));
-        table.getColumns().add(column("Căn hộ", ContributionRecord::apartmentCode));
-        table.getColumns().add(column("Người liên hệ", ContributionRecord::householdName));
-        table.getColumns().add(column("Quỹ đóng góp", ContributionRecord::feeName));
-        table.getColumns().add(Ui.moneyColumn("Số tiền", row -> row.amount()));
-        table.getColumns().add(column("Hình thức", row -> method(row.method())));
-        table.getColumns().add(column("Mã giao dịch", row -> empty(row.reference())));
-        table.getColumns().add(column("Ghi chú", row -> empty(row.note())));
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        table.getColumns().add(Ui.textColumn("Ngày nhận", 100, 112, row -> row.receivedOn().format(DAY)));
+        table.getColumns().add(Ui.textColumn("Căn hộ", 78, 90, ContributionRecord::apartmentCode));
+        table.getColumns().add(Ui.textColumn("Người liên hệ", 140, 180, ContributionRecord::householdName));
+        table.getColumns().add(Ui.textColumn("Quỹ đóng góp", 160, 220, ContributionRecord::feeName));
+        var amount = Ui.<ContributionRecord>moneyColumn("Số tiền", ContributionRecord::amount);
+        amount.setPrefWidth(130);
+        table.getColumns().add(amount);
+        table.getColumns().add(Ui.textColumn("Hình thức", 105, 120, row -> method(row.method())));
+        table.getColumns().add(Ui.textColumn("Mã giao dịch", 120, 150, row -> empty(row.reference())));
+        table.getColumns().add(Ui.textColumn("Ghi chú", 130, 200, row -> empty(row.note())));
     }
 
     private void load() {
@@ -184,7 +181,7 @@ final class ContributionView extends VBox {
         addRow(form, 2, "Bắt đầu", start);
         addRow(form, 3, "Kết thúc", end);
         Label hint = new Label("Ngày nhận tiền phải nằm trong khoảng bắt đầu – kết thúc (tính cả hai ngày).");
-        hint.getStyleClass().add("muted");
+        hint.getStyleClass().add("bm-help");
         hint.setWrapText(true);
         form.add(hint, 1, 4);
         dialog.getDialogPane().setContent(form);
@@ -247,6 +244,7 @@ final class ContributionView extends VBox {
         });
         style(apartment);
         var amount = Ui.textField("Số tiền VND");
+        amount.getStyleClass().add("money");
         var receivedOn = datePicker(LocalDate.now());
         ComboBox<PaymentMethod> method = new ComboBox<>();
         method.getItems().setAll(PaymentMethod.values());
@@ -265,7 +263,7 @@ final class ContributionView extends VBox {
         addRow(form, 3, "Hình thức", method);
         addRow(form, 4, "Mã giao dịch", reference);
         addRow(form, 5, "Ghi chú", note);
-        if (!fund.legacy()) form.add(Ui.label(fundWindow.getText(), "muted"), 1, 6);
+        if (!fund.legacy()) form.add(Ui.label(fundWindow.getText(), "bm-help"), 1, 6);
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().setMinWidth(560);
         Button saveButton = (Button) dialog.getDialogPane().lookupButton(save);
@@ -339,10 +337,4 @@ final class ContributionView extends VBox {
         return value == null || value.isBlank() ? "—" : value;
     }
 
-    private static TableColumn<ContributionRecord, String> column(String title,
-                                                                    Function<ContributionRecord, String> value) {
-        TableColumn<ContributionRecord, String> column = new TableColumn<>(title);
-        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
-        return column;
-    }
 }

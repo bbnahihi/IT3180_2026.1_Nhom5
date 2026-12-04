@@ -44,8 +44,6 @@ final class MonthlyReportView extends VBox {
         this.reports = reports;
         this.user = user;
         setSpacing(18);
-        setPadding(new Insets(28, 32, 32, 32));
-        getStyleClass().add("page");
         month.getStyleClass().add("bm-input");
         month.setConverter(new StringConverter<>() {
             @Override public String toString(YearMonth value) {
@@ -67,9 +65,7 @@ final class MonthlyReportView extends VBox {
         var exportYear = Ui.button("Xuất PDF năm", false);
         exportYear.disableProperty().bind(month.disableProperty());
         exportYear.setOnAction(ignored -> exportYear(exportYear));
-        getChildren().addAll(Ui.pageHeader("Báo cáo thu – chi – công nợ",
-                "Tiền thu và chi phí theo tháng; tỷ lệ thu hồi theo kỳ thu tương ứng."),
-                Ui.toolbar(month, exportExcel, exportPdf, exportYear), scroll);
+        getChildren().addAll(Ui.toolbar(month, exportExcel, exportPdf, exportYear), scroll);
         loadMonths();
     }
 
@@ -117,6 +113,10 @@ final class MonthlyReportView extends VBox {
         body.getChildren().setAll(Ui.label("Đang tải số liệu…", "muted"));
         Ui.runInBackground(() -> reports.report(user, selected), report -> {
             current.set(report);
+            var notes = Ui.label("Tiền thu là tiền thực nhận trong tháng (phiếu thu và đóng góp); khoản nộp trước"
+                    + " chỉ tính một lần khi nhận. Đã thu hồi của kỳ gồm tiền áp dụng cho khoản phải thu"
+                    + " và phần nộp trước được dùng sau, nên không cộng lại vào tiền thu tháng.", "bm-help");
+            notes.setWrapText(true);
             body.getChildren().setAll(
                     row(metric("Tiền thu trong tháng", Ui.money(report.cashReceived()), "summary-accent"),
                             metric("Chi phí trong tháng", Ui.money(report.expenses()), ""),
@@ -129,9 +129,7 @@ final class MonthlyReportView extends VBox {
                     recovery(report, selected),
                     chart(report),
                     details(report),
-                    Ui.label("Tiền thu là tiền thực nhận trong tháng (phiếu thu và đóng góp); khoản nộp trước"
-                            + " chỉ tính một lần khi nhận. Đã thu hồi của kỳ gồm tiền áp dụng cho khoản phải thu"
-                            + " và phần nộp trước được dùng sau, nên không cộng lại vào tiền thu tháng.", "muted"));
+                    notes);
             busy.set(false);
         }, failure -> showLoadFailure("Không tải được số liệu.", () -> load(selected)));
     }
@@ -152,7 +150,8 @@ final class MonthlyReportView extends VBox {
         var title = Ui.label("Tỷ lệ thu hồi kỳ " + selected.format(java.time.format.DateTimeFormatter.ofPattern("MM/yyyy")),
                 "section-title");
         VBox box = new VBox(10, title);
-        box.getStyleClass().add("surface");
+        box.getStyleClass().add("bm-card");
+        box.setPadding(new Insets(20));
         var percent = report.recoveryPercent();
         if (percent.isEmpty()) {
             box.getChildren().add(Ui.label(report.due().signum() == 0
@@ -163,10 +162,11 @@ final class MonthlyReportView extends VBox {
         double ratio = percent.get().doubleValue() / 100;
         ProgressBar bar = new ProgressBar(Math.max(0, Math.min(1, ratio)));
         bar.setMaxWidth(Double.MAX_VALUE);
-        Label value = Ui.label(percent.get().setScale(2, RoundingMode.HALF_UP).toPlainString() + " %", "summary-value");
+        bar.getStyleClass().add("bm-progress");
+        Label value = Ui.label(percent.get().setScale(2, RoundingMode.HALF_UP).toPlainString() + " %", "bm-kpi-value");
         box.getChildren().addAll(bar, value);
         if (ratio > 1) {
-            box.getChildren().add(Ui.label("Đã thu vượt số phải thu của kỳ nhờ phần nộp trước.", "muted"));
+            box.getChildren().add(Ui.label("Đã thu vượt số phải thu của kỳ nhờ phần nộp trước.", "bm-muted"));
         }
         return box;
     }
@@ -188,31 +188,33 @@ final class MonthlyReportView extends VBox {
         var series = new XYChart.Series<String, Number>();
         series.getData().setAll(List.of(income, expense, net));
         chart.getData().add(series);
-        VBox box = new VBox(10, Ui.label("Thu – chi trong tháng (VND)", "section-title"), chart);
-        box.getStyleClass().add("surface");
+        VBox box = new VBox(10, Ui.label("Thu – chi trong tháng (VND)", "bm-h2"), chart);
+        box.getStyleClass().add("bm-card");
+        box.setPadding(new Insets(20));
         return box;
     }
 
     private static VBox details(MonthlyFinanceReport report) {
         var table = Ui.<MonthlyFinanceReport.Detail>table();
         table.setPlaceholder(Ui.empty("Tháng này chưa có dữ liệu chi tiết."));
-        table.setColumnResizePolicy(javafx.scene.control.TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setColumnResizePolicy(javafx.scene.control.TableView.CONSTRAINED_RESIZE_POLICY_FLEX_NEXT_COLUMN);
         table.setPrefHeight(70 + 28 * Math.min(9, report.details().size()));
-        table.getColumns().add(detailColumn("Nhóm", MonthlyFinanceReport.Detail::group));
-        table.getColumns().add(detailColumn("Loại khoản", MonthlyFinanceReport.Detail::name));
-        table.getColumns().add(detailColumn("Tiền thu", row -> detailAmount(row.received())));
-        table.getColumns().add(detailColumn("Chi phí", row -> detailAmount(row.spent())));
-        table.getColumns().add(detailColumn("Phải thu", row -> detailAmount(row.due())));
-        table.getColumns().add(detailColumn("Đã thu hồi", row -> detailAmount(row.recovered())));
-        table.getColumns().add(detailColumn("Còn nợ", row -> detailAmount(row.outstanding())));
+        table.getColumns().add(detailColumn("Nhóm", 90, 110, false, MonthlyFinanceReport.Detail::group));
+        table.getColumns().add(detailColumn("Loại khoản", 150, 190, false, MonthlyFinanceReport.Detail::name));
+        table.getColumns().add(detailColumn("Tiền thu", 105, 120, true, row -> detailAmount(row.received())));
+        table.getColumns().add(detailColumn("Chi phí", 105, 120, true, row -> detailAmount(row.spent())));
+        table.getColumns().add(detailColumn("Phải thu", 105, 120, true, row -> detailAmount(row.due())));
+        table.getColumns().add(detailColumn("Đã thu hồi", 110, 125, true, row -> detailAmount(row.recovered())));
+        table.getColumns().add(detailColumn("Còn nợ", 105, 120, true, row -> detailAmount(row.outstanding())));
         table.getItems().setAll(report.details());
-        return new VBox(10, Ui.label("Chi tiết theo loại khoản", "section-title"), table);
+        return Ui.tableCard(table, Ui.toolbar(Ui.label("Chi tiết theo loại khoản", "bm-h2")));
     }
 
     private static javafx.scene.control.TableColumn<MonthlyFinanceReport.Detail, String> detailColumn(
-            String title, java.util.function.Function<MonthlyFinanceReport.Detail, String> value) {
-        var column = new javafx.scene.control.TableColumn<MonthlyFinanceReport.Detail, String>(title);
-        column.setCellValueFactory(cell -> new javafx.beans.property.ReadOnlyStringWrapper(value.apply(cell.getValue())));
+            String title, double minWidth, double prefWidth, boolean money,
+            java.util.function.Function<MonthlyFinanceReport.Detail, String> value) {
+        var column = Ui.textColumn(title, minWidth, prefWidth, value);
+        if (money) column.getStyleClass().add("money");
         column.setSortable(false);
         return column;
     }
@@ -248,10 +250,10 @@ final class MonthlyReportView extends VBox {
     }
 
     private static VBox metric(String label, String value, String valueStyle) {
-        var amount = Ui.label(value, "summary-value");
+        var amount = Ui.label(value, "bm-kpi-value");
         if (!valueStyle.isBlank()) amount.getStyleClass().add(valueStyle);
-        VBox box = new VBox(10, Ui.label(label, "summary-label"), amount);
-        box.getStyleClass().add("summary-item");
+        VBox box = new VBox(8, Ui.label(label, "bm-kpi-label"), amount);
+        box.getStyleClass().addAll("bm-card", "bm-kpi");
         box.setMaxWidth(Double.MAX_VALUE);
         box.setAlignment(Pos.CENTER_LEFT);
         return box;

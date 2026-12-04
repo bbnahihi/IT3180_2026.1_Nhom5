@@ -2,6 +2,7 @@ package com.bluemoon.ui;
 
 import com.bluemoon.model.Domain.ChargeStatus;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.concurrent.Task;
 import javafx.event.EventHandler;
 import javafx.geometry.Insets;
@@ -76,6 +77,25 @@ final class Ui {
         return table;
     }
 
+    static VBox tableCard(TableView<?> table, Node... controls) {
+        VBox card = new VBox();
+        card.getStyleClass().add("bm-card");
+        table.getStyleClass().add("bm-table-embedded");
+        for (Node control : controls) {
+            if (control instanceof FlowPane flow) {
+                flow.setPadding(new Insets(16, 16, 12, 16));
+                flow.getStyleClass().add("bm-toolbar");
+            } else {
+                VBox.setMargin(control, new Insets(0, 16, 8, 16));
+            }
+        }
+        card.getChildren().addAll(controls);
+        card.getChildren().add(table);
+        VBox.setVgrow(table, Priority.ALWAYS);
+        VBox.setVgrow(card, Priority.ALWAYS);
+        return card;
+    }
+
     static VBox empty(String message) {
         return empty(label(message, "bm-muted"));
     }
@@ -87,6 +107,30 @@ final class Ui {
         var box = new VBox(icon, message);
         box.getStyleClass().add("bm-empty");
         return box;
+    }
+
+    static <T> TableColumn<T, String> textColumn(String title, double minWidth, double prefWidth,
+                                                Function<T, String> value) {
+        var column = new TableColumn<T, String>(title);
+        column.setMinWidth(minWidth);
+        column.setPrefWidth(prefWidth);
+        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
+        column.setCellFactory(ignored -> new TableCell<>() {
+            private final javafx.scene.control.Tooltip fullText = new javafx.scene.control.Tooltip();
+            {
+                fullText.setWrapText(true);
+                fullText.setMaxWidth(360);
+                fullText.textProperty().bind(textProperty());
+                tooltipProperty().bind(javafx.beans.binding.Bindings.when(textTruncatedProperty())
+                        .then(fullText).otherwise((javafx.scene.control.Tooltip) null));
+            }
+
+            @Override protected void updateItem(String value, boolean empty) {
+                super.updateItem(value, empty);
+                setText(empty ? null : value);
+            }
+        });
+        return column;
     }
 
     static <T> TableColumn<T, BigDecimal> moneyColumn(String title, Function<T, BigDecimal> value) {

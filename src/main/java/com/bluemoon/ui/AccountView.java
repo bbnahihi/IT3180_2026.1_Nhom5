@@ -8,7 +8,6 @@ import com.bluemoon.model.Domain.UserAccount;
 import com.bluemoon.model.RoleLabels;
 import com.bluemoon.service.AccountLockedException;
 import com.bluemoon.service.SessionExpiredException;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
@@ -22,13 +21,10 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.PasswordField;
-import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-
-import java.util.function.Function;
 
 final class AccountView extends VBox {
     private final AppServices services;
@@ -50,32 +46,36 @@ final class AccountView extends VBox {
         var toolbar = Ui.toolbar(refresh, create);
         toolbar.disableProperty().bind(busy);
         table.disableProperty().bind(busy);
-        getChildren().addAll(Ui.pageHeader("Tài khoản", ""), toolbar, table);
-        VBox.setVgrow(table, Priority.ALWAYS);
+        getChildren().addAll(Ui.pageHeader("Tài khoản & phân quyền", ""), Ui.tableCard(table, toolbar));
         table.setPlaceholder(Ui.empty(tableStatus));
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
         table.setSelectionModel(null);
-        table.getColumns().add(column("Tên hiển thị", UserAccount::displayName));
-        table.getColumns().add(column("Tên tài khoản", UserAccount::username));
-        table.getColumns().add(column("Email", account -> account.email() == null ? "" : account.email()));
-        table.getColumns().add(column("Số điện thoại", account -> account.phone() == null ? "" : account.phone()));
-        table.getColumns().add(column("Vai trò", account -> roleName(account.role())));
-        table.getColumns().add(column("Trạng thái", account -> !account.active() ? "Đã khóa" :
+        table.getColumns().add(Ui.textColumn("Tên hiển thị", 144, 180, UserAccount::displayName));
+        table.getColumns().add(Ui.textColumn("Tên tài khoản", 128, 152, UserAccount::username));
+        table.getColumns().add(Ui.textColumn("Email", 180, 220,
+                account -> account.email() == null ? "" : account.email()));
+        table.getColumns().add(Ui.textColumn("Số điện thoại", 112, 128,
+                account -> account.phone() == null ? "" : account.phone()));
+        table.getColumns().add(Ui.textColumn("Vai trò", 104, 120, account -> roleName(account.role())));
+        table.getColumns().add(Ui.textColumn("Trạng thái", 128, 144, account -> !account.active() ? "Đã khóa" :
                 account.loginLocked() ? "Tạm khóa" : "Đang hoạt động"));
         var actions = Ui.<UserAccount>actionColumn("Thao tác", account -> {
-            var reset = new MenuItem("Cấp lại mật khẩu");
-            reset.setDisable(!account.active() || account.id() == user.id());
-            reset.setOnAction(event -> resetPassword(account));
-            boolean self = account.id() == user.id();
-            var access = new MenuItem(accessAction(account));
-            access.setDisable(self);
-            access.setOnAction(event -> manage(account, false));
-            var role = new MenuItem("Đổi vai trò");
-            role.setDisable(self);
-            role.setOnAction(event -> manage(account, true));
+            var menu = new MenuButton("", new org.kordamp.ikonli.javafx.FontIcon("fth-more-horizontal"));
+            menu.setAccessibleText("Thao tác cho " + account.username());
+            menu.getStyleClass().add("bm-row-menu");
+            if (account.id() != user.id()) {
+                var access = new MenuItem(accessAction(account));
+                access.setOnAction(event -> manage(account, false));
+                var role = new MenuItem("Đổi vai trò");
+                role.setOnAction(event -> manage(account, true));
+                var reset = new MenuItem("Cấp lại mật khẩu");
+                reset.setDisable(!account.active());
+                reset.setOnAction(event -> resetPassword(account));
+                menu.getItems().addAll(access, role, reset);
+            }
             var history = new MenuItem("Lịch sử cấp lại mật khẩu");
             history.setOnAction(event -> showResetHistory(account));
-            var menu = new MenuButton("Thao tác", null, access, role, reset, history);
+            menu.getItems().add(history);
             if (account.role() == Role.RESIDENT) {
                 var verify = new MenuItem(account.recoveryVerified() ? "Xác minh lại số nhận OTP" : "Xác minh số nhận OTP");
                 verify.setDisable(!account.active() || account.phone() == null);
@@ -86,7 +86,8 @@ final class AccountView extends VBox {
             }
             return menu;
         });
-        actions.setMinWidth(150);
+        actions.setMinWidth(88);
+        actions.setPrefWidth(88);
         table.getColumns().add(actions);
         load();
     }
@@ -308,14 +309,10 @@ final class AccountView extends VBox {
 
     private void showResetHistory(UserAccount account) {
         var history = Ui.<PasswordResetEvent>table();
-        var time = new TableColumn<PasswordResetEvent, String>("Thời điểm");
         var dateTime = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
-        time.setCellValueFactory(cell -> new ReadOnlyStringWrapper(cell.getValue().resetAt().format(dateTime)));
-        var actor = new TableColumn<PasswordResetEvent, String>("Người thực hiện");
-        actor.setCellValueFactory(cell -> new ReadOnlyStringWrapper(cell.getValue().administrator() == null
-                ? "Cư dân qua OTP" : cell.getValue().administrator()));
-        history.getColumns().add(time);
-        history.getColumns().add(actor);
+        history.getColumns().add(Ui.textColumn("Thời điểm", 158, 180, event -> event.resetAt().format(dateTime)));
+        history.getColumns().add(Ui.textColumn("Người thực hiện", 144, 220,
+                event -> event.administrator() == null ? "Cư dân qua OTP" : event.administrator()));
         history.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         history.setPrefHeight(240);
         Dialog<ButtonType> dialog = new Dialog<>();
@@ -411,11 +408,5 @@ final class AccountView extends VBox {
         form.add(label, 0, row);
         form.add(field, 1, row);
         GridPane.setHgrow(field, Priority.ALWAYS);
-    }
-
-    private static TableColumn<UserAccount, String> column(String title, Function<UserAccount, String> value) {
-        TableColumn<UserAccount, String> column = new TableColumn<>(title);
-        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
-        return column;
     }
 }

@@ -4,7 +4,6 @@ import com.bluemoon.model.Domain.Apartment;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Vehicle;
 import com.bluemoon.model.Domain.VehicleType;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
@@ -15,7 +14,6 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
-import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
@@ -25,12 +23,11 @@ import javafx.scene.layout.VBox;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.function.Function;
 
 final class VehicleView extends VBox {
     private final AppServices services;
     private final AppUser user;
-    private final TextField search = Ui.textField("Tìm biển số, căn hộ hoặc người liên hệ");
+    private final TextField search = Ui.textField("Tìm biển số, căn hộ hoặc liên hệ");
     private final TableView<Vehicle> table = Ui.table();
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
@@ -46,14 +43,15 @@ final class VehicleView extends VBox {
         add.setOnAction(event -> register());
         Button refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> load());
+        search.setPrefWidth(240);
+        search.setAccessibleText(search.getPromptText());
         search.setOnAction(event -> load());
         var toolbar = Ui.toolbar(search, refresh, add);
         toolbar.disableProperty().bind(busy);
         tableStatus.setWrapText(true);
         actionStatus.visibleProperty().bind(actionStatus.textProperty().isNotEmpty());
         actionStatus.managedProperty().bind(actionStatus.visibleProperty());
-        getChildren().addAll(Ui.pageHeader("Phương tiện", ""), toolbar, actionStatus, table);
-        VBox.setVgrow(table, Priority.ALWAYS);
+        getChildren().addAll(Ui.pageHeader("Phương tiện", ""), Ui.tableCard(table, toolbar, actionStatus));
         configureTable();
         load();
     }
@@ -61,11 +59,12 @@ final class VehicleView extends VBox {
     private void configureTable() {
         table.setPlaceholder(Ui.empty(tableStatus));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.getColumns().add(column("Biển số", Vehicle::licensePlate));
-        table.getColumns().add(column("Loại xe", vehicle -> typeName(vehicle.type())));
-        table.getColumns().add(column("Căn hộ", Vehicle::apartmentCode));
-        table.getColumns().add(column("Người liên hệ", Vehicle::householdName));
-        table.getColumns().add(column("Trạng thái", vehicle -> vehicle.active() ? "Đang đăng ký" : "Đã ngừng"));
+        table.getColumns().add(Ui.textColumn("Biển số", 104, 120, Vehicle::licensePlate));
+        table.getColumns().add(Ui.textColumn("Loại xe", 84, 96, vehicle -> typeName(vehicle.type())));
+        table.getColumns().add(Ui.textColumn("Căn hộ", 64, 76, Vehicle::apartmentCode));
+        table.getColumns().add(Ui.textColumn("Người liên hệ", 160, 220, Vehicle::householdName));
+        table.getColumns().add(Ui.textColumn("Trạng thái", 112, 124,
+                vehicle -> vehicle.active() ? "Đang đăng ký" : "Đã ngừng"));
         table.getColumns().add(Ui.actionColumn("Thao tác", vehicle -> {
             Button deactivate = Ui.button("Ngừng", false);
             if (vehicle.active()) deactivate.disableProperty().bind(busy);
@@ -199,11 +198,5 @@ final class VehicleView extends VBox {
         grid.add(label, 0, row);
         grid.add(field, 1, row);
         GridPane.setHgrow(field, Priority.ALWAYS);
-    }
-
-    private static TableColumn<Vehicle, String> column(String title, Function<Vehicle, String> value) {
-        TableColumn<Vehicle, String> column = new TableColumn<>(title);
-        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
-        return column;
     }
 }

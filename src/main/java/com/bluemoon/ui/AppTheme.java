@@ -7,7 +7,10 @@ import javafx.collections.ListChangeListener;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.DialogPane;
+import javafx.scene.layout.Region;
 import javafx.scene.text.Font;
 import javafx.stage.Window;
 
@@ -89,6 +92,11 @@ final class AppTheme {
         for (var type : pane.getButtonTypes()) {
             if (pane.lookupButton(type) instanceof Button button) {
                 if (!button.getStyleClass().contains("bm-btn")) {
+                    if (type == ButtonType.CANCEL) button.setText("Hủy");
+                    ButtonBar.setButtonUniformSize(button, false);
+                    // ButtonBar may have measured the button before the BlueMoon font was applied.
+                    button.setPrefWidth(Region.USE_COMPUTED_SIZE);
+                    button.setMinWidth(Region.USE_PREF_SIZE);
                     boolean primary = type.getButtonData().isDefaultButton() && !primaryAssigned;
                     button.getStyleClass().addAll("bm-btn", primary ? "bm-primary" : "bm-secondary");
                 }

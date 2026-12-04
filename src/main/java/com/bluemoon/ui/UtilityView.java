@@ -5,7 +5,6 @@ import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.UtilityBill;
 import com.bluemoon.model.Domain.UtilityBillInput;
 import com.bluemoon.model.Domain.UtilityType;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
@@ -16,21 +15,22 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
-import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.Function;
 
 final class UtilityView extends VBox {
     private final AppServices services;
@@ -45,47 +45,52 @@ final class UtilityView extends VBox {
     UtilityView(AppServices services, AppUser user) {
         this.services = services;
         this.user = user;
-        setSpacing(18);
-        setPadding(new Insets(28, 32, 32, 32));
-        getStyleClass().add("page");
         Button add = Ui.button("Nhập hóa đơn", true);
         add.setOnAction(event -> edit(null));
         Button refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> load());
         exportCsv.setDisable(true);
         exportCsv.setOnAction(event -> exportVisibleRows());
+        search.setAccessibleText(search.getPromptText());
+        search.setPrefWidth(320);
         search.setOnAction(event -> load());
         var toolbar = Ui.toolbar(search, refresh, exportCsv, add);
         toolbar.disableProperty().bind(busy);
         table.disableProperty().bind(busy);
         actionStatus.visibleProperty().bind(actionStatus.textProperty().isNotEmpty());
         actionStatus.managedProperty().bind(actionStatus.visibleProperty());
-        getChildren().addAll(Ui.pageHeader("Điện nước internet", ""), toolbar, actionStatus, table);
-        VBox.setVgrow(table, Priority.ALWAYS);
+        actionStatus.setWrapText(true);
+        getChildren().add(Ui.tableCard(table, toolbar, actionStatus));
         configureTable();
         load();
     }
 
     private void configureTable() {
         table.setPlaceholder(Ui.empty(tableStatus));
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.getColumns().add(column("Kỳ", bill -> "%02d/%d".formatted(bill.month(), bill.year())));
-        table.getColumns().add(column("Căn hộ", UtilityBill::apartmentCode));
-        table.getColumns().add(column("Dịch vụ", bill -> typeName(bill.type())));
-        table.getColumns().add(column("Nhà cung cấp", UtilityBill::provider));
-        table.getColumns().add(Ui.moneyColumn("Số tiền", bill -> bill.amount()));
-        table.getColumns().add(column("Mã đối chiếu", bill -> bill.reference() == null ? "—" : bill.reference()));
-        table.getColumns().add(column("Trạng thái", bill -> bill.issued() ? "Đã phát hành" : "Chưa phát hành"));
-        table.getColumns().add(Ui.actionColumn("Thao tác", bill -> {
-            Button change = Ui.button("Sửa", false);
-            Button remove = Ui.button("Xóa", false);
-            boolean locked = bill.issued();
-            change.setDisable(locked);
-            remove.setDisable(locked);
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        table.getColumns().add(Ui.textColumn("Kỳ", 80, 90, bill -> "%02d/%d".formatted(bill.month(), bill.year())));
+        table.getColumns().add(Ui.textColumn("Căn hộ", 78, 88, UtilityBill::apartmentCode));
+        table.getColumns().add(Ui.textColumn("Dịch vụ", 80, 95, bill -> typeName(bill.type())));
+        table.getColumns().add(Ui.textColumn("Nhà cung cấp", 130, 180, UtilityBill::provider));
+        var amount = Ui.<UtilityBill>moneyColumn("Số tiền", UtilityBill::amount);
+        amount.setPrefWidth(125);
+        table.getColumns().add(amount);
+        table.getColumns().add(Ui.textColumn("Mã đối chiếu", 120, 140, bill -> bill.reference() == null ? "—" : bill.reference()));
+        table.getColumns().add(Ui.textColumn("Trạng thái", 128, 140, bill -> bill.issued() ? "Đã phát hành" : "Chưa phát hành"));
+        var actions = Ui.<UtilityBill>actionColumn("Thao tác", bill -> {
+            var change = new MenuItem("Sửa hóa đơn");
+            var remove = new MenuItem("Xóa hóa đơn");
             change.setOnAction(event -> edit(bill));
             remove.setOnAction(event -> delete(bill));
-            return new HBox(8, change, remove);
-        }));
+            var menu = new MenuButton("", new FontIcon("fth-more-horizontal"), change, remove);
+            menu.getStyleClass().add("bm-row-menu");
+            menu.setAccessibleText("Thao tác cho hóa đơn " + typeName(bill.type()) + " của " + bill.apartmentCode());
+            menu.setDisable(bill.issued());
+            return menu;
+        });
+        actions.setMinWidth(90);
+        actions.setPrefWidth(90);
+        table.getColumns().add(actions);
         table.setSelectionModel(null);
     }
 
@@ -189,6 +194,7 @@ final class UtilityView extends VBox {
         HBox period = new HBox(8, Ui.label("Tháng", "bm-field-label"), month,
                 Ui.label("Năm", "bm-field-label"), year);
         TextField amount = Ui.textField("Ví dụ: 350000");
+        amount.getStyleClass().add("money");
         TextField provider = Ui.textField("Tên đơn vị cung cấp");
         TextField reference = Ui.textField("Mã hóa đơn (không bắt buộc)");
         if (current != null) {
@@ -272,11 +278,5 @@ final class UtilityView extends VBox {
         grid.add(label, 0, row);
         grid.add(field, 1, row);
         GridPane.setHgrow(field, Priority.ALWAYS);
-    }
-
-    private static TableColumn<UtilityBill, String> column(String title, Function<UtilityBill, String> value) {
-        TableColumn<UtilityBill, String> column = new TableColumn<>(title);
-        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
-        return column;
     }
 }
