@@ -3,7 +3,6 @@ package com.bluemoon.ui;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.model.RoleLabels;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -11,6 +10,7 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Dialog;
+import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
@@ -22,7 +22,6 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
@@ -231,56 +230,93 @@ final class MainShell extends BorderPane {
     private void changePassword() {
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Đổi mật khẩu");
-        dialog.setHeaderText("Cập nhật mật khẩu đăng nhập");
         dialog.initOwner(getScene().getWindow());
-        var save = new ButtonType("Cập nhật", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
+        var pane = new DialogPane() {
+            @Override protected Node createButtonBar() {
+                var bar = (ButtonBar) super.createButtonBar();
+                bar.setButtonOrder("C O");
+                return bar;
+            }
+        };
+        dialog.setDialogPane(pane);
+        var save = new ButtonType("Đổi mật khẩu", ButtonBar.ButtonData.OK_DONE);
+        var cancel = new ButtonType("Hủy", ButtonBar.ButtonData.CANCEL_CLOSE);
+        pane.getButtonTypes().setAll(cancel, save);
+        pane.setPrefWidth(460);
+
+        var chip = new StackPane(new FontIcon("fth-key"));
+        chip.getStyleClass().addAll("bm-kpi-chip", "moon");
+        String identity = user.email() == null || user.email().isBlank() ? user.username() : user.email();
+        var header = new HBox(12, chip, new VBox(4, Ui.label("Đổi mật khẩu", "bm-dialog-title"),
+                AuthLayout.wrapped(identity + " · " + RoleLabels.displayName(user.role()), "bm-dialog-sub")));
+        header.getStyleClass().add("bm-dialog-head");
+        header.setAlignment(Pos.CENTER_LEFT);
+        pane.setHeader(header);
+
         var current = new PasswordField();
-        current.setPromptText("Mật khẩu hiện tại");
-        current.getStyleClass().add("form-field");
         var next = new PasswordField();
-        next.setPromptText("Mật khẩu mới");
-        next.getStyleClass().add("form-field");
         var confirmation = new PasswordField();
-        confirmation.setPromptText("Nhập lại mật khẩu mới");
-        confirmation.getStyleClass().add("form-field");
-        GridPane form = new GridPane();
-        form.setHgap(14);
-        form.setVgap(12);
-        form.setPadding(new Insets(8, 0, 4, 0));
-        addPasswordRow(form, 0, "Mật khẩu hiện tại", current);
-        addPasswordRow(form, 1, "Mật khẩu mới", next);
-        addPasswordRow(form, 2, "Xác nhận mật khẩu", confirmation);
-        Label error = Ui.label("", "inline-error");
-        error.setWrapText(true);
-        dialog.getDialogPane().setContent(new VBox(8, form, error));
-        dialog.getDialogPane().setMinWidth(480);
-        var saveButton = (Button) dialog.getDialogPane().lookupButton(save);
+        var currentField = AuthLayout.field("Mật khẩu hiện tại", current, "lock");
+        var nextField = AuthLayout.field("Mật khẩu mới", next, "lock", true);
+        var confirmationField = AuthLayout.field("Nhập lại mật khẩu mới", confirmation, null);
+        var currentError = AuthLayout.fieldError(current, new Label());
+        var nextError = AuthLayout.fieldError(next, new Label());
+        var confirmationError = AuthLayout.fieldError(confirmation, new Label());
+        currentField.getChildren().add(currentError);
+        nextField.getChildren().addAll(AuthLayout.passwordRequirements(next), nextError);
+        confirmationField.getChildren().add(confirmationError);
+        confirmation.focusedProperty().addListener((observable, wasFocused, focused) -> {
+            if (!focused && !confirmation.getText().isEmpty() && !confirmation.getText().equals(next.getText())) {
+                confirmationError.setText("Mật khẩu xác nhận chưa khớp.");
+            }
+        });
+        current.textProperty().addListener((observable, previous, value) -> currentError.setText(""));
+        next.textProperty().addListener((observable, previous, value) -> {
+            nextError.setText("");
+            confirmationError.setText("");
+        });
+        confirmation.textProperty().addListener((observable, previous, value) -> confirmationError.setText(""));
+        var error = new Label();
+        pane.setContent(new VBox(16, currentField, nextField, confirmationField, AuthLayout.alert(error, true)));
+        dialog.setOnShown(event -> javafx.application.Platform.runLater(current::requestFocus));
+        var saveButton = (Button) pane.lookupButton(save);
+        saveButton.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        ButtonBar.setButtonUniformSize(saveButton, false);
         saveButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
             event.consume();
             String oldPassword = current.getText();
             String newPassword = next.getText();
             String repeatedPassword = confirmation.getText();
             error.setText("");
+            currentError.setText("");
+            nextError.setText("");
+            confirmationError.setText("");
             Ui.submitInBackground(dialog, save, "Đang cập nhật…", () -> {
                 services.accounts().changePassword(user, oldPassword, newPassword, repeatedPassword);
                 return null;
-            }, ignored -> {}, failure -> error.setText(failure instanceof IllegalArgumentException
-                    || failure instanceof IllegalStateException || failure instanceof SecurityException
-                    ? failure.getMessage() : "Không đổi được mật khẩu. Vui lòng thử lại."));
+            }, ignored -> {}, failure -> {
+                String message = failure.getMessage();
+                if (failure instanceof IllegalArgumentException && message != null) {
+                    if (message.startsWith("Mật khẩu hiện tại")) {
+                        currentError.setText(message);
+                        current.requestFocus();
+                    } else if (message.startsWith("Mật khẩu xác nhận")) {
+                        confirmationError.setText(message);
+                        confirmation.requestFocus();
+                    } else {
+                        nextError.setText(message);
+                        AuthLayout.focusField(nextField);
+                    }
+                } else {
+                    error.setText(failure instanceof IllegalStateException || failure instanceof SecurityException
+                            ? message : "Không đổi được mật khẩu. Vui lòng thử lại.");
+                }
+                pane.getScene().getWindow().sizeToScene();
+            });
         });
         if (dialog.showAndWait().filter(save::equals).isPresent()) {
-            Ui.info("Đã đổi mật khẩu", "Mật khẩu đăng nhập đã được cập nhật.");
+            Ui.success("Đã đổi mật khẩu", "Mật khẩu đăng nhập đã được cập nhật.");
         }
-    }
-
-    private static void addPasswordRow(GridPane form, int row, String title, Node field) {
-        var label = new Label(title);
-        label.getStyleClass().add("form-label");
-        label.setLabelFor(field);
-        form.add(label, 0, row);
-        form.add(field, 1, row);
-        GridPane.setHgrow(field, Priority.ALWAYS);
     }
 
     private void addSection(String title) {
