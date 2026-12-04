@@ -75,7 +75,7 @@ final class ChargesView extends VBox {
         this(services, user, null, paymentPage);
     }
 
-    private ChargesView(AppServices services, AppUser user, Long initialPeriodId, boolean paymentPage) {
+    ChargesView(AppServices services, AppUser user, Long initialPeriodId, boolean paymentPage) {
         this.services = services;
         this.user = user;
         this.initialPeriodId = initialPeriodId;

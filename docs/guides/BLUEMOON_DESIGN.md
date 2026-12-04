@@ -11,3 +11,5 @@ Menu tuân theo quyền hiện có trong `AuthorizationTest` và [hướng dẫn
 Nút đổi sáng/tối và menu tài khoản có ở cả ba vai trò. Thanh công cụ tìm kiếm nằm trên các trang có chức năng tìm kiếm tương ứng.
 
 Màn Quên mật khẩu dùng bố cục hai cột của mẫu bàn giao. Người dùng nhập CCCD/CMND và số điện thoại đã xác minh để yêu cầu mã OTP, sau đó nhập mã và mật khẩu mới. Khi chưa cấu hình dịch vụ khôi phục, màn hình hướng dẫn liên hệ Ban quản trị.
+
+Trên bảng điều khiển Kế toán, **Ghi nhận thanh toán** mở trang Thu nợ và giữ kỳ đang xem để Kế toán chọn khoản cần thu. Trên tổng quan Cư dân, **Gửi yêu cầu mới** mở biểu mẫu của trang Yêu cầu của tôi. Thông tin chuyển khoản dùng mã tham chiếu của từng khoản thu để đối soát. Khi có nhiều khoản còn nợ, tổng quan dẫn cư dân đến Phí & công nợ để tra từng mã.

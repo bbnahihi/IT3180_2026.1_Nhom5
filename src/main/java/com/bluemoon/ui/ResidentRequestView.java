@@ -41,6 +41,10 @@ final class ResidentRequestView extends VBox {
     private final TableView<ResidentRequest> table = Ui.table();
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
+        this(services, user, false);
+    }
+
+    ResidentRequestView(AppServices services, AppUser user, boolean openEditor) {
     private final Label actionStatus = Ui.label("", "muted");
 
     ResidentRequestView(AppServices services, AppUser user) {
@@ -81,7 +85,7 @@ final class ResidentRequestView extends VBox {
         getChildren().addAll(Ui.pageHeader("Yêu cầu cư dân", ""), toolbar, actionStatus, table);
         VBox.setVgrow(table, Priority.ALWAYS);
         configureTable();
-        load();
+        load(openEditor ? () -> edit(null) : null);
     }
 
     private void configureTable() {
@@ -112,6 +116,10 @@ final class ResidentRequestView extends VBox {
     private void load() {
         if (busy.get()) return;
         String term = search.getText() == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
+        load(null);
+    }
+
+    private void load(Runnable afterLoad) {
         RequestStatus selectedStatus = statusFilter.getValue();
         busy.set(true);
         table.getItems().clear();
@@ -128,6 +136,7 @@ final class ResidentRequestView extends VBox {
             busy.set(false);
         }, failure -> {
             tableStatus.setText("Không tải được yêu cầu cư dân. Bấm Làm mới để thử lại.");
+            if (afterLoad != null) afterLoad.run();
             busy.set(false);
         });
     }

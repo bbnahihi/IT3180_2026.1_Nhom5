@@ -115,7 +115,9 @@ final class MainShell extends BorderPane {
     private void staffNavigation() {
         boolean admin = user.role() == Role.ADMIN;
         addSection("Tổng quan");
-        addNavigation("Bảng điều khiển", "grid", () -> new DashboardView(services, user, () -> select("Kỳ thu")));
+        addNavigation("Bảng điều khiển", "grid", () -> new DashboardView(services, user, () -> select("Kỳ thu"),
+                new DashboardView.Navigation(admin ? null : this::showCollection,
+                        () -> select("Công nợ theo hộ"), () -> select("Lịch sử thu"), null, null, null)));
         addSection("Cư trú");
         if (admin) addNavigation("Căn hộ", "home", () -> new ApartmentView(services, user));
         addNavigation("Nhân khẩu", "users", () -> new ResidentView(services, user));
@@ -151,7 +153,9 @@ final class MainShell extends BorderPane {
 
     private void residentNavigation() {
         addSection("Căn hộ của tôi");
-        addNavigation("Tổng quan", "grid", () -> new DashboardView(services, user, () -> {}));
+        addNavigation("Tổng quan", "grid", () -> new DashboardView(services, user, () -> {},
+                new DashboardView.Navigation(null, null, () -> select("Lịch sử nộp tiền"),
+                        () -> select("Phí & công nợ"), () -> select("Yêu cầu của tôi"), this::showRequestEditor)));
         addNavigation("Thông tin hộ", "home", () -> new TabPane(
                 tab("Căn hộ", () -> new ApartmentView(services, user)),
                 tab("Nhân khẩu", () -> new ResidentView(services, user))));
@@ -352,6 +356,16 @@ final class MainShell extends BorderPane {
 
     private void select(String title) {
         navigationButton(title).ifPresent(ToggleButton::fire);
+    }
+
+    private void showCollection(long periodId) {
+        page.getChildren().setAll(new ChargesView(services, user, periodId, true));
+        navigationButton("Thu nợ").ifPresent(button -> button.setSelected(true));
+    }
+
+    private void showRequestEditor() {
+        page.getChildren().setAll(new ResidentRequestView(services, user, true));
+        navigationButton("Yêu cầu của tôi").ifPresent(button -> button.setSelected(true));
     }
 
     private void showCharges(long periodId) {
