@@ -38,7 +38,7 @@ final class DebtView extends VBox {
     private final TextField apartmentFilter = new TextField();
     private final ComboBox<String> floorFrom = floorPicker();
     private final ComboBox<String> floorTo = floorPicker();
-    private final TableView<HouseholdDebt> table = new TableView<>();
+    private final TableView<HouseholdDebt> table = Ui.table();
     private final HBox summaries = new HBox(12);
     private final Label footer = Ui.label("", "muted");
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
@@ -50,22 +50,22 @@ final class DebtView extends VBox {
         setPadding(new Insets(28, 32, 32, 32));
         getStyleClass().add("page");
         periodFilter.setPromptText("Chọn kỳ thu");
-        periodFilter.getStyleClass().add("form-field");
+        periodFilter.getStyleClass().add("bm-input");
         statusFilter.getItems().setAll("Tất cả trạng thái", "Còn nợ", "Quá hạn", AGED_DEBT,
                 "Chưa đóng", "Đóng thiếu", "Đã đóng đủ", "Không phát sinh");
         statusFilter.setValue("Tất cả trạng thái");
-        statusFilter.getStyleClass().add("form-field");
+        statusFilter.getStyleClass().add("bm-input");
         apartmentFilter.setPromptText("Mã căn hộ");
         apartmentFilter.setAccessibleText("Lọc theo mã căn hộ");
         apartmentFilter.setPrefColumnCount(8);
-        apartmentFilter.getStyleClass().add("form-field");
+        apartmentFilter.getStyleClass().add("bm-input");
         apartmentFilter.setOnAction(event -> refresh());
         var filter = Ui.button("Lọc công nợ", true);
         filter.setOnAction(event -> refresh());
         var export = Ui.button("Xuất CSV", false);
         export.disableProperty().bind(Bindings.isEmpty(table.getItems()));
         export.setOnAction(event -> exportDebts());
-        table.setPlaceholder(new Label("Không có hộ phù hợp với bộ lọc."));
+        table.setPlaceholder(Ui.empty("Không có hộ phù hợp với bộ lọc."));
         summaries.getChildren().addAll(
                 metric("Tổng phải thu", "0 ₫", ""),
                 metric("Đã thanh toán", "0 ₫", "summary-accent"),
@@ -89,11 +89,11 @@ final class DebtView extends VBox {
         table.getColumns().add(column("Tầng", row -> Integer.toString(row.floor())));
         table.getColumns().add(column("Diện tích", row -> row.areaM2().stripTrailingZeros().toPlainString() + " m²"));
         table.getColumns().add(column("Nhân khẩu", row -> Integer.toString(row.residentCount())));
-        table.getColumns().add(column("Phải thu", row -> Ui.money(row.totalDue())));
-        table.getColumns().add(column("Đã thanh toán", row -> Ui.money(row.paid())));
-        table.getColumns().add(column("Còn nợ", row -> Ui.money(row.balance())));
-        table.getColumns().add(column("Số dư nộp trước", row -> Ui.money(row.creditBalance())));
-        table.getColumns().add(column("Trạng thái", row -> status(row.status())));
+        table.getColumns().add(Ui.moneyColumn("Phải thu", row -> row.totalDue()));
+        table.getColumns().add(Ui.moneyColumn("Đã thanh toán", row -> row.paid()));
+        table.getColumns().add(Ui.moneyColumn("Còn nợ", row -> row.balance()));
+        table.getColumns().add(Ui.moneyColumn("Số dư nộp trước", row -> row.creditBalance()));
+        table.getColumns().add(Ui.chargeStatusColumn(HouseholdDebt::status));
         table.getColumns().add(column("Lần thu cuối", row -> row.lastPaidAt() == null ? "—"
                 : row.lastPaidAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))));
     }
@@ -215,7 +215,7 @@ final class DebtView extends VBox {
         floor.getItems().addAll(java.util.stream.IntStream.rangeClosed(1, 30)
                 .mapToObj(value -> "Tầng " + value).toList());
         floor.setValue("Tất cả tầng");
-        floor.getStyleClass().add("form-field");
+        floor.getStyleClass().add("bm-input");
         return floor;
     }
 

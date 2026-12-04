@@ -108,14 +108,14 @@ final class DashboardView extends VBox {
                             List<ChargeSummary> outstanding) {}
 
     private static TableView<ChargeSummary> outstandingTable(List<ChargeSummary> rows) {
-        TableView<ChargeSummary> table = new TableView<>();
+        TableView<ChargeSummary> table = Ui.table();
         table.setMinHeight(100);
         table.setPrefHeight(Math.min(220, 62 + 38 * rows.size()));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Khoản thu", ChargeSummary::feeName));
         table.getColumns().add(column("Kỳ", ChargeSummary::period));
-        table.getColumns().add(column("Phải thu", charge -> Ui.money(charge.amount())));
-        table.getColumns().add(column("Còn nợ", charge -> Ui.money(charge.balance())));
+        table.getColumns().add(Ui.moneyColumn("Phải thu", charge -> charge.amount()));
+        table.getColumns().add(Ui.moneyColumn("Còn nợ", charge -> charge.balance()));
         table.getColumns().add(column("Hạn nộp", charge -> Ui.date(charge.dueDate())));
         table.getItems().setAll(rows);
         table.setSelectionModel(null);
@@ -132,7 +132,7 @@ final class DashboardView extends VBox {
     }
 
     private static TableView<PaymentRecord> paymentTable(List<PaymentRecord> rows) {
-        TableView<PaymentRecord> table = new TableView<>();
+        TableView<PaymentRecord> table = Ui.table();
         table.setPrefHeight(300);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Ngày thu", row -> row.paidAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
@@ -140,7 +140,7 @@ final class DashboardView extends VBox {
         table.getColumns().add(column("Người nộp", PaymentRecord::payerName));
         table.getColumns().add(column("Khoản thu", PaymentRecord::feeName));
         table.getColumns().add(column("Kỳ", PaymentRecord::period));
-        table.getColumns().add(column("Số tiền", row -> Ui.money(row.amount())));
+        table.getColumns().add(Ui.moneyColumn("Số tiền", row -> row.amount()));
         table.getItems().setAll(rows);
         table.setSelectionModel(null);
         return table;

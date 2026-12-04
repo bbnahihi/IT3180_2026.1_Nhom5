@@ -27,7 +27,7 @@ import java.util.function.Function;
 final class ExpenseView extends VBox {
     private final ExpenseService service;
     private final AppUser user;
-    private final TableView<Expense> table = new TableView<>();
+    private final TableView<Expense> table = Ui.table();
     private final Label total = Ui.label("Tổng chi: 0 ₫", "section-title");
     private final DatePicker fromDate = new DatePicker();
     private final DatePicker toDate = new DatePicker();
@@ -48,12 +48,12 @@ final class ExpenseView extends VBox {
         Button refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> load());
         fromDate.setPromptText("Từ ngày");
-        fromDate.getStyleClass().add("form-field");
+        fromDate.getStyleClass().add("bm-input");
         fromDate.valueProperty().addListener((ignored, old, value) -> load());
         toDate.setPromptText("Đến ngày");
-        toDate.getStyleClass().add("form-field");
+        toDate.getStyleClass().add("bm-input");
         toDate.valueProperty().addListener((ignored, old, value) -> load());
-        table.setPlaceholder(tableStatus);
+        table.setPlaceholder(Ui.empty(tableStatus));
         var toolbar = Ui.toolbar(fromDate, toDate, refresh, edit, record);
         toolbar.disableProperty().bind(loading);
         getChildren().addAll(Ui.pageHeader("Sổ chi phí", "Kế toán ghi nhận và đối chiếu các khoản chi của tòa nhà."),
@@ -68,7 +68,7 @@ final class ExpenseView extends VBox {
         table.getColumns().add(column("Ngày chi", row -> Ui.date(row.date())));
         table.getColumns().add(column("Loại", Expense::category));
         table.getColumns().add(column("Nội dung", Expense::description));
-        table.getColumns().add(column("Số tiền", row -> Ui.money(row.amount())));
+        table.getColumns().add(Ui.moneyColumn("Số tiền", row -> row.amount()));
         table.getColumns().add(column("Người ghi nhận", Expense::recordedBy));
     }
 
@@ -105,13 +105,13 @@ final class ExpenseView extends VBox {
         dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
 
         DatePicker spentOn = new DatePicker(LocalDate.now());
-        spentOn.getStyleClass().add("form-field");
+        spentOn.getStyleClass().add("bm-input");
         TextField category = Ui.textField("Ví dụ: Điện, nước, bảo trì");
         TextArea description = new TextArea();
         description.setPromptText("Nội dung chi");
         description.setPrefRowCount(3);
         description.setWrapText(true);
-        description.getStyleClass().add("form-field");
+        description.getStyleClass().add("bm-input");
         TextField amount = Ui.textField("Số tiền VND");
         if (editing) {
             spentOn.setValue(original.date());
@@ -177,7 +177,7 @@ final class ExpenseView extends VBox {
 
     private static void addRow(GridPane grid, int row, String title, javafx.scene.Node field) {
         Label label = new Label(title);
-        label.getStyleClass().add("form-label");
+        label.getStyleClass().add("bm-field-label");
         label.setLabelFor(field);
         grid.add(label, 0, row);
         grid.add(field, 1, row);

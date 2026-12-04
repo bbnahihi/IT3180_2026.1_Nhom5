@@ -34,7 +34,7 @@ final class ContributionView extends VBox {
     private final AppUser user;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/uuuu")
             .withResolverStyle(java.time.format.ResolverStyle.STRICT);
-    private final TableView<ContributionRecord> table = new TableView<>();
+    private final TableView<ContributionRecord> table = Ui.table();
     private final ComboBox<ContributionFund> fundFilter = fundPicker();
     private final Label fundWindow = Ui.label("", "muted");
     private final Label total = Ui.label("Tổng quỹ đã nhận: —", "section-title");
@@ -66,7 +66,7 @@ final class ContributionView extends VBox {
         fundWindow.managedProperty().bind(fundWindow.visibleProperty());
         exportCsv.setDisable(true);
         exportCsv.setOnAction(event -> exportVisibleRows());
-        table.setPlaceholder(tableStatus);
+        table.setPlaceholder(Ui.empty(tableStatus));
         table.setSelectionModel(null);
         var toolbar = Ui.toolbar(fundFilter, refresh, exportCsv);
         if (canRecord) toolbar.getChildren().addAll(createCampaign, record);
@@ -84,7 +84,7 @@ final class ContributionView extends VBox {
         table.getColumns().add(column("Căn hộ", ContributionRecord::apartmentCode));
         table.getColumns().add(column("Người liên hệ", ContributionRecord::householdName));
         table.getColumns().add(column("Quỹ đóng góp", ContributionRecord::feeName));
-        table.getColumns().add(column("Số tiền", row -> Ui.money(row.amount())));
+        table.getColumns().add(Ui.moneyColumn("Số tiền", row -> row.amount()));
         table.getColumns().add(column("Hình thức", row -> method(row.method())));
         table.getColumns().add(column("Mã giao dịch", row -> empty(row.reference())));
         table.getColumns().add(column("Ghi chú", row -> empty(row.note())));
@@ -320,7 +320,7 @@ final class ContributionView extends VBox {
 
     private static void addRow(GridPane grid, int row, String title, javafx.scene.Node field) {
         Label label = new Label(title);
-        label.getStyleClass().add("form-label");
+        label.getStyleClass().add("bm-field-label");
         label.setLabelFor(field);
         grid.add(label, 0, row);
         grid.add(field, 1, row);
@@ -328,7 +328,7 @@ final class ContributionView extends VBox {
     }
 
     private static void style(javafx.scene.control.Control control) {
-        control.getStyleClass().add("form-field");
+        control.getStyleClass().add("bm-input");
     }
 
     private static String method(PaymentMethod method) {

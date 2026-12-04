@@ -46,7 +46,7 @@ final class MonthlyReportView extends VBox {
         setSpacing(18);
         setPadding(new Insets(28, 32, 32, 32));
         getStyleClass().add("page");
-        month.getStyleClass().add("form-field");
+        month.getStyleClass().add("bm-input");
         month.setConverter(new StringConverter<>() {
             @Override public String toString(YearMonth value) {
                 return value == null ? "" : "Tháng %02d/%d".formatted(value.getMonthValue(), value.getYear());
@@ -194,8 +194,8 @@ final class MonthlyReportView extends VBox {
     }
 
     private static VBox details(MonthlyFinanceReport report) {
-        var table = new javafx.scene.control.TableView<MonthlyFinanceReport.Detail>();
-        table.setPlaceholder(new Label("Tháng này chưa có dữ liệu chi tiết."));
+        var table = Ui.<MonthlyFinanceReport.Detail>table();
+        table.setPlaceholder(Ui.empty("Tháng này chưa có dữ liệu chi tiết."));
         table.setColumnResizePolicy(javafx.scene.control.TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPrefHeight(70 + 28 * Math.min(9, report.details().size()));
         table.getColumns().add(detailColumn("Nhóm", MonthlyFinanceReport.Detail::group));

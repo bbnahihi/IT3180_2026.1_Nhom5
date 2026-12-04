@@ -11,7 +11,10 @@ import com.bluemoon.model.Domain.Role;
 import com.bluemoon.service.BillingRules;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.transformation.SortedList;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -19,8 +22,11 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -45,11 +51,17 @@ final class ChargesView extends VBox {
     private final ComboBox<String> periodFilter = new ComboBox<>();
     private final Map<String, Long> periodIds = new HashMap<>();
     private final javafx.scene.control.TextField search = Ui.textField("Tìm mã căn, người liên hệ, khoản thu");
-    private final TableView<ChargeSummary> table = new TableView<>();
+    private final TableView<ChargeSummary> table = Ui.table();
     private final Button printAll = Ui.button("In cả kỳ", false);
     private final Button exportCsv = Ui.button("Xuất CSV", false);
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
+    private static final int PAGE_SIZE = 6;
     private final Label tableStatus = Ui.label("", "muted");
+    private final javafx.collections.ObservableList<ChargeSummary> rows = FXCollections.observableArrayList();
+    private final SortedList<ChargeSummary> sortedRows = new SortedList<>(rows);
+    private final HBox pager = new HBox();
+    private final Label pageTotal = Ui.label("", "bm-money-strong");
+    private int pageIndex;
 
     ChargesView(AppServices services, AppUser user) {
         this(services, user, null);
@@ -72,7 +84,7 @@ final class ChargesView extends VBox {
         setPadding(new Insets(28, 32, 32, 32));
         getStyleClass().add("page");
         periodFilter.setPromptText("Tất cả kỳ thu");
-        periodFilter.getStyleClass().add("form-field");
+        periodFilter.getStyleClass().add("bm-input");
         var refresh = Ui.button("Tìm kiếm", true);
         refresh.setOnAction(event -> refresh());
         search.setOnAction(event -> refresh());
@@ -80,7 +92,7 @@ final class ChargesView extends VBox {
         printAll.setOnAction(event -> printAllNotices(printAll));
         exportCsv.setDisable(true);
         exportCsv.setOnAction(event -> exportVisibleRows());
-        table.setPlaceholder(tableStatus);
+        table.setPlaceholder(Ui.empty(tableStatus));
         periodFilter.valueProperty().addListener((observable, oldValue, value) -> {
             printAll.setDisable(value == null || periodIds.get(value) == null);
             if (!loading.get()) load();
@@ -101,81 +113,172 @@ final class ChargesView extends VBox {
         } else {
             toolbar.getChildren().addAll(printAll, exportCsv);
         }
+        toolbar.getStyleClass().add("bm-toolbar");
         toolbar.disableProperty().bind(loading);
         table.disableProperty().bind(loading);
-        getChildren().addAll(Ui.pageHeader(title, description), toolbar, table);
-        VBox.setVgrow(table, Priority.ALWAYS);
+        pager.getStyleClass().add("bm-pager");
+        var totals = new HBox(pageTotal);
+        totals.getStyleClass().add("bm-table-total");
+        totals.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(rows));
+        totals.managedProperty().bind(totals.visibleProperty());
+        VBox card = new VBox(toolbar, table, totals, pager);
+        card.getStyleClass().add("bm-card");
+        table.getStyleClass().add("bm-table-embedded");
+        getChildren().addAll(Ui.pageHeader(title, description), card);
+        table.setPrefHeight(42 + PAGE_SIZE * (user.role() == Role.RESIDENT ? 50 : 44));
         configureTable();
+        sortedRows.comparatorProperty().bind(table.comparatorProperty());
+        table.setSortPolicy(ignored -> {
+            showPage(0);
+            return true;
+        });
+        showPage(0);
         refresh();
     }
 
     private void configureTable() {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.getColumns().add(column("Căn hộ", ChargeSummary::apartmentCode));
-        table.getColumns().add(column("Khoản thu", ChargeSummary::feeName));
-        table.getColumns().add(column("Kỳ", ChargeSummary::period));
-        if (!paymentPage) {
-            table.getColumns().add(column("Cách tính", ChargesView::formula));
-            table.getColumns().add(column("Phải thu", charge -> Ui.money(charge.amount())));
-            table.getColumns().add(column("Đã thanh toán", charge -> Ui.money(charge.paid())));
-        }
-        table.getColumns().add(column("Còn nợ", charge -> Ui.money(charge.balance())));
-        if (!paymentPage) {
-            TableColumn<ChargeSummary, String> status = column("Trạng thái", charge -> status(charge.status()));
-            status.setCellFactory(column -> new TableCell<>() {
-                @Override protected void updateItem(String value, boolean empty) {
-                    super.updateItem(value, empty);
-                    setText(empty ? null : value);
-                    getStyleClass().removeAll("muted", "status-paid", "status-partial", "status-unpaid");
-                    if (empty) return;
-                    ChargeSummary item = getTableRow() == null ? null : getTableRow().getItem();
-                    if (item != null) getStyleClass().add(switch (item.status()) {
-                        case NO_CHARGE -> "muted";
-                        case PAID -> "status-paid";
-                        case PARTIALLY_PAID -> "status-partial";
-                        case UNPAID -> "status-unpaid";
-                    });
-                }
-            });
-            table.getColumns().add(status);
-        }
-        table.getColumns().add(column("Hạn nộp", charge -> Ui.date(charge.dueDate())));
-        var actions = Ui.<ChargeSummary>actionColumn("Thao tác", charge -> {
-            Button statement = Ui.button("Bảng kê", false);
-            statement.setOnAction(event -> loadForAction(statement, "Đang tải bảng kê…", "Không tải được bảng kê căn hộ",
-                    () -> services.collections().chargesForApartment(user, charge.periodId(), charge.apartmentId()),
-                    items -> showStatement(charge, items)));
-            HBox buttons = new HBox(8, statement);
-            if (!paymentPage) {
-                Button printNotice = Ui.button("In", false);
-                printNotice.setOnAction(event -> loadForAction(printNotice, "Đang tải…", "Không tải được thông báo",
-                        () -> services.collections().chargesForApartment(user, charge.periodId(), charge.apartmentId()),
-                        items -> FeeNoticePrinter.print(getScene().getWindow(), items.isEmpty() ? List.of() : List.of(items))));
-                buttons.getChildren().add(printNotice);
+        var apartment = detailColumn("Căn hộ", ChargeSummary::apartmentCode);
+        apartment.setPrefWidth(180);
+        apartment.setMinWidth(158);
+        apartment.setCellFactory(ignored -> new TableCell<>() {
+            @Override protected void updateItem(ChargeSummary charge, boolean empty) {
+                super.updateItem(charge, empty);
+                setGraphic(null);
+                setTooltip(null);
+                if (empty || charge == null) return;
+                String code = charge.apartmentCode();
+                String household = charge.householdName();
+                Label avatar = Ui.label(code, "bm-avatar");
+                avatar.getStyleClass().addAll("apt", "blue");
+                var identity = new HBox(8, avatar, new VBox(Ui.label(code, "bm-table-identity"),
+                        Ui.label(household, "bm-table-detail")));
+                identity.setAlignment(Pos.CENTER_LEFT);
+                setGraphic(identity);
+                setTooltip(new Tooltip(code + " · " + household));
             }
-            if (user.role() == Role.RESIDENT && !paymentPage && charge.amount().signum() > 0) {
-                Button paymentDetails = Ui.button("Giao dịch", false);
-                paymentDetails.setOnAction(event -> loadForAction(paymentDetails, "Đang tải…", "Không tải được giao dịch",
-                        () -> services.collections().paymentsForCharge(user, charge.id()),
-                        items -> showPaymentDetails(charge, items)));
-                buttons.getChildren().add(paymentDetails);
-            }
-            if (user.role() == Role.RESIDENT && charge.balance().signum() > 0) {
-                Button transfer = Ui.button("Chuyển khoản", true);
-                transfer.setOnAction(event -> TransferView.submit(getScene().getWindow(), services.transfers(), user, charge));
-                buttons.getChildren().add(transfer);
-            } else if (user.role() == Role.ACCOUNTANT) {
-                Button pay = Ui.button("Thu", true);
-                pay.setDisable(charge.balance().signum() <= 0);
-                pay.setOnAction(event -> recordPayment(charge));
-                buttons.getChildren().add(pay);
-            }
-            return buttons;
         });
-        if (user.role() == Role.RESIDENT) actions.setMinWidth(paymentPage ? 250 : 360);
-        else if (paymentPage) actions.setMinWidth(165);
+        table.getColumns().add(apartment);
+        var fee = detailColumn("Khoản thu", ChargeSummary::feeName);
+        fee.setMinWidth(144);
+        fee.setCellFactory(ignored -> new TableCell<>() {
+            @Override protected void updateItem(ChargeSummary charge, boolean empty) {
+                super.updateItem(charge, empty);
+                setGraphic(null);
+                setTooltip(null);
+                if (empty || charge == null) return;
+                String name = charge.feeName();
+                String calculation = formula(charge);
+                setGraphic(new VBox(Ui.label(name, "bm-table-identity"), Ui.label(calculation, "bm-table-detail")));
+                setTooltip(new Tooltip(name + "\n" + calculation));
+            }
+        });
+        table.getColumns().add(fee);
+        var period = column("Kỳ", ChargeSummary::period);
+        period.setMinWidth(82);
+        table.getColumns().add(period);
+        if (!paymentPage) {
+            table.getColumns().add(Ui.moneyColumn("Phải thu", ChargeSummary::amount));
+            table.getColumns().add(Ui.moneyColumn("Đã thu", ChargeSummary::paid));
+        }
+        var balance = Ui.<ChargeSummary>moneyColumn("Còn nợ", ChargeSummary::balance);
+        balance.getStyleClass().add("balance");
+        table.getColumns().add(balance);
+        if (!paymentPage) table.getColumns().add(Ui.chargeStatusColumn(ChargeSummary::status));
+        var due = column("Hạn nộp", (ChargeSummary charge) -> Ui.date(charge.dueDate()));
+        due.setMinWidth(112);
+        table.getColumns().add(due);
+        var actions = Ui.<ChargeSummary>actionColumn("Thao tác", this::rowMenu);
+        actions.setMinWidth(82);
+        actions.setMaxWidth(88);
         table.getColumns().add(actions);
-        table.setSelectionModel(null);
+    }
+
+    private static TableColumn<ChargeSummary, ChargeSummary> detailColumn(String title,
+                                                                             Function<ChargeSummary, String> sortKey) {
+        var column = new TableColumn<ChargeSummary, ChargeSummary>(title);
+        column.setCellValueFactory(cell -> new javafx.beans.property.ReadOnlyObjectWrapper<>(cell.getValue()));
+        column.setComparator(java.util.Comparator.comparing(sortKey));
+        return column;
+    }
+
+    private MenuButton rowMenu(ChargeSummary charge) {
+        var menu = new MenuButton("", new org.kordamp.ikonli.javafx.FontIcon("fth-more-horizontal"));
+        menu.getStyleClass().add("bm-row-menu");
+        menu.setAccessibleText("Thao tác cho căn " + charge.apartmentCode() + ", " + charge.feeName());
+        menu.getItems().add(action("Xem bảng kê", () -> loadForAction("Không tải được bảng kê căn hộ",
+                () -> services.collections().chargesForApartment(user, charge.periodId(), charge.apartmentId()),
+                items -> showStatement(charge, items))));
+        if (!paymentPage) {
+            menu.getItems().add(action("In thông báo", () -> loadForAction("Không tải được thông báo",
+                    () -> services.collections().chargesForApartment(user, charge.periodId(), charge.apartmentId()),
+                    items -> FeeNoticePrinter.print(getScene().getWindow(), items.isEmpty() ? List.of() : List.of(items)))));
+        }
+        if (user.role() == Role.RESIDENT && !paymentPage && charge.amount().signum() > 0) {
+            menu.getItems().add(action("Xem giao dịch", () -> loadForAction("Không tải được giao dịch",
+                    () -> services.collections().paymentsForCharge(user, charge.id()),
+                    items -> showPaymentDetails(charge, items))));
+        }
+        if (charge.balance().signum() > 0 && user.role() == Role.RESIDENT) {
+            menu.getItems().add(action("Chuyển khoản", () -> TransferView.submit(
+                    getScene().getWindow(), services.transfers(), user, charge)));
+        } else if (charge.balance().signum() > 0 && user.role() == Role.ACCOUNTANT) {
+            menu.getItems().add(action("Ghi nhận thanh toán", () -> recordPayment(charge)));
+        }
+        return menu;
+    }
+
+    private static MenuItem action(String title, Runnable operation) {
+        MenuItem item = new MenuItem(title);
+        item.setOnAction(event -> operation.run());
+        return item;
+    }
+
+    private void showPage(int requestedIndex) {
+        int total = sortedRows.size();
+        int pageCount = Math.max(1, (total + PAGE_SIZE - 1) / PAGE_SIZE);
+        pageIndex = Math.clamp(requestedIndex, 0, pageCount - 1);
+        int start = pageIndex * PAGE_SIZE;
+        int end = Math.min(start + PAGE_SIZE, total);
+        var visibleRows = sortedRows.subList(start, end);
+        table.getItems().setAll(visibleRows);
+        if (!visibleRows.isEmpty()) table.scrollTo(0);
+        BigDecimal balance = visibleRows.stream().map(ChargeSummary::balance).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal due = visibleRows.stream().map(ChargeSummary::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal paid = visibleRows.stream().map(ChargeSummary::paid).reduce(BigDecimal.ZERO, BigDecimal::add);
+        pageTotal.setText(paymentPage ? "Tổng còn nợ trên trang  " + Ui.money(balance)
+                : "Tổng trên trang  ·  Phải thu " + Ui.money(due) + "  ·  Đã thu " + Ui.money(paid)
+                        + "  ·  Còn nợ " + Ui.money(balance));
+        pager.setVisible(total > 0);
+        pager.setManaged(total > 0);
+        pager.getChildren().setAll(Ui.label("Hiển thị " + (start + 1) + "–" + end + " trong " + total + " khoản thu", "bm-muted"),
+                Ui.spacer(), pageButton("chevron-left", "Trang trước", pageIndex - 1, pageIndex == 0));
+        int firstButton = Math.clamp(pageIndex - 1, 0, Math.max(0, pageCount - 3));
+        for (int index = firstButton; index < Math.min(pageCount, firstButton + 3); index++) {
+            pager.getChildren().add(pageButton(null, Integer.toString(index + 1), index, index == pageIndex));
+        }
+        pager.getChildren().add(pageButton("chevron-right", "Trang sau", pageIndex + 1, pageIndex == pageCount - 1));
+    }
+
+    private Button pageButton(String icon, String title, int target, boolean unavailable) {
+        Button button = new Button(icon == null ? title : "");
+        button.getStyleClass().add("bm-page");
+        if (icon != null) {
+            button.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("fth-" + icon));
+            button.setAccessibleText(title);
+            button.setTooltip(new Tooltip(title));
+            button.getStyleClass().add("nav");
+            button.setDisable(unavailable);
+        } else if (unavailable) {
+            button.getStyleClass().add("current");
+            button.setAccessibleText("Trang hiện tại " + title);
+        }
+        if (!unavailable) button.setOnAction(event -> {
+            showPage(target);
+            pager.getChildren().stream().filter(node -> node.getStyleClass().contains("current"))
+                    .findFirst().ifPresent(javafx.scene.Node::requestFocus);
+        });
+        return button;
     }
 
     private void refresh() {
@@ -202,7 +305,8 @@ final class ChargesView extends VBox {
         Long periodId = periodIds.get(periodFilter.getValue());
         String term = search.getText();
         loading.set(true);
-        table.getItems().clear();
+        rows.clear();
+        showPage(0);
         tableStatus.setText("Đang tải khoản phải thu…");
         Ui.runInBackground(() -> {
             var charges = services.collections().charges(user, periodId, term);
@@ -210,7 +314,8 @@ final class ChargesView extends VBox {
             return charges.stream().filter(charge -> charge.balance().signum() > 0).toList();
         }, charges -> {
             tableStatus.setText(paymentPage ? "Không có khoản còn nợ phù hợp." : "Không có khoản phải thu phù hợp.");
-            table.getItems().setAll(charges);
+            rows.setAll(charges);
+            showPage(0);
             exportCsv.setDisable(charges.isEmpty());
             loading.set(false);
         }, failure -> showLoadFailure("Không tải được bảng kê."));
@@ -223,11 +328,11 @@ final class ChargesView extends VBox {
     }
 
     private void exportVisibleRows() {
-        if (table.getItems().isEmpty()) return;
+        if (sortedRows.isEmpty()) return;
         String period = periodFilter.getValue();
         String fileName = periodIds.containsKey(period) ? "bang-ke-" + period.replace('/', '-') + ".csv"
                 : "bang-ke-phai-thu.csv";
-        List<List<String>> rows = table.getItems().stream().map(charge -> List.of(
+        List<List<String>> rows = sortedRows.stream().map(charge -> List.of(
                 charge.period(), charge.apartmentCode(), charge.householdName(), charge.feeName(),
                 formula(charge), charge.quantity().stripTrailingZeros().toPlainString(),
                 charge.unitPrice().toPlainString(), charge.amount().toPlainString(), charge.paid().toPlainString(),
@@ -238,15 +343,15 @@ final class ChargesView extends VBox {
     }
 
     private void showStatement(ChargeSummary selected, List<ChargeSummary> items) {
-        TableView<ChargeSummary> statement = new TableView<>();
+        TableView<ChargeSummary> statement = Ui.table();
         statement.setPrefHeight(240);
-        statement.setPlaceholder(new Label("Không có khoản thu trong kỳ."));
+        statement.setPlaceholder(Ui.empty("Không có khoản thu trong kỳ."));
         statement.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         statement.getColumns().add(column("Khoản thu", ChargeSummary::feeName));
         statement.getColumns().add(column("Công thức", ChargesView::formula));
-        statement.getColumns().add(column("Phải thu", charge -> Ui.money(charge.amount())));
-        statement.getColumns().add(column("Đã thanh toán", charge -> Ui.money(charge.paid())));
-        statement.getColumns().add(column("Còn nợ", charge -> Ui.money(charge.balance())));
+        statement.getColumns().add(Ui.moneyColumn("Phải thu", charge -> charge.amount()));
+        statement.getColumns().add(Ui.moneyColumn("Đã thanh toán", charge -> charge.paid()));
+        statement.getColumns().add(Ui.moneyColumn("Còn nợ", charge -> charge.balance()));
         statement.getItems().setAll(items);
         statement.setSelectionModel(null);
         BigDecimal total = items.stream().map(ChargeSummary::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -278,16 +383,16 @@ final class ChargesView extends VBox {
     }
 
     private void showPaymentDetails(ChargeSummary charge, List<PaymentApplication> items) {
-        TableView<PaymentApplication> table = new TableView<>();
+        TableView<PaymentApplication> table = Ui.table();
         table.setPrefHeight(210);
-        table.setPlaceholder(new Label("Chưa có giao dịch cho khoản thu này."));
+        table.setPlaceholder(Ui.empty("Chưa có giao dịch cho khoản thu này."));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         var dateTime = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
         table.getColumns().add(column("Ngày ghi nhận", item -> item.appliedAt().format(dateTime)));
         table.getColumns().add(column("Phiếu thu", item -> "PT-" + item.receiptId()));
         table.getColumns().add(column("Hình thức", item -> item.fromCredit() ? "Số dư nộp trước"
                 : item.method() == PaymentMethod.CASH ? "Tiền mặt" : "Chuyển khoản"));
-        table.getColumns().add(column("Đã cấn trừ", item -> Ui.money(item.appliedAmount())));
+        table.getColumns().add(Ui.moneyColumn("Đã cấn trừ", item -> item.appliedAmount()));
         table.getColumns().add(column("Mã giao dịch", item -> item.reference() == null ? "—" : item.reference()));
         table.getColumns().get(0).setPrefWidth(144);
         table.getColumns().get(2).setPrefWidth(120);
@@ -326,15 +431,21 @@ final class ChargesView extends VBox {
                                    Callable<T> operation, Consumer<T> done) {
         String originalText = button.getText();
         button.setText(pendingText);
+        runRowAction(errorTitle, operation, done, () -> button.setText(originalText));
+    }
+
+    private <T> void loadForAction(String errorTitle, Callable<T> operation, Consumer<T> done) {
+        runRowAction(errorTitle, operation, done, () -> {});
+    }
+
+    private <T> void runRowAction(String errorTitle, Callable<T> operation, Consumer<T> done, Runnable restore) {
         loading.set(true);
-        Runnable restore = () -> {
-            loading.set(false);
-            button.setText(originalText);
-        };
         Ui.runInBackground(operation, result -> {
+            loading.set(false);
             restore.run();
             if (getScene() != null) done.accept(result);
         }, failure -> {
+            loading.set(false);
             restore.run();
             if (getScene() != null) Ui.error(errorTitle, failure);
         });
@@ -355,7 +466,7 @@ final class ChargesView extends VBox {
         amount.setText(charge.balance().toPlainString());
         var payer = Ui.textField(charge.householdName());
         var paidOn = new javafx.scene.control.DatePicker(java.time.LocalDate.now());
-        paidOn.getStyleClass().add("form-field");
+        paidOn.getStyleClass().add("bm-input");
         var method = new ComboBox<PaymentMethod>();
         method.getItems().setAll(PaymentMethod.values());
         method.setValue(PaymentMethod.CASH);
@@ -365,7 +476,7 @@ final class ChargesView extends VBox {
             }
             @Override public PaymentMethod fromString(String value) { return PaymentMethod.CASH; }
         });
-        method.getStyleClass().add("form-field");
+        method.getStyleClass().add("bm-input");
         var reference = Ui.textField("Mã giao dịch");
         reference.setText("BM-" + java.util.UUID.randomUUID());
         var note = Ui.textField("Ghi chú (không bắt buộc)");
@@ -463,7 +574,7 @@ final class ChargesView extends VBox {
 
     private static void addRow(GridPane grid, int row, String title, javafx.scene.Node field) {
         Label label = new Label(title);
-        label.getStyleClass().add("form-label");
+        label.getStyleClass().add("bm-field-label");
         label.setLabelFor(field);
         grid.add(label, 0, row);
         grid.add(field, 1, row);

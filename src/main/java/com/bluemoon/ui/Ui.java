@@ -1,16 +1,18 @@
 package com.bluemoon.ui;
 
+import com.bluemoon.model.Domain.ChargeStatus;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.concurrent.Task;
 import javafx.event.EventHandler;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
@@ -18,7 +20,9 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Circle;
 import javafx.stage.WindowEvent;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
@@ -43,9 +47,10 @@ final class Ui {
     }
 
     static VBox pageHeader(String title, String subtitle) {
-        VBox header = new VBox(4, label(title, "page-title"));
+        VBox header = new VBox(4, label(title, "bm-display"));
+        header.getStyleClass().add("bm-page-heading");
         if (subtitle != null && !subtitle.isBlank()) {
-            Label intro = label(subtitle, "page-subtitle");
+            Label intro = label(subtitle, "bm-muted");
             intro.setWrapText(true);
             header.getChildren().add(intro);
         }
@@ -60,9 +65,88 @@ final class Ui {
 
     static Button button(String text, boolean primary) {
         Button button = new Button(text);
-        button.getStyleClass().add(primary ? "button-primary" : "button-secondary");
-        button.setFocusTraversable(true);
+        button.getStyleClass().addAll("bm-btn", primary ? "bm-primary" : "bm-secondary");
         return button;
+    }
+
+    static <T> TableView<T> table() {
+        TableView<T> table = new TableView<>();
+        table.getStyleClass().add("bm-table");
+        table.setPlaceholder(empty("Chưa có dữ liệu."));
+        return table;
+    }
+
+    static VBox empty(String message) {
+        return empty(label(message, "bm-muted"));
+    }
+
+    static VBox empty(Label message) {
+        message.setWrapText(true);
+        var icon = new javafx.scene.layout.StackPane(new FontIcon("fth-inbox"));
+        icon.getStyleClass().add("bm-empty-art");
+        var box = new VBox(icon, message);
+        box.getStyleClass().add("bm-empty");
+        return box;
+    }
+
+    static <T> TableColumn<T, BigDecimal> moneyColumn(String title, Function<T, BigDecimal> value) {
+        var column = new TableColumn<T, BigDecimal>(title);
+        column.getStyleClass().add("money");
+        column.setMinWidth(104);
+        column.setCellValueFactory(cell -> {
+            BigDecimal amount = value.apply(cell.getValue());
+            return new ReadOnlyObjectWrapper<>(amount == null ? BigDecimal.ZERO : amount);
+        });
+        column.setCellFactory(ignored -> new TableCell<>() {
+            @Override protected void updateItem(BigDecimal amount, boolean empty) {
+                super.updateItem(amount, empty);
+                setText(empty || amount == null ? null : money(amount));
+                pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("debt"),
+                        !empty && amount != null && amount.signum() > 0 && column.getStyleClass().contains("balance"));
+            }
+        });
+        return column;
+    }
+
+    static String chargeStatus(ChargeStatus status) {
+        return switch (status) {
+            case NO_CHARGE -> "Không phát sinh";
+            case PAID -> "Đã thanh toán";
+            case PARTIALLY_PAID -> "Thu một phần";
+            case UNPAID -> "Chưa thu";
+        };
+    }
+
+    static Label chargePill(ChargeStatus status) {
+        return pill(chargeStatus(status), switch (status) {
+            case NO_CHARGE -> "neutral";
+            case PAID -> "paid";
+            case PARTIALLY_PAID -> "partial";
+            case UNPAID -> "unpaid";
+        });
+    }
+
+    static Label pill(String text, String variant) {
+        var label = label(text, "bm-pill");
+        label.getStyleClass().add(variant);
+        var dot = new Circle(3);
+        dot.getStyleClass().add("bm-pill-dot");
+        label.setGraphic(dot);
+        return label;
+    }
+
+    static <T> TableColumn<T, ChargeStatus> chargeStatusColumn(Function<T, ChargeStatus> value) {
+        var column = new TableColumn<T, ChargeStatus>("Trạng thái");
+        column.setMinWidth(145);
+        column.setComparator(java.util.Comparator.comparing(Ui::chargeStatus));
+        column.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(value.apply(cell.getValue())));
+        column.setCellFactory(ignored -> new TableCell<>() {
+            @Override protected void updateItem(ChargeStatus status, boolean empty) {
+                super.updateItem(status, empty);
+                setGraphic(empty || status == null ? null : chargePill(status));
+            }
+        });
+        return column;
     }
 
     static <T> TableColumn<T, Void> actionColumn(String title, Function<T, Node> content) {
@@ -74,7 +158,14 @@ final class Ui {
                 super.updateItem(item, empty);
                 setGraphic(null);
                 if (empty || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) return;
-                setGraphic(content.apply(getTableView().getItems().get(getIndex())));
+                Node actions = content.apply(getTableView().getItems().get(getIndex()));
+                if (actions instanceof HBox buttons) {
+                    buttons.setAlignment(Pos.CENTER_LEFT);
+                    for (Node child : buttons.getChildren()) {
+                        if (child instanceof Button) child.getStyleClass().add("bm-sm");
+                    }
+                }
+                setGraphic(actions);
             }
         });
         return column;
@@ -83,7 +174,7 @@ final class Ui {
     static TextField textField(String prompt) {
         TextField field = new TextField();
         field.setPromptText(prompt);
-        field.getStyleClass().add("form-field");
+        field.getStyleClass().add("bm-input");
         return field;
     }
 
@@ -109,19 +200,34 @@ final class Ui {
         } else if (message == null || message.isBlank()) {
             message = "Đã có lỗi xảy ra. Vui lòng thử lại.";
         }
-        Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle(title);
-        alert.setHeaderText(title);
-        alert.setContentText(message);
-        alert.showAndWait();
+        showAlert(title, message, "danger", "alert-circle");
     }
 
     static void info(String title, String message) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle(title);
-        alert.setHeaderText(title);
-        alert.setContentText(message);
-        alert.showAndWait();
+        showAlert(title, message, "info", "info");
+    }
+
+    static void success(String title, String message) {
+        showAlert(title, message, "success", "check-circle");
+    }
+
+    static HBox alert(String message, String variant, String icon) {
+        var text = label(message, "bm-alert-text");
+        text.setWrapText(true);
+        HBox alert = new HBox(new FontIcon("fth-" + icon), text);
+        alert.getStyleClass().addAll("bm-alert", variant);
+        return alert;
+    }
+
+    private static void showAlert(String title, String message, String variant, String icon) {
+        var dialog = new Dialog<ButtonType>();
+        dialog.setTitle(title);
+        dialog.setHeaderText(title);
+        var pane = dialog.getDialogPane();
+        pane.getButtonTypes().add(ButtonType.OK);
+        pane.setContent(alert(message, variant, icon));
+        pane.setPrefWidth(460);
+        dialog.showAndWait();
     }
 
     static <T> void runInBackground(Callable<T> operation, Consumer<T> done, Consumer<Throwable> failed) {

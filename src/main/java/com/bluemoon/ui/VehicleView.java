@@ -31,7 +31,7 @@ final class VehicleView extends VBox {
     private final AppServices services;
     private final AppUser user;
     private final TextField search = Ui.textField("Tìm biển số, căn hộ hoặc người liên hệ");
-    private final TableView<Vehicle> table = new TableView<>();
+    private final TableView<Vehicle> table = Ui.table();
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
     private final Label actionStatus = Ui.label("", "muted");
@@ -59,7 +59,7 @@ final class VehicleView extends VBox {
     }
 
     private void configureTable() {
-        table.setPlaceholder(tableStatus);
+        table.setPlaceholder(Ui.empty(tableStatus));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Biển số", Vehicle::licensePlate));
         table.getColumns().add(column("Loại xe", vehicle -> typeName(vehicle.type())));
@@ -133,7 +133,7 @@ final class VehicleView extends VBox {
             }
             @Override public Apartment fromString(String value) { return null; }
         });
-        apartment.getStyleClass().add("form-field");
+        apartment.getStyleClass().add("bm-input");
         ComboBox<VehicleType> type = new ComboBox<>();
         type.getItems().setAll(VehicleType.values());
         type.setValue(VehicleType.MOTORCYCLE);
@@ -141,7 +141,7 @@ final class VehicleView extends VBox {
             @Override public String toString(VehicleType value) { return value == null ? "" : typeName(value); }
             @Override public VehicleType fromString(String value) { return VehicleType.MOTORCYCLE; }
         });
-        type.getStyleClass().add("form-field");
+        type.getStyleClass().add("bm-input");
         TextField plate = Ui.textField("Ví dụ: 30A-12345");
 
         GridPane form = new GridPane();
@@ -194,7 +194,7 @@ final class VehicleView extends VBox {
 
     private static void addRow(GridPane grid, int row, String title, javafx.scene.Node field) {
         Label label = new Label(title);
-        label.getStyleClass().add("form-label");
+        label.getStyleClass().add("bm-field-label");
         label.setLabelFor(field);
         grid.add(label, 0, row);
         grid.add(field, 1, row);

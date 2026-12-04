@@ -33,7 +33,7 @@ import java.util.function.Function;
 final class AccountView extends VBox {
     private final AppServices services;
     private final AppUser user;
-    private final TableView<UserAccount> table = new TableView<>();
+    private final TableView<UserAccount> table = Ui.table();
     private final Label tableStatus = Ui.label("", "muted");
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
 
@@ -52,7 +52,7 @@ final class AccountView extends VBox {
         table.disableProperty().bind(busy);
         getChildren().addAll(Ui.pageHeader("Tài khoản", ""), toolbar, table);
         VBox.setVgrow(table, Priority.ALWAYS);
-        table.setPlaceholder(tableStatus);
+        table.setPlaceholder(Ui.empty(tableStatus));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setSelectionModel(null);
         table.getColumns().add(column("Tên hiển thị", UserAccount::displayName));
@@ -123,10 +123,10 @@ final class AccountView extends VBox {
         var apartment = apartmentPicker(role, saveButton);
         var password = new PasswordField();
         password.setPromptText("Mật khẩu");
-        password.getStyleClass().add("form-field");
+        password.getStyleClass().add("bm-input");
         var confirmation = new PasswordField();
         confirmation.setPromptText("Nhập lại mật khẩu");
-        confirmation.getStyleClass().add("form-field");
+        confirmation.getStyleClass().add("bm-input");
         GridPane form = new GridPane();
         form.setHgap(14);
         form.setVgap(12);
@@ -176,9 +176,9 @@ final class AccountView extends VBox {
         var current = new PasswordField();
         var password = new PasswordField();
         var confirmation = new PasswordField();
-        current.getStyleClass().add("form-field");
-        password.getStyleClass().add("form-field");
-        confirmation.getStyleClass().add("form-field");
+        current.getStyleClass().add("bm-input");
+        password.getStyleClass().add("bm-input");
+        confirmation.getStyleClass().add("bm-input");
         GridPane form = new GridPane();
         form.setHgap(14);
         form.setVgap(12);
@@ -219,7 +219,7 @@ final class AccountView extends VBox {
         ButtonType save = new ButtonType(title, ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
         var current = new PasswordField();
-        current.getStyleClass().add("form-field");
+        current.getStyleClass().add("bm-input");
         var nationalId = Ui.textField("CCCD hoặc CMND của người dùng");
         GridPane form = new GridPane();
         form.setHgap(14);
@@ -266,7 +266,7 @@ final class AccountView extends VBox {
         ButtonType save = new ButtonType(title, ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
         var current = new PasswordField();
-        current.getStyleClass().add("form-field");
+        current.getStyleClass().add("bm-input");
         var role = rolePicker();
         Button saveButton = (Button) dialog.getDialogPane().lookupButton(save);
         var apartment = apartmentPicker(role, saveButton);
@@ -307,7 +307,7 @@ final class AccountView extends VBox {
     }
 
     private void showResetHistory(UserAccount account) {
-        var history = new TableView<PasswordResetEvent>();
+        var history = Ui.<PasswordResetEvent>table();
         var time = new TableColumn<PasswordResetEvent, String>("Thời điểm");
         var dateTime = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
         time.setCellValueFactory(cell -> new ReadOnlyStringWrapper(cell.getValue().resetAt().format(dateTime)));
@@ -332,10 +332,10 @@ final class AccountView extends VBox {
         Label loading = Ui.label("Đang tải lịch sử…", "muted");
         Runnable loadHistory = () -> {
             retry.setDisable(true);
-            history.setPlaceholder(loading);
+            history.setPlaceholder(Ui.empty(loading));
             Ui.runInBackground(() -> services.accounts().resetHistory(user, accountId), rows -> {
                 if (!dialog.isShowing()) return;
-                history.setPlaceholder(new Label("Chưa có lần cấp lại mật khẩu."));
+                history.setPlaceholder(Ui.empty("Chưa có lần cấp lại mật khẩu."));
                 history.getItems().setAll(rows);
             }, failure -> {
                 if (!dialog.isShowing()) return;
@@ -355,7 +355,7 @@ final class AccountView extends VBox {
             @Override public String toString(Role value) { return roleName(value); }
             @Override public Role fromString(String value) { return null; }
         });
-        role.getStyleClass().add("form-field");
+        role.getStyleClass().add("bm-input");
         return role;
     }
 
@@ -363,8 +363,8 @@ final class AccountView extends VBox {
         var apartment = new ComboBox<Apartment>();
         SimpleBooleanProperty loading = new SimpleBooleanProperty();
         Label status = Ui.label("", "muted");
-        apartment.setPlaceholder(status);
-        apartment.getStyleClass().add("form-field");
+        apartment.setPlaceholder(Ui.empty(status));
+        apartment.getStyleClass().add("bm-input");
         apartment.setPromptText("Chọn căn hộ của người dùng");
         apartment.setConverter(new javafx.util.StringConverter<>() {
             @Override public String toString(Apartment value) {
@@ -404,7 +404,7 @@ final class AccountView extends VBox {
 
     private static void addRow(GridPane form, int row, String title, javafx.scene.Node field) {
         Label label = new Label(title);
-        label.getStyleClass().add("form-label");
+        label.getStyleClass().add("bm-field-label");
         label.setLabelFor(field);
         label.visibleProperty().bind(field.visibleProperty());
         label.managedProperty().bind(field.managedProperty());

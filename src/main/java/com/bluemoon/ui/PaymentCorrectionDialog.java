@@ -46,21 +46,21 @@ final class PaymentCorrectionDialog {
         pane.setPrefWidth(700);
         pane.getButtonTypes().add(close);
         if (user.role() == Role.ACCOUNTANT) pane.getButtonTypes().addFirst(record);
-        var table = new TableView<PaymentCorrection>();
+        var table = Ui.<PaymentCorrection>table();
         table.setPrefHeight(220);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Thao tác", value -> label(value.kind())));
         table.getColumns().add(column("Ngày hạch toán", value -> Ui.date(value.effectiveDate())));
-        table.getColumns().add(column("Thay đổi tiền thu", value -> Ui.money(value.cashDelta())));
-        table.getColumns().add(column("Thay đổi cấn trừ", value -> Ui.money(value.allocationDelta())));
+        table.getColumns().add(Ui.moneyColumn("Thay đổi tiền thu", value -> value.cashDelta()));
+        table.getColumns().add(Ui.moneyColumn("Thay đổi cấn trừ", value -> value.allocationDelta()));
         Label empty = Ui.label("", "muted");
-        table.setPlaceholder(empty);
-        Label audit = Ui.label("Lý do xử lý", "form-label");
+        table.setPlaceholder(Ui.empty(empty));
+        Label audit = Ui.label("Lý do xử lý", "bm-field-label");
         var recordedReason = new TextArea();
         recordedReason.setEditable(false);
         recordedReason.setWrapText(true);
         recordedReason.setPrefRowCount(3);
-        recordedReason.getStyleClass().add("form-field");
+        recordedReason.getStyleClass().add("bm-input");
         recordedReason.setPromptText("Chọn một lần xử lý để xem lý do.");
         audit.setLabelFor(recordedReason);
         table.getSelectionModel().selectedItemProperty().addListener((ignored, previous, row) -> {
@@ -121,7 +121,7 @@ final class PaymentCorrectionDialog {
         ComboBox<Kind> kind = new ComboBox<>();
         kind.getItems().setAll(Kind.REFUND, Kind.VOID, Kind.ADJUSTMENT);
         kind.setValue(Kind.REFUND);
-        kind.getStyleClass().add("form-field");
+        kind.getStyleClass().add("bm-input");
         kind.setConverter(new StringConverter<>() {
             @Override public String toString(Kind value) { return value == null ? "" : label(value); }
             @Override public Kind fromString(String value) { return null; }
@@ -129,9 +129,9 @@ final class PaymentCorrectionDialog {
         var amount = Ui.textField("Số nguyên VND");
         var date = new DatePicker(LocalDate.now());
         date.setEditable(false);
-        date.getStyleClass().add("form-field");
+        date.getStyleClass().add("bm-input");
         var reason = new TextArea();
-        reason.getStyleClass().add("form-field");
+        reason.getStyleClass().add("bm-input");
         reason.setPrefRowCount(3);
         reason.setWrapText(true);
         var hint = Ui.label("", "muted");
@@ -190,7 +190,7 @@ final class PaymentCorrectionDialog {
     }
 
     private static VBox field(String title, Node input) {
-        Label label = Ui.label(title, "form-label");
+        Label label = Ui.label(title, "bm-field-label");
         label.setLabelFor(input);
         return new VBox(4, label, input);
     }

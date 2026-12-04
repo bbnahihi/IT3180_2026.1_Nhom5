@@ -36,7 +36,7 @@ final class UtilityView extends VBox {
     private final AppServices services;
     private final AppUser user;
     private final TextField search = Ui.textField("Tìm căn hộ, nhà cung cấp hoặc mã đối chiếu");
-    private final TableView<UtilityBill> table = new TableView<>();
+    private final TableView<UtilityBill> table = Ui.table();
     private final Button exportCsv = Ui.button("Xuất CSV", false);
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
@@ -67,13 +67,13 @@ final class UtilityView extends VBox {
     }
 
     private void configureTable() {
-        table.setPlaceholder(tableStatus);
+        table.setPlaceholder(Ui.empty(tableStatus));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Kỳ", bill -> "%02d/%d".formatted(bill.month(), bill.year())));
         table.getColumns().add(column("Căn hộ", UtilityBill::apartmentCode));
         table.getColumns().add(column("Dịch vụ", bill -> typeName(bill.type())));
         table.getColumns().add(column("Nhà cung cấp", UtilityBill::provider));
-        table.getColumns().add(column("Số tiền", bill -> Ui.money(bill.amount())));
+        table.getColumns().add(Ui.moneyColumn("Số tiền", bill -> bill.amount()));
         table.getColumns().add(column("Mã đối chiếu", bill -> bill.reference() == null ? "—" : bill.reference()));
         table.getColumns().add(column("Trạng thái", bill -> bill.issued() ? "Đã phát hành" : "Chưa phát hành"));
         table.getColumns().add(Ui.actionColumn("Thao tác", bill -> {
@@ -164,7 +164,7 @@ final class UtilityView extends VBox {
             }
             @Override public Apartment fromString(String value) { return null; }
         });
-        apartment.getStyleClass().add("form-field");
+        apartment.getStyleClass().add("bm-input");
         ComboBox<UtilityType> type = new ComboBox<>();
         type.getItems().setAll(UtilityType.values());
         type.setValue(current == null ? UtilityType.ELECTRICITY : current.type());
@@ -172,7 +172,7 @@ final class UtilityView extends VBox {
             @Override public String toString(UtilityType value) { return value == null ? "" : typeName(value); }
             @Override public UtilityType fromString(String value) { return UtilityType.ELECTRICITY; }
         });
-        type.getStyleClass().add("form-field");
+        type.getStyleClass().add("bm-input");
         ComboBox<Integer> month = new ComboBox<>();
         month.getItems().setAll(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12);
         month.setValue(current == null ? LocalDate.now().getMonthValue() : current.month());
@@ -180,14 +180,14 @@ final class UtilityView extends VBox {
             @Override public String toString(Integer value) { return value == null ? "" : "%02d".formatted(value); }
             @Override public Integer fromString(String value) { return null; }
         });
-        month.getStyleClass().add("form-field");
+        month.getStyleClass().add("bm-input");
         Spinner<Integer> year = new Spinner<>();
         year.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(2000, 2200,
                 current == null ? LocalDate.now().getYear() : current.year()));
         year.setEditable(false);
-        year.getStyleClass().add("form-field");
-        HBox period = new HBox(8, Ui.label("Tháng", "form-label"), month,
-                Ui.label("Năm", "form-label"), year);
+        year.getStyleClass().add("bm-input");
+        HBox period = new HBox(8, Ui.label("Tháng", "bm-field-label"), month,
+                Ui.label("Năm", "bm-field-label"), year);
         TextField amount = Ui.textField("Ví dụ: 350000");
         TextField provider = Ui.textField("Tên đơn vị cung cấp");
         TextField reference = Ui.textField("Mã hóa đơn (không bắt buộc)");
@@ -267,7 +267,7 @@ final class UtilityView extends VBox {
 
     private static void addRow(GridPane grid, int row, String title, javafx.scene.Node field) {
         Label label = new Label(title);
-        label.getStyleClass().add("form-label");
+        label.getStyleClass().add("bm-field-label");
         label.setLabelFor(field);
         grid.add(label, 0, row);
         grid.add(field, 1, row);

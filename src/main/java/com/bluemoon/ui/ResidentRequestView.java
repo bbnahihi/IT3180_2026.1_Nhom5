@@ -38,7 +38,7 @@ final class ResidentRequestView extends VBox {
     private final AppUser user;
     private final TextField search = Ui.textField("Tìm căn hộ, người báo hoặc nội dung yêu cầu");
     private final ComboBox<RequestStatus> statusFilter = new ComboBox<>();
-    private final TableView<ResidentRequest> table = new TableView<>();
+    private final TableView<ResidentRequest> table = Ui.table();
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
     private final Label actionStatus = Ui.label("", "muted");
@@ -55,10 +55,10 @@ final class ResidentRequestView extends VBox {
             @Override public String toString(RequestStatus value) { return value == null ? "" : statusName(value); }
             @Override public RequestStatus fromString(String value) { return null; }
         });
-        statusFilter.getStyleClass().add("form-field");
+        statusFilter.getStyleClass().add("bm-input");
         statusFilter.setOnAction(event -> load());
         search.setOnAction(event -> load());
-        Button find = Ui.button("Tìm kiếm", true);
+        Button find = Ui.button("Tìm kiếm", false);
         find.setOnAction(event -> load());
         Button clear = Ui.button("Xóa lọc", false);
         clear.setOnAction(event -> {
@@ -85,7 +85,7 @@ final class ResidentRequestView extends VBox {
     }
 
     private void configureTable() {
-        table.setPlaceholder(tableStatus);
+        table.setPlaceholder(Ui.empty(tableStatus));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Tiếp nhận", request -> dateTime(request.createdAt())));
         table.getColumns().add(column("Căn hộ", ResidentRequest::apartmentCode));
@@ -165,13 +165,13 @@ final class ResidentRequestView extends VBox {
         description.setEditable(false);
         description.setWrapText(true);
         description.setPrefRowCount(3);
-        description.getStyleClass().add("form-field");
+        description.getStyleClass().add("bm-input");
         TextArea response = new TextArea(request.handlingNote() == null || request.handlingNote().isBlank()
                 ? "Ban quản trị chưa gửi phản hồi." : request.handlingNote());
         response.setEditable(false);
         response.setWrapText(true);
         response.setPrefRowCount(2);
-        response.getStyleClass().add("form-field");
+        response.getStyleClass().add("bm-input");
         GridPane form = new GridPane();
         form.setHgap(14);
         form.setVgap(12);
@@ -214,7 +214,7 @@ final class ResidentRequestView extends VBox {
             }
             @Override public Apartment fromString(String value) { return null; }
         });
-        apartment.getStyleClass().add("form-field");
+        apartment.getStyleClass().add("bm-input");
         apartment.setDisable(resident || current != null);
         TextField reporter = Ui.textField("Tên cư dân hoặc người liên hệ");
         if (resident) reporter.setText(user.displayName());
@@ -224,25 +224,25 @@ final class ResidentRequestView extends VBox {
             @Override public String toString(RequestCategory value) { return value == null ? "" : categoryName(value); }
             @Override public RequestCategory fromString(String value) { return null; }
         });
-        category.getStyleClass().add("form-field");
+        category.getStyleClass().add("bm-input");
         TextField subject = Ui.textField("Tóm tắt yêu cầu");
         TextArea description = new TextArea();
         description.setPromptText("Mô tả chi tiết vấn đề cư dân gặp phải");
         description.setWrapText(true);
         description.setPrefRowCount(3);
-        description.getStyleClass().add("form-field");
+        description.getStyleClass().add("bm-input");
         ComboBox<RequestStatus> status = new ComboBox<>();
         status.getItems().setAll(RequestStatus.values());
         status.setConverter(new javafx.util.StringConverter<>() {
             @Override public String toString(RequestStatus value) { return value == null ? "" : statusName(value); }
             @Override public RequestStatus fromString(String value) { return null; }
         });
-        status.getStyleClass().add("form-field");
+        status.getStyleClass().add("bm-input");
         TextArea handlingNote = new TextArea();
         handlingNote.setPromptText("Phản hồi hiển thị cho cư dân của căn hộ này");
         handlingNote.setWrapText(true);
         handlingNote.setPrefRowCount(2);
-        handlingNote.getStyleClass().add("form-field");
+        handlingNote.getStyleClass().add("bm-input");
         if (current == null) {
             category.setValue(RequestCategory.MAINTENANCE);
             status.setValue(RequestStatus.RECEIVED);
@@ -323,7 +323,7 @@ final class ResidentRequestView extends VBox {
 
     private static void addRow(GridPane grid, int row, String title, javafx.scene.Node field) {
         Label label = new Label(title);
-        label.getStyleClass().add("form-label");
+        label.getStyleClass().add("bm-field-label");
         label.setLabelFor(field);
         grid.add(label, 0, row);
         grid.add(field, 1, row);

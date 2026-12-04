@@ -29,7 +29,7 @@ import java.util.function.Function;
 final class FeeView extends VBox {
     private final AppServices services;
     private final AppUser user;
-    private final TableView<FeeType> table = new TableView<>();
+    private final TableView<FeeType> table = Ui.table();
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
     private final Label actionStatus = Ui.label("", "muted");
@@ -56,7 +56,7 @@ final class FeeView extends VBox {
     }
 
     private void configureTable() {
-        table.setPlaceholder(tableStatus);
+        table.setPlaceholder(Ui.empty(tableStatus));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Tên khoản thu", FeeType::name));
         table.getColumns().add(column("Mã", FeeType::code));
@@ -120,9 +120,9 @@ final class FeeView extends VBox {
             @Override public String toString(Boolean value) { return Boolean.TRUE.equals(value) ? "Bắt buộc" : "Đóng góp tự nguyện"; }
             @Override public Boolean fromString(String value) { return true; }
         });
-        required.getStyleClass().add("form-field");
+        required.getStyleClass().add("bm-input");
         var effective = new DatePicker(LocalDate.now());
-        effective.getStyleClass().add("form-field");
+        effective.getStyleClass().add("bm-input");
         Label basisLabel = formLabel("Cách tính");
         Label priceLabel = formLabel("Đơn giá");
         Label effectiveLabel = formLabel("Hiệu lực từ");
@@ -191,7 +191,7 @@ final class FeeView extends VBox {
         dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
         var price = Ui.textField("Ví dụ: 3500");
         var effective = new DatePicker(LocalDate.now());
-        effective.getStyleClass().add("form-field");
+        effective.getStyleClass().add("bm-input");
         GridPane form = form();
         addRow(form, 0, "Đơn giá mới", price);
         addRow(form, 1, "Hiệu lực từ", effective);
@@ -254,7 +254,7 @@ final class FeeView extends VBox {
             }
             @Override public CalculationBasis fromString(String value) { return CalculationBasis.PER_M2; }
         });
-        basis.getStyleClass().add("form-field");
+        basis.getStyleClass().add("bm-input");
         return basis;
     }
 
@@ -279,7 +279,7 @@ final class FeeView extends VBox {
 
     private static Label formLabel(String title) {
         Label label = new Label(title);
-        label.getStyleClass().add("form-label");
+        label.getStyleClass().add("bm-field-label");
         return label;
     }
 

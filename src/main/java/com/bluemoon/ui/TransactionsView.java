@@ -29,7 +29,7 @@ final class TransactionsView extends VBox {
     private final AppServices services;
     private final AppUser user;
     private final javafx.scene.control.TextField search = Ui.textField("Tìm phiếu thu hoặc giao dịch");
-    private final TableView<PaymentRecord> table = new TableView<>();
+    private final TableView<PaymentRecord> table = Ui.table();
     private final javafx.scene.control.Button exportCsv = Ui.button("Xuất CSV", false);
     private final BooleanProperty loading = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("Chưa có giao dịch phù hợp.", "muted");
@@ -45,7 +45,7 @@ final class TransactionsView extends VBox {
         search.setOnAction(event -> load());
         exportCsv.setDisable(true);
         exportCsv.setOnAction(event -> exportVisibleRows());
-        table.setPlaceholder(tableStatus);
+        table.setPlaceholder(Ui.empty(tableStatus));
         table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         var selection = table.getSelectionModel().getSelectedItems();
         var selectedCount = Bindings.size(selection);
@@ -113,9 +113,9 @@ final class TransactionsView extends VBox {
         table.getColumns().add(column("Người nộp", PaymentRecord::payerName));
         table.getColumns().add(column("Khoản thu", PaymentRecord::feeName));
         table.getColumns().add(column("Kỳ", PaymentRecord::period));
-        table.getColumns().add(column("Số tiền nhận", payment -> Ui.money(payment.amount())));
-        table.getColumns().add(column("Đã cấn trừ", payment -> Ui.money(payment.appliedAmount())));
-        table.getColumns().add(column("Nộp dư", payment -> Ui.money(payment.amount().subtract(payment.appliedAmount()))));
+        table.getColumns().add(Ui.moneyColumn("Số tiền nhận", payment -> payment.amount()));
+        table.getColumns().add(Ui.moneyColumn("Đã cấn trừ", payment -> payment.appliedAmount()));
+        table.getColumns().add(Ui.moneyColumn("Nộp dư", payment -> payment.amount().subtract(payment.appliedAmount())));
         table.getColumns().add(column("Hình thức", payment -> payment.method() == PaymentMethod.CASH ? "Tiền mặt" : "Chuyển khoản"));
         table.getColumns().add(column("Mã giao dịch", payment -> empty(payment.reference())));
         table.getColumns().add(column("Ghi chú", payment -> empty(payment.note())));

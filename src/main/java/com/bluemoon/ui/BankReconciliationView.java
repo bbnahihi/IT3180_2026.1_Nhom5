@@ -36,14 +36,14 @@ import java.util.function.Function;
 final class BankReconciliationView extends VBox {
     private final AppServices services;
     private final AppUser user;
-    private final TableView<BankTransaction> table = new TableView<>();
+    private final TableView<BankTransaction> table = Ui.table();
     private final CheckBox pendingOnly = new CheckBox("Chỉ hiện giao dịch chờ xử lý");
     private final Label status = Ui.label("", "muted");
     private List<BankTransaction> rows = List.of();
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label varianceNotes = Ui.label("", "muted");
     private final Label varianceDifference = Ui.label("", "section-title");
-    private final TableView<BankVariance.Item> exceptions = new TableView<>();
+    private final TableView<BankVariance.Item> exceptions = Ui.table();
 
     BankReconciliationView(AppServices services, AppUser user) {
         this.services = services;
@@ -69,11 +69,11 @@ final class BankReconciliationView extends VBox {
         statements.setPadding(new Insets(14, 0, 0, 0));
         VBox.setVgrow(table, Priority.ALWAYS);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.setPlaceholder(new Label("Không có giao dịch trong danh sách này."));
+        table.setPlaceholder(Ui.empty("Không có giao dịch trong danh sách này."));
         table.getColumns().add(column("Ngày giao dịch", row -> Ui.date(row.input().date()), 98));
         table.getColumns().add(column("Mã giao dịch", row -> row.input().reference(), 110));
         table.getColumns().add(column("Người chuyển", row -> row.input().payer(), 105));
-        table.getColumns().add(column("Số tiền", row -> Ui.money(row.input().amount()), 92));
+        table.getColumns().add(Ui.moneyColumn("Số tiền", row -> row.input().amount()));
         table.getColumns().add(column("Nội dung", row -> row.input().description(), 115));
         table.getColumns().add(column("Đối chiếu", row -> row.paymentId() == null ? "Chờ xử lý"
                 : "BM" + row.chargeId() + " · Phiếu #" + row.paymentId(), 135));
@@ -90,7 +90,7 @@ final class BankReconciliationView extends VBox {
 
     private VBox variancePanel() {
         var month = new ComboBox<YearMonth>();
-        month.getStyleClass().add("form-field");
+        month.getStyleClass().add("bm-input");
         YearMonth currentMonth = YearMonth.now();
         for (YearMonth option = currentMonth; option.getYear() >= 1970; option = option.minusMonths(1)) {
             month.getItems().add(option);
@@ -127,7 +127,7 @@ final class BankReconciliationView extends VBox {
         exceptions.getColumns().add(column("Mã tham chiếu", item -> item.reference() == null || item.reference().isBlank()
                 ? "—" : item.reference(), 125));
         exceptions.getColumns().add(column("Ngày", item -> Ui.date(item.date()), 86));
-        exceptions.getColumns().add(column("Số tiền", item -> Ui.money(item.amount()), 96));
+        exceptions.getColumns().add(Ui.moneyColumn("Số tiền", BankVariance.Item::amount));
         exceptions.getColumns().add(column("Tình trạng", item -> switch (item.source()) {
             case STATEMENT -> item.linkedReceiptId() == null ? "Chưa ghép khoản thu"
                     : "Kiểm tra phiếu #" + item.linkedReceiptId() + " đã ghép";
@@ -145,7 +145,7 @@ final class BankReconciliationView extends VBox {
         if (month == null) return;
         clearVariance();
         varianceDifference.setText("Đang kiểm tra chênh lệch…");
-        exceptions.setPlaceholder(new Label("Đang tải giao dịch…"));
+        exceptions.setPlaceholder(Ui.empty("Đang tải giao dịch…"));
         busy.set(true);
         Ui.runInBackground(() -> services.bankReconciliation().variance(user, month), result -> {
             showVariance(result);
@@ -154,7 +154,7 @@ final class BankReconciliationView extends VBox {
             varianceDifference.setText("Không kiểm tra được chênh lệch.");
             varianceNotes.setText(error instanceof IllegalArgumentException || error instanceof SecurityException
                     ? error.getMessage() : "Hãy bấm Kiểm tra chênh lệch để thử lại.");
-            exceptions.setPlaceholder(new Label("Chưa tải được giao dịch cần kiểm tra."));
+            exceptions.setPlaceholder(Ui.empty("Chưa tải được giao dịch cần kiểm tra."));
             busy.set(false);
         });
     }
@@ -163,7 +163,7 @@ final class BankReconciliationView extends VBox {
         varianceDifference.setText("Chọn tháng rồi bấm Kiểm tra chênh lệch.");
         varianceNotes.setText("");
         exceptions.getItems().clear();
-        exceptions.setPlaceholder(new Label("Chưa có kết quả."));
+        exceptions.setPlaceholder(Ui.empty("Chưa có kết quả."));
     }
 
     private void showVariance(BankVariance result) {
@@ -171,7 +171,7 @@ final class BankReconciliationView extends VBox {
         varianceNotes.setText(result.importedCount() + " giao dịch sao kê đã nhập · " + Ui.money(result.importedTotal())
                 + "\n" + result.recognizedCount() + " khoản chuyển khoản đã ghi nhận · " + Ui.money(result.recognizedTotal()));
         exceptions.getItems().setAll(result.exceptions());
-        exceptions.setPlaceholder(new Label("Không có giao dịch cần kiểm tra trong dữ liệu của tháng."));
+        exceptions.setPlaceholder(Ui.empty("Không có giao dịch cần kiểm tra trong dữ liệu của tháng."));
         if (result.difference().isEmpty()) {
             varianceDifference.setText(month + " · Chưa có dòng sao kê để so sánh");
             return;
@@ -237,15 +237,16 @@ final class BankReconciliationView extends VBox {
         var search = Ui.textField("Tìm theo căn hộ, khoản thu, kỳ hoặc mã BM");
         search.setAccessibleText(search.getPromptText());
         var candidates = new FilteredList<>(FXCollections.observableArrayList(charges));
-        var options = new TableView<>(candidates);
+        var options = Ui.<ChargeSummary>table();
+        options.setItems(candidates);
         options.setPrefHeight(265);
-        options.setPlaceholder(new Label("Không có khoản phải thu phù hợp."));
+        options.setPlaceholder(Ui.empty("Không có khoản phải thu phù hợp."));
         options.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         options.getColumns().add(column("Mã", charge -> PaymentQr.reference(charge.id()), 70));
         options.getColumns().add(column("Căn hộ", ChargeSummary::apartmentCode, 75));
         options.getColumns().add(column("Khoản thu", ChargeSummary::feeName, 135));
         options.getColumns().add(column("Kỳ", ChargeSummary::period, 80));
-        options.getColumns().add(column("Còn nợ", charge -> Ui.money(charge.balance()), 95));
+        options.getColumns().add(Ui.moneyColumn("Còn nợ", ChargeSummary::balance));
         search.textProperty().addListener((event, before, term) -> {
             String key = term.strip().toLowerCase(Locale.ROOT);
             options.getSelectionModel().clearSelection();

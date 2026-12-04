@@ -41,10 +41,10 @@ final class ResidentNoticeView extends VBox {
     private final AppUser user;
     private final VBox content = new VBox(12);
     private final Label feedback = Ui.label("", "muted");
-    private final TableView<ResidentNotice> history = new TableView<>();
+    private final TableView<ResidentNotice> history = Ui.table();
     private final ComboBox<BillingPeriod> periods = new ComboBox<>();
     private final ComboBox<String> kinds = new ComboBox<>();
-    private final TableView<Target> targets = new TableView<>();
+    private final TableView<Target> targets = Ui.table();
     private final CheckBox scheduleEnabled = new CheckBox("Bật nhắc nợ định kỳ");
     private final Spinner<Integer> days = new Spinner<>(1, 30, 7);
     private final Label scheduleStatus = Ui.label("", "muted");
@@ -86,21 +86,21 @@ final class ResidentNoticeView extends VBox {
     private Node composerPane() {
         periods.setPromptText("Chọn kỳ thu");
         periods.setAccessibleText("Kỳ thu");
-        periods.getStyleClass().add("form-field");
+        periods.getStyleClass().add("bm-input");
         periods.setCellFactory(ignored -> periodCell());
         periods.setButtonCell(periodCell());
         kinds.getItems().addAll("Thông báo kỳ thu", "Nhắc nợ quá hạn");
         kinds.getSelectionModel().selectFirst();
         kinds.setAccessibleText("Loại thông báo");
-        kinds.getStyleClass().add("form-field");
+        kinds.getStyleClass().add("bm-input");
         periods.setOnAction(event -> targets.getItems().clear());
         kinds.setOnAction(event -> targets.getItems().clear());
         targets.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         targets.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        targets.setPlaceholder(new Label("Không có căn hộ phù hợp. Hãy kiểm tra kỳ thu hoặc loại thông báo."));
+        targets.setPlaceholder(Ui.empty("Không có căn hộ phù hợp. Hãy kiểm tra kỳ thu hoặc loại thông báo."));
         targets.getColumns().add(column("Căn hộ", Target::apartmentCode));
         targets.getColumns().add(column("Người liên hệ", Target::householdName));
-        targets.getColumns().add(column("Số tiền thông báo", target -> Ui.money(target.amount())));
+        targets.getColumns().add(Ui.moneyColumn("Số tiền thông báo", target -> target.amount()));
         var load = Ui.button("Tải danh sách", false);
         load.disableProperty().bind(periods.valueProperty().isNull());
         load.setOnAction(event -> loadTargets(""));
@@ -148,7 +148,7 @@ final class ResidentNoticeView extends VBox {
         var refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> loadHistory(""));
         history.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        history.setPlaceholder(new Label("Chưa có thông báo."));
+        history.setPlaceholder(Ui.empty("Chưa có thông báo."));
         if (staff) history.getColumns().add(column("Căn hộ", ResidentNotice::apartmentCode));
         history.getColumns().add(column("Thông báo", notice -> switch (notice.kind()) {
             case FEE_NOTICE -> "Thông báo kỳ thu";
@@ -156,7 +156,7 @@ final class ResidentNoticeView extends VBox {
             case PAYMENT_RECEIVED -> "Đã nhận tiền · PT-" + notice.paymentId();
         }));
         history.getColumns().add(column("Kỳ thu", ResidentNotice::period));
-        history.getColumns().add(column("Số tiền lúc gửi", notice -> Ui.money(notice.amount())));
+        history.getColumns().add(Ui.moneyColumn("Số tiền lúc gửi", notice -> notice.amount()));
         history.getColumns().add(column("Hạn nộp", notice -> notice.paymentId() == null ? Ui.date(notice.dueOn()) : "—"));
         history.getColumns().add(column("Thời điểm gửi", notice -> SENT_AT.format(notice.sentAt())));
         if (staff) history.getColumns().add(column("Người gửi", notice -> notice.sender() == null ? "Lịch nhắc tự động" : notice.sender()));

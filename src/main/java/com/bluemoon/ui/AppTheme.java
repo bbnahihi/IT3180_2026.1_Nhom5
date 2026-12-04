@@ -85,6 +85,16 @@ final class AppTheme {
     private void styleDialog(Window window) {
         if (window.getScene() == null || !(window.getScene().getRoot() instanceof DialogPane pane)) return;
         styleRoot(pane);
+        boolean primaryAssigned = false;
+        for (var type : pane.getButtonTypes()) {
+            if (pane.lookupButton(type) instanceof Button button) {
+                if (!button.getStyleClass().contains("bm-btn")) {
+                    boolean primary = type.getButtonData().isDefaultButton() && !primaryAssigned;
+                    button.getStyleClass().addAll("bm-btn", primary ? "bm-primary" : "bm-secondary");
+                }
+                primaryAssigned |= button.getStyleClass().contains("bm-primary");
+            }
+        }
         for (String stylesheet : STYLESHEETS) {
             if (!pane.getStylesheets().contains(stylesheet)) pane.getStylesheets().add(stylesheet);
         }

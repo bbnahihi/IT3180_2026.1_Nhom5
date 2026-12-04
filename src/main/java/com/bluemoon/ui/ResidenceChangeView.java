@@ -32,7 +32,7 @@ final class ResidenceChangeView extends VBox {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private final AppServices services;
     private final AppUser user;
-    private final TableView<ResidenceChange> table = new TableView<>();
+    private final TableView<ResidenceChange> table = Ui.table();
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
     private final Label actionStatus = Ui.label("", "muted");
@@ -60,7 +60,7 @@ final class ResidenceChangeView extends VBox {
     }
 
     private void configureTable() {
-        table.setPlaceholder(tableStatus);
+        table.setPlaceholder(Ui.empty(tableStatus));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Nhân khẩu", ResidenceChange::residentName));
         table.getColumns().add(column("Căn hộ", ResidenceChange::apartmentCode));
@@ -126,7 +126,7 @@ final class ResidenceChangeView extends VBox {
             @Override public ResidentDirectoryEntry fromString(String value) { return null; }
         });
         resident.setValue(entries.getFirst());
-        resident.getStyleClass().add("form-field");
+        resident.getStyleClass().add("bm-input");
         ComboBox<ResidenceStatus> status = new ComboBox<>();
         status.getItems().setAll(ResidenceStatus.values());
         status.setConverter(new javafx.util.StringConverter<>() {
@@ -134,16 +134,16 @@ final class ResidenceChangeView extends VBox {
             @Override public ResidenceStatus fromString(String value) { return null; }
         });
         status.setValue(ResidenceStatus.TEMPORARY_RESIDENCE);
-        status.getStyleClass().add("form-field");
+        status.getStyleClass().add("bm-input");
         DatePicker start = new DatePicker(LocalDate.now());
-        start.getStyleClass().add("form-field");
+        start.getStyleClass().add("bm-input");
         DatePicker end = new DatePicker();
-        end.getStyleClass().add("form-field");
+        end.getStyleClass().add("bm-input");
         TextArea reason = new TextArea();
         reason.setPromptText("Ví dụ: đi công tác, chuyển đến tạm thời...");
         reason.setWrapText(true);
         reason.setPrefRowCount(3);
-        reason.getStyleClass().add("form-field");
+        reason.getStyleClass().add("bm-input");
         GridPane form = new GridPane();
         form.setHgap(14); form.setVgap(12); form.setPadding(new Insets(8, 0, 4, 0));
         addRow(form, 0, "Nhân khẩu", resident); addRow(form, 1, "Trạng thái", status);
@@ -190,7 +190,7 @@ final class ResidenceChangeView extends VBox {
     }
 
     private static void addRow(GridPane form, int row, String title, javafx.scene.Node field) {
-        Label label = new Label(title); label.getStyleClass().add("form-label"); label.setLabelFor(field);
+        Label label = new Label(title); label.getStyleClass().add("bm-field-label"); label.setLabelFor(field);
         form.add(label, 0, row); form.add(field, 1, row); GridPane.setHgrow(field, Priority.ALWAYS);
     }
 

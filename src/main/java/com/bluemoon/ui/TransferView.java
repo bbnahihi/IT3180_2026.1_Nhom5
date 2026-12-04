@@ -36,7 +36,7 @@ import java.util.function.Function;
 final class TransferView extends VBox {
     private final TransferService service;
     private final AppUser user;
-    private final TableView<TransferSubmission> table = new TableView<>();
+    private final TableView<TransferSubmission> table = Ui.table();
     private final ComboBox<String> statusFilter = new ComboBox<>();
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
@@ -53,7 +53,7 @@ final class TransferView extends VBox {
         refresh.setOnAction(event -> load());
         refresh.disableProperty().bind(loading);
         statusFilter.getItems().setAll("Tất cả", label(Status.PENDING), label(Status.CONFIRMED), label(Status.REJECTED));
-        statusFilter.getStyleClass().add("form-field");
+        statusFilter.getStyleClass().add("bm-input");
         statusFilter.setAccessibleText("Lọc theo trạng thái");
         statusFilter.setValue(canReview ? label(Status.PENDING) : "Tất cả");
         statusFilter.setOnAction(event -> applyFilter());
@@ -62,21 +62,21 @@ final class TransferView extends VBox {
                                 : "Báo chuyển khoản từ bảng kê phải thu. Công nợ cập nhật sau khi kế toán xác nhận."),
                 Ui.toolbar(statusFilter, refresh), table);
         VBox.setVgrow(table, Priority.ALWAYS);
-        table.setPlaceholder(tableStatus);
+        table.setPlaceholder(Ui.empty(tableStatus));
         table.setSelectionModel(null);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Căn hộ", TransferSubmission::apartmentCode));
         table.getColumns().add(column("Khoản thu", row -> row.feeName() + " · " + row.period()));
         table.getColumns().add(column("Người chuyển", TransferSubmission::payerName));
         table.getColumns().add(column("Ngày chuyển", row -> Ui.date(row.transferredOn())));
-        table.getColumns().add(column("Số tiền", row -> Ui.money(row.amount())));
+        table.getColumns().add(Ui.moneyColumn("Số tiền", row -> row.amount()));
         table.getColumns().add(column("Mã giao dịch", TransferSubmission::reference));
         table.getColumns().add(column("Trạng thái", row -> label(row.status())));
         table.getColumns().add(column("Lý do từ chối", row -> row.reviewNote() == null ? "" : row.reviewNote()));
         if (canReview) {
             var review = Ui.<TransferSubmission>actionColumn("Thao tác", row -> {
                 if (row.status() != Status.PENDING) return new Label(row.paymentId() == null ? "" : "Phiếu #" + row.paymentId());
-                Button button = Ui.button("Đối chiếu", true);
+                Button button = Ui.button("Đối chiếu", false);
                 button.setOnAction(event -> review(row));
                 return button;
             });
@@ -100,7 +100,7 @@ final class TransferView extends VBox {
         DatePicker date = new DatePicker(LocalDate.now());
         date.setEditable(false);
         date.setAccessibleText("Ngày chuyển khoản");
-        var dateLabel = Ui.label("Ngày chuyển", "form-label");
+        var dateLabel = Ui.label("Ngày chuyển", "bm-field-label");
         dateLabel.setLabelFor(date);
         Label error = Ui.label("", "inline-error");
         error.setWrapText(true);
@@ -225,7 +225,7 @@ final class TransferView extends VBox {
     }
 
     private static VBox field(String name, TextInputControl input) {
-        var label = Ui.label(name, "form-label");
+        var label = Ui.label(name, "bm-field-label");
         label.setLabelFor(input);
         return new VBox(4, label, input);
     }

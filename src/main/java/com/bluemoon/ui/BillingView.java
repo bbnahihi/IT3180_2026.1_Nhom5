@@ -28,7 +28,7 @@ final class BillingView extends VBox {
     private final AppServices services;
     private final AppUser user;
     private final LongConsumer viewCharges;
-    private final TableView<BillingPeriod> table = new TableView<>();
+    private final TableView<BillingPeriod> table = Ui.table();
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
     private final Label status = Ui.label("", "muted");
 
@@ -52,13 +52,13 @@ final class BillingView extends VBox {
     }
 
     private void configureTable() {
-        table.setPlaceholder(status);
+        table.setPlaceholder(Ui.empty(status));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Kỳ thu", BillingPeriod::label));
         table.getColumns().add(column("Ngày phát hành", period -> Ui.date(period.issueDate())));
         table.getColumns().add(column("Hạn nộp", period -> Ui.date(period.dueDate())));
         table.getColumns().add(column("Số khoản", period -> Integer.toString(period.chargeCount())));
-        table.getColumns().add(column("Tổng phải thu", period -> Ui.money(period.totalAmount())));
+        table.getColumns().add(Ui.moneyColumn("Tổng phải thu", period -> period.totalAmount()));
         table.getColumns().add(Ui.actionColumn("Thao tác", period -> {
             Button details = Ui.button("Bảng kê", false);
             details.setOnAction(event -> viewCharges.accept(period.id()));
@@ -139,7 +139,7 @@ final class BillingView extends VBox {
 
     private static void addRow(GridPane grid, int row, String title, javafx.scene.Node field) {
         Label label = new Label(title);
-        label.getStyleClass().add("form-label");
+        label.getStyleClass().add("bm-field-label");
         label.setLabelFor(field);
         grid.add(label, 0, row);
         grid.add(field, 1, row);

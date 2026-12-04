@@ -31,7 +31,7 @@ final class ApartmentView extends VBox {
     private final AppServices services;
     private final AppUser user;
     private final javafx.scene.control.TextField search = Ui.textField("Tìm căn hộ, hộ khẩu, cư dân hoặc tầng");
-    private final TableView<Apartment> table = new TableView<>();
+    private final TableView<Apartment> table = Ui.table();
     private final Label tableStatus = Ui.label("", "muted");
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
 
@@ -45,7 +45,7 @@ final class ApartmentView extends VBox {
         add.setVisible(user.role() == Role.ADMIN);
         add.setManaged(user.role() == Role.ADMIN);
         add.setOnAction(event -> edit(null));
-        var find = Ui.button("Tìm kiếm", true);
+        var find = Ui.button("Tìm kiếm", user.role() != Role.ADMIN);
         find.setOnAction(event -> load());
         search.setOnAction(event -> load());
         var refresh = Ui.button("Xóa lọc", false);
@@ -62,7 +62,7 @@ final class ApartmentView extends VBox {
     }
 
     private void configureTable() {
-        table.setPlaceholder(tableStatus);
+        table.setPlaceholder(Ui.empty(tableStatus));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Mã căn", Apartment::code));
         table.getColumns().add(column("Tầng", apartment -> apartment.floor() == 0 ? "Chưa xác định" : Integer.toString(apartment.floor())));
@@ -116,10 +116,10 @@ final class ApartmentView extends VBox {
         var household = Ui.textField("Tên người liên hệ");
         var phone = Ui.textField("Số điện thoại");
         var moveInDate = new DatePicker(LocalDate.now());
-        moveInDate.getStyleClass().add("form-field");
+        moveInDate.getStyleClass().add("bm-input");
         var householdMoveInDate = new DatePicker();
         householdMoveInDate.setPromptText("Bỏ trống nếu chưa xác nhận");
-        householdMoveInDate.getStyleClass().add("form-field");
+        householdMoveInDate.getStyleClass().add("bm-input");
         var occupancy = new ComboBox<OccupancyStatus>();
         occupancy.getItems().setAll(OccupancyStatus.values());
         occupancy.setValue(OccupancyStatus.OCCUPIED);
@@ -127,7 +127,7 @@ final class ApartmentView extends VBox {
             @Override public String toString(OccupancyStatus value) { return statusName(value); }
             @Override public OccupancyStatus fromString(String value) { return OccupancyStatus.OCCUPIED; }
         });
-        occupancy.getStyleClass().add("form-field");
+        occupancy.getStyleClass().add("bm-input");
         var active = new CheckBox("Tính phí cho các kỳ mới");
         active.setSelected(true);
         if (current != null) {
@@ -197,7 +197,7 @@ final class ApartmentView extends VBox {
 
     private static void addRow(GridPane grid, int row, String title, javafx.scene.Node field) {
         Label label = new Label(title);
-        label.getStyleClass().add("form-label");
+        label.getStyleClass().add("bm-field-label");
         label.setLabelFor(field);
         grid.add(label, 0, row);
         grid.add(field, 1, row);
