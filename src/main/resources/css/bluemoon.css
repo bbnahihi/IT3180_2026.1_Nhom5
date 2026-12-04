@@ -331,6 +331,7 @@
     -fx-graphic-text-gap: 6;  /* graphic: new Circle(3) — its fill follows the text via .bm-pill-dot below */
 }
 .bm-pill .bm-pill-dot { -fx-fill: -bm-ink-muted; }
+.bm-pill.neutral { -fx-background-color: -bm-surface-sunken; -fx-text-fill: -bm-ink-muted; }
 .bm-pill.paid,    .bm-pill.success { -fx-background-color: -bm-success-bg; -fx-text-fill: -bm-success; }
 .bm-pill.partial, .bm-pill.warning { -fx-background-color: -bm-warning-bg; -fx-text-fill: -bm-warning; }
 .bm-pill.unpaid,  .bm-pill.danger  { -fx-background-color: -bm-danger-bg;  -fx-text-fill: -bm-danger; }
@@ -400,12 +401,13 @@
    11. Data table (TableView) — the most important component
    ========================================================================= */
 .table-view.bm-table {
-    -fx-background-color: -bm-surface; -fx-background-insets: 0; -fx-padding: 0;
+    -fx-background-color: -bm-border, -bm-surface; -fx-background-insets: 0, 1;
+    -fx-background-radius: 16, 15; -fx-padding: 1 1 8 1;
     -fx-border-color: transparent; -fx-table-cell-border-color: transparent;
-    -fx-fixed-cell-size: 44;
 }
-.bm-resident .table-view.bm-table { -fx-fixed-cell-size: 46; }
-.table-view.bm-table:focused { -fx-background-color: -bm-surface; -fx-background-insets: 0; }
+.table-view.bm-table .table-row-cell { -fx-cell-size: 44; }
+.bm-resident .table-view.bm-table .table-row-cell { -fx-cell-size: 50; }
+.table-view.bm-table:focused { -fx-background-color: -bm-blue-600, -bm-surface; }
 .table-view.bm-table .column-header-background { -fx-background-color: -bm-border, -bm-surface-sunken; -fx-background-insets: 0, 1 0 1 0; }
 .table-view.bm-table .column-header, .table-view.bm-table .filler { -fx-background-color: transparent; -fx-border-color: transparent; -fx-pref-height: 40; -fx-padding: 0 12 0 12; }
 .table-view.bm-table .column-header .label { -fx-font-family: "Be Vietnam Pro Medium"; -fx-font-size: 13px; -fx-text-fill: -bm-ink-muted; -fx-alignment: center-left; }
@@ -422,7 +424,18 @@
 .table-view.bm-table .table-row-cell:selected .table-cell { -fx-text-fill: -bm-ink; }
 /* Money column: column.getStyleClass().add("money") — cells inherit the column's style class */
 .table-view.bm-table .table-cell.money { -fx-alignment: center-right; -fx-font-family: "IBM Plex Sans Medm"; }
-.table-view.bm-table .table-cell.money.debt { -fx-text-fill: -bm-danger; }
+.table-view.bm-table .table-cell.money:debt { -fx-text-fill: -bm-danger; }
+.table-view.bm-table.bm-table-embedded { -fx-background-radius: 0; -fx-padding: 0 1; }
+.table-view.bm-table.bm-table-embedded .column-header-background { -fx-background-radius: 0; }
+.bm-table-identity { -fx-font-family: "Be Vietnam Pro Medium"; }
+.bm-table-detail { -fx-font-size: 12px; -fx-text-fill: -bm-ink-muted; }
+.menu-button.bm-row-menu { -fx-background-color: transparent; -fx-background-radius: 10; -fx-padding: 0; }
+.menu-button.bm-row-menu:hover, .menu-button.bm-row-menu:showing { -fx-background-color: -bm-surface-sunken; }
+.menu-button.bm-row-menu:focused { -fx-border-color: -bm-blue-600; -fx-border-radius: 10; }
+.menu-button.bm-row-menu > .arrow-button { -fx-padding: 0; }
+.menu-button.bm-row-menu > .arrow-button > .arrow { -fx-padding: 0; -fx-background-color: transparent; }
+.menu-button.bm-row-menu > .label { -fx-padding: 6 12; }
+.bm-row-menu .ikonli-font-icon { -fx-icon-size: 18; -fx-icon-color: -bm-ink-muted; }
 .table-view.bm-table .placeholder .label { -fx-text-fill: -bm-ink-muted; }
 .bm-table-total { -fx-background-color: -bm-canvas; -fx-pref-height: 44; -fx-padding: 0 16 0 16; -fx-alignment: center-left; } /* HBox under the table */
 .bm-table-total .label { -fx-font-family: "Be Vietnam Pro SemiBold"; }
@@ -449,7 +462,7 @@
 .scroll-pane, .scroll-pane > .viewport { -fx-background-color: transparent; }
 
 /* Empty state (VBox, center) */
-.bm-empty { -fx-alignment: center; -fx-spacing: 8; -fx-padding: 40 24 40 24; }
+.bm-empty { -fx-alignment: center; -fx-spacing: 8; -fx-padding: 12 16; }
 .bm-empty-art { -fx-background-color: -bm-blue-50; -fx-background-radius: 999; -fx-pref-width: 64; -fx-pref-height: 64; -fx-max-width: 64; -fx-max-height: 64; -fx-alignment: center; }
 .bm-empty-art .ikonli-font-icon { -fx-icon-color: -bm-blue-600; -fx-icon-size: 26; }
 
@@ -468,11 +481,14 @@
     -fx-background-color: -bm-border-strong, -bm-surface;
     -fx-background-insets: 0, 1; -fx-background-radius: 10, 9;
     -fx-pref-height: 36; -fx-padding: 0 12 0 12;
-    -fx-font-size: 14px; -fx-text-fill: -bm-ink; -fx-prompt-text-fill: -bm-ink-subtle;
+    -fx-border-color: transparent;
+    -fx-font-size: 14px; -fx-text-fill: -bm-ink; -fx-prompt-text-fill: -bm-ink-muted;
     -fx-highlight-fill: -bm-blue-100; -fx-highlight-text-fill: -bm-ink;
 }
 .text-area.bm-input { -fx-padding: 4; -fx-pref-height: 80; }
-.text-area.bm-input .content { -fx-background-color: transparent; }
+.text-area.bm-input .content, .date-picker.bm-input > .text-field { -fx-background-color: transparent; }
+.bm-resident .text-area.bm-input { -fx-pref-height: 80; }
+.date-picker.bm-input > .text-field { -fx-padding: 0; }
 .text-field.bm-input:hover, .password-field.bm-input:hover, .combo-box-base.bm-input:hover { -fx-background-color: -bm-ink-muted, -bm-surface; }
 .text-field.bm-input:focused, .password-field.bm-input:focused, .text-area.bm-input:focused,
 .combo-box-base.bm-input:focused, .date-picker.bm-input:focused {
