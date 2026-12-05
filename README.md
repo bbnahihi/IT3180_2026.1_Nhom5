@@ -1,6 +1,6 @@
 # BlueMoon
 
-Ứng dụng desktop quản lý căn hộ, cư dân và thu phí chung cư cho ban quản trị và kế toán.
+Ứng dụng desktop cho ban quản trị và kế toán quản lý chung cư, thu phí và theo dõi công nợ. Cư dân có thể xem hồ sơ hộ, tra cứu các khoản phải nộp, báo chuyển khoản và gửi yêu cầu hỗ trợ.
 
 ![Bảng điều khiển Ban quản trị BlueMoon với dữ liệu minh họa](docs/images/tong-quan.png)
 
@@ -40,11 +40,11 @@ Khi tạo volume mới, Docker nạp cấu trúc bảng từ `src/main/resources
 | Kế toán | `ngan@bluemoon.vn` | `0901000002` | `accountant123` |
 | Cư dân | `minhan@gmail.com` | `0901000003` | `resident123` |
 
-Màn hình đăng nhập nhận email hoặc số điện thoại. Tên tài khoản nội bộ `admin` được giữ cho Ban quản trị. Cư dân đã được xác minh số điện thoại có thể chọn **Quên mật khẩu?**, nhập CCCD/CMND và số điện thoại, sau đó dùng mã OTP nhận qua SMS. Nếu cần hỗ trợ trực tiếp, quản trị viên mở **Tài khoản → Thao tác → Cấp lại mật khẩu**, xác minh danh tính và nhập lại mật khẩu quản trị.
+Màn hình đăng nhập nhận email hoặc số điện thoại. Tên tài khoản nội bộ `admin` được giữ cho Ban quản trị. Cư dân đã được xác minh số điện thoại có thể chọn **Quên mật khẩu?**, nhập CCCD/CMND và số điện thoại, sau đó dùng mã OTP nhận qua SMS. Nếu cần hỗ trợ trực tiếp, quản trị viên mở **Tài khoản & phân quyền → Thao tác → Cấp lại mật khẩu**, xác minh danh tính và nhập lại mật khẩu quản trị.
 
 ## Bật khôi phục mật khẩu qua SMS
 
-Mở **Tài khoản → Thao tác → Xác minh số nhận OTP** ở dòng tài khoản cư dân. Đối chiếu giấy tờ và xác nhận cư dân sở hữu số điện thoại hiển thị. Tài khoản và hồ sơ cư dân phải thuộc cùng căn hộ.
+Mở **Tài khoản & phân quyền → Thao tác → Xác minh số nhận OTP** ở dòng tài khoản cư dân. Đối chiếu giấy tờ và xác nhận cư dân sở hữu số điện thoại hiển thị. Tài khoản và hồ sơ cư dân phải thuộc cùng căn hộ.
 
 Trên máy chủ, đặt `BLUEMOON_DB_URL`, `BLUEMOON_DB_USER` và `BLUEMOON_DB_PASSWORD` của cùng database, cùng các biến `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` và `BLUEMOON_RECOVERY_HMAC_KEY`. Khóa HMAC cần là ít nhất 32 byte ngẫu nhiên được mã hóa Base64. Chạy dịch vụ bằng JDK 25:
 
@@ -83,9 +83,9 @@ $env:BLUEMOON_DB_PASSWORD = 'mat-khau-cua-ban'
 
 Đặt `BLUEMOON_BANK_NAME`, `BLUEMOON_BANK_HOLDER`, `BLUEMOON_BANK_ACCOUNT` và `BLUEMOON_BANK_BIN` trong môi trường chạy ứng dụng. Dùng tài khoản nhận tiền của ban quản trị và BIN sáu chữ số do ngân hàng công bố. BlueMoon tạo QR trên máy và điền mã khoản thu `BM` kèm ID để đối chiếu. Khi chưa cấu hình đủ, cư dân vẫn có thể báo một giao dịch đã chuyển qua ngân hàng.
 
-Kế toán có thể nhập giao dịch tiền vào và xử lý giao dịch chưa tự khớp tại **Tài chính → Sao kê ngân hàng**. Xem [định dạng CSV và cách kiểm tra kết quả](docs/user-guide/USER_GUIDE.md#nhập-và-đối-chiếu-sao-kê).
+Kế toán có thể nhập giao dịch tiền vào và xử lý giao dịch chưa tự khớp tại **Công nợ & thu tiền → Sao kê ngân hàng**. Xem [định dạng CSV và cách kiểm tra kết quả](docs/user-guide/USER_GUIDE.md#nhập-và-đối-chiếu-sao-kê).
 
-Quản trị viên và kế toán có thể gửi thông báo kỳ thu, nhắc nợ quá hạn và đặt lịch gửi trong BlueMoon. Cư dân mở **Thông báo thu phí** để xem thông báo của căn mình và **Lịch sử thu** để tải PDF hoặc in biên lai. Xem [hướng dẫn sử dụng](docs/user-guide/USER_GUIDE.md#thông-báo-thu-phí-và-nhắc-nợ).
+Quản trị viên và kế toán có thể gửi thông báo kỳ thu, nhắc nợ quá hạn và đặt lịch gửi trong BlueMoon. Cư dân bấm biểu tượng chuông để xem thông báo của căn mình và mở **Lịch sử nộp tiền** để tải PDF hoặc in biên lai. Xem [hướng dẫn sử dụng](docs/user-guide/USER_GUIDE.md#thông-báo-thu-phí-và-nhắc-nợ).
 
 ## Kiểm tra và tài liệu
 
