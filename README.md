@@ -2,7 +2,7 @@
 
 Ứng dụng desktop quản lý căn hộ, cư dân và thu phí chung cư cho ban quản trị và kế toán.
 
-![Tổng quan BlueMoon trên database mới](docs/images/tong-quan.png)
+![Bảng điều khiển Ban quản trị BlueMoon với dữ liệu minh họa](docs/images/tong-quan.png)
 
 ## Chức năng
 

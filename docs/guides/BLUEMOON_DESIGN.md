@@ -13,3 +13,7 @@ Nút đổi sáng/tối và menu tài khoản có ở cả ba vai trò. Thanh c�
 Màn Quên mật khẩu dùng bố cục hai cột của mẫu bàn giao. Người dùng nhập CCCD/CMND và số điện thoại đã xác minh để yêu cầu mã OTP, sau đó nhập mã và mật khẩu mới. Khi chưa cấu hình dịch vụ khôi phục, màn hình hướng dẫn liên hệ Ban quản trị.
 
 Trên bảng điều khiển Kế toán, **Ghi nhận thanh toán** mở trang Thu nợ và giữ kỳ đang xem để Kế toán chọn khoản cần thu. Trên tổng quan Cư dân, **Gửi yêu cầu mới** mở biểu mẫu của trang Yêu cầu của tôi. Thông tin chuyển khoản dùng mã tham chiếu của từng khoản thu để đối soát. Khi có nhiều khoản còn nợ, tổng quan dẫn cư dân đến Phí & công nợ để tra từng mã.
+
+Các trang nghiệp vụ dùng chung kiểu thanh công cụ, bảng, cột tiền và hộp thoại. Ô văn bản bị rút gọn hiển thị nội dung đầy đủ khi rê chuột. Các tùy chọn theo từng dòng xuất hiện trong menu **Thao tác** nếu vai trò hiện tại có quyền.
+
+Giấy thông báo thu phí dùng phông chữ BlueMoon trên nền trắng để in ở cả hai chế độ giao diện. Đã kiểm tra bản in ảo với dữ liệu thử, gồm cả dòng phí dịch vụ tính theo số ngày thực ở.
