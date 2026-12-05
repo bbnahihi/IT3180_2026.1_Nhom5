@@ -10,7 +10,9 @@ import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.PaymentRecord;
 import com.bluemoon.model.Domain.ResidentRequest;
 import com.bluemoon.model.Domain.Role;
+import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.value.ChangeListener;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -63,6 +65,7 @@ final class DashboardView extends VBox {
     private final Navigation navigation;
     private final VBox page = new VBox(12);
     private final VBox body = new VBox(12);
+    private final BooleanBinding compactLayout = widthProperty().lessThan(900);
     private final HBox context = new HBox(8);
     private final HBox heading;
     private final ComboBox<BillingPeriod> periods = new ComboBox<>();
@@ -162,7 +165,7 @@ final class DashboardView extends VBox {
         String paidNote = period == null ? noPeriod : "Đã cấn trừ vào các khoản thu";
         String debtNote = period == null ? noPeriod : due.size() + " căn còn nợ";
         String rateNote = total.signum() == 0 ? "Chưa có số tiền phải thu" : complete + " / " + billed + " căn đã nộp đủ";
-        var cards = columns(0, first,
+        var cards = columns(0, 2, first,
                 kpi(accountant ? "Đã thu kỳ này" : "Đã thu", period == null ? "—" : Ui.money(paid),
                         "check-circle", "success", paidNote, null),
                 kpi("Còn phải thu", period == null ? "—" : Ui.money(balance), "alert-circle", "danger", debtNote, null),
@@ -180,7 +183,7 @@ final class DashboardView extends VBox {
         }
         var recent = paymentFeed(accountant ? "Giao dịch hôm nay" : "Giao dịch gần đây", accountant ? "Lịch sử thu" : "Xem tất cả",
                 data.payments(), false, accountant, today);
-        body.getChildren().setAll(cards, columns(62, debtSnapshot(period, accountant, followUp), recent));
+        body.getChildren().setAll(cards, columns(62, 1, debtSnapshot(period, accountant, followUp), recent));
     }
 
     private VBox debtSnapshot(BillingPeriod period, boolean accountant, List<HouseholdDebt> debts) {
@@ -317,7 +320,7 @@ final class DashboardView extends VBox {
             };
             requests.getChildren().add(row(growing(identity(request.subject(), "Gửi " + Ui.date(request.createdAt().toLocalDate()))), status));
         }
-        body.getChildren().setAll(columns(50, new VBox(12, bill, payments), new VBox(12, details, requests)));
+        body.getChildren().setAll(columns(50, 2, new VBox(12, bill, payments), new VBox(12, details, requests)));
     }
 
     private VBox residentBill(ResidentData data) {
@@ -572,16 +575,38 @@ final class DashboardView extends VBox {
         return card;
     }
 
-    private static GridPane columns(double firstColumn, Node... content) {
+    private GridPane columns(double firstColumn, int compactColumns, Node... content) {
         var grid = new GridPane();
         grid.setHgap(16);
-        for (int index = 0; index < content.length; index++) {
-            var column = new ColumnConstraints();
-            column.setPercentWidth(firstColumn == 0 ? 100.0 / content.length : index == 0 ? firstColumn : 100 - firstColumn);
-            grid.getColumnConstraints().add(column);
-            grid.add(content[index], index, 0);
+        grid.setVgap(12);
+        grid.getChildren().addAll(content);
+        if (compactColumns == content.length) {
+            arrangeColumns(grid, content.length, firstColumn);
+        } else {
+            ChangeListener<Boolean> resize = (observable, before, compact) ->
+                    arrangeColumns(grid, compact ? compactColumns : content.length, compact ? 0 : firstColumn);
+            grid.parentProperty().addListener((observable, previous, parent) -> {
+                if (previous != null) compactLayout.removeListener(resize);
+                if (parent != null) {
+                    boolean compact = compactLayout.get();
+                    arrangeColumns(grid, compact ? compactColumns : content.length, compact ? 0 : firstColumn);
+                    compactLayout.addListener(resize);
+                }
+            });
         }
         return grid;
+    }
+
+    private static void arrangeColumns(GridPane grid, int count, double firstColumn) {
+        grid.getColumnConstraints().clear();
+        for (int index = 0; index < count; index++) {
+            var column = new ColumnConstraints();
+            column.setPercentWidth(firstColumn == 0 ? 100.0 / count : index == 0 ? firstColumn : 100 - firstColumn);
+            grid.getColumnConstraints().add(column);
+        }
+        for (int index = 0; index < grid.getChildren().size(); index++) {
+            GridPane.setConstraints(grid.getChildren().get(index), index % count, index / count);
+        }
     }
 
     private static VBox identity(String title, String detail) {
