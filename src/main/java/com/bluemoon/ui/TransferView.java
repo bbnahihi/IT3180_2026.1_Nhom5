@@ -21,6 +21,7 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 
@@ -103,6 +104,7 @@ final class TransferView extends VBox {
         Label instructions = new Label("Sau khi chuyển tiền, nhập thông tin thực tế để kế toán đối chiếu. "
                 + "Còn phải nộp " + Ui.money(charge.balance()) + ".");
         instructions.setWrapText(true);
+        instructions.setMinHeight(Region.USE_PREF_SIZE);
         Label bank = Ui.label(FeeNoticePrinter.bankInformation(), "bm-help");
         bank.setWrapText(true);
         dialog.getDialogPane().setPrefWidth(500);
