@@ -56,6 +56,10 @@ Dịch vụ nghe trên `127.0.0.1:8091`. Có thể đổi cổng qua `BLUEMOON_R
 
 OTP có hiệu lực 5 phút, dùng một lần và bị khóa sau 5 lần nhập sai. Sau 5 phút có thể yêu cầu mã mới. Khi chưa cấu hình dịch vụ, **Quên mật khẩu?** hiển thị hướng dẫn liên hệ Ban quản trị. Chạy `MySqlRecoveryTest` để kiểm tra luồng bằng số tổng hợp và bộ gửi SMS giả lập.
 
+## Gửi thông báo kỳ thu qua email
+
+Trong **Thu phí → Thông báo thu phí**, quản trị viên và kế toán có thể chọn **Gửi kèm email** khi phát hành thông báo kỳ thu. Email dùng địa chỉ trên tài khoản cư dân của căn hộ. Xem trạng thái từng lần gửi trong **Lịch sử email**. Cài dịch vụ SMTP trên máy chủ theo [hướng dẫn vận hành](docs/operations/SETUP_AND_OPERATIONS.md#gửi-thông-báo-kỳ-thu-qua-email).
+
 ## Khởi tạo lại dữ liệu
 
 Volume Docker chỉ nạp `schema.sql` và `demo-data.sql` ở lần tạo đầu tiên. Sau khi đổi cấu trúc bảng hoặc nội dung seed, cần sao lưu dữ liệu cần giữ rồi tạo lại volume:

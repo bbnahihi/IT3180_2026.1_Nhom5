@@ -73,6 +73,26 @@ Remove-Item Env:BLUEMOON_DB_URL, Env:BLUEMOON_DB_USER, Env:BLUEMOON_DB_PASSWORD
 
 Thông tin trong `compose.yaml` chỉ dùng cho local/demo, không dùng với dữ liệu thật.
 
+## Gửi thông báo kỳ thu qua email
+
+Trên máy chủ chạy dịch vụ gửi thư, cấu hình các biến `BLUEMOON_DB_*` để kết nối cùng MySQL với ứng dụng. Đặt các biến SMTP trong môi trường của dịch vụ.
+
+| Biến | Giá trị |
+|---|---|
+| `BLUEMOON_SMTP_HOST` | Tên máy chủ SMTP hỗ trợ STARTTLS. |
+| `BLUEMOON_SMTP_PORT` | Cổng SMTP. Mặc định `587`. |
+| `BLUEMOON_SMTP_USER` | Tên đăng nhập SMTP. |
+| `BLUEMOON_SMTP_PASSWORD` | Mật khẩu SMTP hoặc mật khẩu ứng dụng của nhà cung cấp. |
+| `BLUEMOON_SMTP_FROM` | Địa chỉ gửi được phép dùng với tài khoản SMTP. |
+
+Chạy dịch vụ bằng JDK 25 rồi giữ tiến trình hoạt động.
+
+```powershell
+.\mvnw.cmd '-Dbluemoon.mainClass=com.bluemoon.notification.NoticeEmailWorker' javafx:run
+```
+
+Dịch vụ yêu cầu STARTTLS và xác minh chứng thư của nhà cung cấp. Email chờ trong MySQL khi tiến trình dừng. **Lịch sử email** hiển thị kết quả máy chủ SMTP trả về. Nếu tiến trình dừng giữa lần gửi hoặc mất kết nối trước khi có phản hồi cuối, kiểm tra kết quả với nhà cung cấp trước khi gửi lại. Khi kiểm thử, dùng MySQL riêng, SMTP nội bộ và địa chỉ giả lập.
+
 ## Ký số báo cáo PDF năm
 
 Trên máy được đơn vị giao quyền ký, cấu hình ba biến môi trường trước khi mở BlueMoon.
