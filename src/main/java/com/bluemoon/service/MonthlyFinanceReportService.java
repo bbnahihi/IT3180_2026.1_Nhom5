@@ -33,6 +33,17 @@ public final class MonthlyFinanceReportService {
         return repository.listBillingPeriods();
     }
 
+    public List<YearMonth> months(AppUser user) throws SQLException {
+        YearMonth latest = YearMonth.now();
+        for (BillingPeriod period : periods(user)) {
+            YearMonth issued = YearMonth.of(period.year(), period.month());
+            if (issued.isAfter(latest)) latest = issued;
+        }
+        List<YearMonth> months = new ArrayList<>();
+        for (int offset = 0; offset < 12; offset++) months.add(latest.minusMonths(offset));
+        return months;
+    }
+
     public MonthlyFinanceReport report(AppUser user, YearMonth month) throws SQLException {
         AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
         if (month == null) throw new IllegalArgumentException("Chọn tháng cần xem báo cáo.");

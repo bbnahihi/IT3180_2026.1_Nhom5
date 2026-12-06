@@ -1,7 +1,6 @@
 package com.bluemoon.ui;
 
 import com.bluemoon.model.Domain.AppUser;
-import com.bluemoon.model.Domain.BillingPeriod;
 import com.bluemoon.model.MonthlyFinanceReport;
 import com.bluemoon.service.MonthlyFinanceReportService;
 import javafx.beans.property.BooleanProperty;
@@ -72,7 +71,7 @@ final class MonthlyReportView extends VBox {
     private void loadMonths() {
         busy.set(true);
         body.getChildren().setAll(Ui.label("Đang tải kỳ báo cáo…", "muted"));
-        Ui.runInBackground(() -> months(reports.periods(user)), months -> {
+        Ui.runInBackground(() -> reports.months(user), months -> {
             month.getItems().setAll(months);
             month.setValue(months.getFirst());
         }, failure -> showLoadFailure("Không tải được kỳ báo cáo.", this::loadMonths));
@@ -230,17 +229,6 @@ final class MonthlyReportView extends VBox {
             node.setStyle("-fx-bar-fill: " + fill + ";");
             Tooltip.install(node, new Tooltip(bar.getXValue() + ": " + tooltip));
         });
-    }
-
-    private static List<YearMonth> months(List<BillingPeriod> periods) {
-        YearMonth latest = YearMonth.now();
-        for (BillingPeriod period : periods) {
-            YearMonth issued = YearMonth.of(period.year(), period.month());
-            if (issued.isAfter(latest)) latest = issued;
-        }
-        List<YearMonth> months = new ArrayList<>();
-        for (int offset = 0; offset < 12; offset++) months.add(latest.minusMonths(offset));
-        return months;
     }
 
     private static HBox row(Node... nodes) {
