@@ -2,6 +2,10 @@ package com.bluemoon.dao;
 
 import com.bluemoon.config.Database;
 import com.bluemoon.model.ResidentNotice;
+import com.bluemoon.model.ResidentNotice.EmailAttempt;
+import com.bluemoon.model.ResidentNotice.EmailDelivery;
+import com.bluemoon.model.ResidentNotice.EmailQueueResult;
+import com.bluemoon.model.ResidentNotice.EmailStatus;
 import com.bluemoon.model.ResidentNotice.Kind;
 import com.bluemoon.model.ResidentNotice.Schedule;
 import com.bluemoon.model.ResidentNotice.Target;
@@ -12,6 +16,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 public final class ResidentNoticeRepository {
@@ -65,10 +70,131 @@ public final class ResidentNoticeRepository {
 
     public int send(long periodId, Set<Long> apartmentIds, Kind kind, LocalDate today, long senderId) throws SQLException {
         return AppRepository.inPaymentTransaction(database, connection -> {
-            var selected = candidates(connection, periodId, kind, today).stream()
-                    .filter(row -> apartmentIds.contains(row.target().apartmentId())).toList();
-            return insert(connection, selected, kind, today, senderId);
+            return insert(connection, selectedCandidates(connection, periodId, apartmentIds, kind, today),
+                    kind, today, senderId);
         });
+    }
+
+    public EmailQueueResult queueFeeEmails(long periodId, Set<Long> apartmentIds, LocalDate today, long senderId)
+            throws SQLException {
+        return AppRepository.inPaymentTransaction(database, connection -> {
+            var selected = selectedCandidates(connection, periodId, apartmentIds, Kind.FEE_NOTICE, today);
+            int inApp = insert(connection, selected, Kind.FEE_NOTICE, today, senderId);
+            int queued = 0;
+            int missingContact = 0;
+            try (var contacts = connection.prepareStatement("""
+                    SELECT n.id AS notice_id, u.id AS recipient_id, u.email
+                    FROM resident_notices n
+                    LEFT JOIN app_users u ON u.apartment_id = n.apartment_id AND u.role = 'RESIDENT'
+                        AND u.active AND NULLIF(TRIM(u.email), '') IS NOT NULL
+                    WHERE n.billing_period_id = ? AND n.apartment_id = ? AND n.kind = 'FEE_NOTICE'
+                        AND n.delivery_key = 'ISSUED'
+                    """); var enqueue = connection.prepareStatement("""
+                    INSERT INTO resident_notice_emails(notice_id, recipient_id, address, queued_by)
+                    SELECT ?, ?, ?, ? FROM DUAL WHERE NOT EXISTS (
+                        SELECT 1 FROM resident_notice_emails WHERE notice_id = ? AND recipient_id = ?
+                            AND status <> 'FAILED'
+                    )
+                    """)) {
+                contacts.setLong(1, periodId);
+                for (var row : selected) {
+                    contacts.setLong(2, row.target().apartmentId());
+                    try (var result = contacts.executeQuery()) {
+                        while (result.next()) {
+                            long recipientId = result.getLong("recipient_id");
+                            if (result.wasNull()) {
+                                missingContact++;
+                                continue;
+                            }
+                            long noticeId = result.getLong("notice_id");
+                            enqueue.setLong(1, noticeId);
+                            enqueue.setLong(2, recipientId);
+                            enqueue.setString(3, result.getString("email"));
+                            enqueue.setLong(4, senderId);
+                            enqueue.setLong(5, noticeId);
+                            enqueue.setLong(6, recipientId);
+                            queued += enqueue.executeUpdate();
+                        }
+                    }
+                }
+            }
+            return new EmailQueueResult(inApp, queued, missingContact);
+        });
+    }
+
+    public List<EmailAttempt> emailHistory() throws SQLException {
+        try (var connection = database.openConnection(); var query = connection.prepareStatement("""
+                SELECT n.apartment_code, CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period,
+                       e.address, e.status, UNIX_TIMESTAMP(e.queued_at) AS queued_epoch,
+                       UNIX_TIMESTAMP(e.finished_at) AS finished_epoch, u.display_name
+                FROM resident_notice_emails e JOIN resident_notices n ON n.id = e.notice_id
+                JOIN billing_periods p ON p.id = n.billing_period_id
+                LEFT JOIN app_users u ON u.id = e.queued_by
+                ORDER BY e.id DESC
+                """); var result = query.executeQuery()) {
+            var rows = new ArrayList<EmailAttempt>();
+            while (result.next()) {
+                Long finished = result.getObject("finished_epoch", Long.class);
+                rows.add(new EmailAttempt(result.getString("apartment_code"), result.getString("period"),
+                        result.getString("address"), EmailStatus.valueOf(result.getString("status")),
+                        Instant.ofEpochSecond(result.getLong("queued_epoch")),
+                        finished == null ? null : Instant.ofEpochSecond(finished), result.getString("display_name")));
+            }
+            return rows;
+        }
+    }
+
+    public Optional<EmailDelivery> claimEmail() throws SQLException {
+        return AppRepository.inPaymentTransaction(database, connection -> {
+            try (var query = connection.prepareStatement("""
+                    SELECT e.id, e.address, n.apartment_code, n.amount, p.due_date,
+                           CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period,
+                           u.id IS NOT NULL AS valid_contact
+                    FROM resident_notice_emails e JOIN resident_notices n ON n.id = e.notice_id
+                    JOIN billing_periods p ON p.id = n.billing_period_id
+                    LEFT JOIN app_users u ON u.id = e.recipient_id AND u.apartment_id = n.apartment_id
+                        AND u.role = 'RESIDENT' AND u.active AND CAST(u.email AS BINARY) = CAST(e.address AS BINARY)
+                    WHERE e.status = 'QUEUED' ORDER BY e.id LIMIT 1
+                    """); var row = query.executeQuery()) {
+                if (!row.next()) return Optional.empty();
+                long id = row.getLong("id");
+                boolean valid = row.getBoolean("valid_contact");
+                updateEmailStatus(connection, id, EmailStatus.QUEUED, valid ? EmailStatus.SENDING : EmailStatus.FAILED);
+                return valid ? Optional.of(new EmailDelivery(id, row.getString("address"), row.getString("apartment_code"),
+                        row.getString("period"), row.getBigDecimal("amount"), row.getObject("due_date", LocalDate.class)))
+                        : Optional.<EmailDelivery>empty();
+            }
+        });
+    }
+
+    public void finishEmail(long id, EmailStatus status) throws SQLException {
+        if (status == EmailStatus.QUEUED || status == EmailStatus.SENDING) {
+            throw new IllegalArgumentException("Kết quả gửi email không hợp lệ.");
+        }
+        try (var connection = database.openConnection()) {
+            updateEmailStatus(connection, id, EmailStatus.SENDING, status);
+        }
+    }
+
+    private static void updateEmailStatus(Connection connection, long id, EmailStatus previous, EmailStatus status)
+            throws SQLException {
+        try (var update = connection.prepareStatement("""
+                UPDATE resident_notice_emails
+                SET status = ?, finished_at = IF(? = 'SENDING', NULL, CURRENT_TIMESTAMP)
+                WHERE id = ? AND status = ?
+                """)) {
+            update.setString(1, status.name());
+            update.setString(2, status.name());
+            update.setLong(3, id);
+            update.setString(4, previous.name());
+            if (update.executeUpdate() != 1) throw new SQLException("Trạng thái gửi email đã thay đổi.");
+        }
+    }
+
+    private static List<Candidate> selectedCandidates(Connection connection, long periodId, Set<Long> apartmentIds,
+                                                       Kind kind, LocalDate today) throws SQLException {
+        return candidates(connection, periodId, kind, today).stream()
+                .filter(row -> apartmentIds.contains(row.target().apartmentId())).toList();
     }
 
     public Schedule schedule() throws SQLException {

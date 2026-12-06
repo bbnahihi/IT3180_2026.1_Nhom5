@@ -4,6 +4,8 @@ import com.bluemoon.dao.ResidentNoticeRepository;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.model.ResidentNotice;
+import com.bluemoon.model.ResidentNotice.EmailAttempt;
+import com.bluemoon.model.ResidentNotice.EmailQueueResult;
 import com.bluemoon.model.ResidentNotice.Kind;
 import com.bluemoon.model.ResidentNotice.Schedule;
 import com.bluemoon.model.ResidentNotice.Target;
@@ -43,8 +45,23 @@ public final class ResidentNoticeService {
     public int send(AppUser user, long periodId, Set<Long> apartmentIds, Kind kind) throws SQLException {
         AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
         validate(periodId, kind);
+        return repository.send(periodId, selectedApartments(apartmentIds), kind, LocalDate.now(clock), user.id());
+    }
+
+    public EmailQueueResult queueFeeEmails(AppUser user, long periodId, Set<Long> apartmentIds) throws SQLException {
+        AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
+        validate(periodId, Kind.FEE_NOTICE);
+        return repository.queueFeeEmails(periodId, selectedApartments(apartmentIds), LocalDate.now(clock), user.id());
+    }
+
+    public List<EmailAttempt> emailHistory(AppUser user) throws SQLException {
+        AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
+        return repository.emailHistory();
+    }
+
+    private static Set<Long> selectedApartments(Set<Long> apartmentIds) {
         if (apartmentIds == null || apartmentIds.isEmpty()) throw new IllegalArgumentException("Hãy chọn căn hộ nhận thông báo.");
-        return repository.send(periodId, Set.copyOf(apartmentIds), kind, LocalDate.now(clock), user.id());
+        return Set.copyOf(apartmentIds);
     }
 
     public Schedule schedule(AppUser user) throws SQLException {

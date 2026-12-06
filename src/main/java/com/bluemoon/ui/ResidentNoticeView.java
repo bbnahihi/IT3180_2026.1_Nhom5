@@ -4,6 +4,8 @@ import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.BillingPeriod;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.model.ResidentNotice;
+import com.bluemoon.model.ResidentNotice.EmailAttempt;
+import com.bluemoon.model.ResidentNotice.EmailStatus;
 import com.bluemoon.model.ResidentNotice.Kind;
 import com.bluemoon.model.ResidentNotice.Schedule;
 import com.bluemoon.model.ResidentNotice.Target;
@@ -39,6 +41,7 @@ final class ResidentNoticeView extends VBox {
     private final VBox content = new VBox(12);
     private final Label feedback = Ui.label("", "muted");
     private final TableView<ResidentNotice> history = Ui.table();
+    private final TableView<EmailAttempt> emailHistory = Ui.table();
     private final ComboBox<BillingPeriod> periods = new ComboBox<>();
     private final ComboBox<String> kinds = new ComboBox<>();
     private final TableView<Target> targets = Ui.table();
@@ -63,12 +66,15 @@ final class ResidentNoticeView extends VBox {
         } else {
             var composer = new Tab("Gửi thông báo", composerPane());
             var sent = new Tab("Lịch sử gửi", historyPane(true));
+            var emails = new Tab("Lịch sử email", emailHistoryPane());
             var scheduled = new Tab("Lịch nhắc nợ", schedulePane());
-            var tabs = new TabPane(composer, sent, scheduled);
+            var tabs = new TabPane(composer, sent, emails, scheduled);
             tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
             tabs.getSelectionModel().selectedItemProperty().addListener((event, before, selected) -> {
                 if (selected == sent) loadHistory("");
+                if (selected == emails) loadEmailHistory();
                 if (selected == scheduled) loadSchedule();
+                if (selected == composer) feedback.setText("");
             });
             content.getChildren().add(tabs);
             VBox.setVgrow(tabs, Priority.ALWAYS);
@@ -91,8 +97,13 @@ final class ResidentNoticeView extends VBox {
         kinds.getSelectionModel().selectFirst();
         kinds.setAccessibleText("Loại thông báo");
         kinds.getStyleClass().add("bm-input");
+        var email = new CheckBox("Gửi kèm email");
+        email.disableProperty().bind(kinds.getSelectionModel().selectedIndexProperty().isNotEqualTo(0));
         periods.setOnAction(event -> targets.getItems().clear());
-        kinds.setOnAction(event -> targets.getItems().clear());
+        kinds.setOnAction(event -> {
+            email.setSelected(false);
+            targets.getItems().clear();
+        });
         targets.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         targets.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_NEXT_COLUMN);
         targets.setPlaceholder(Ui.empty("Không có căn hộ phù hợp. Hãy kiểm tra kỳ thu hoặc loại thông báo."));
@@ -107,23 +118,37 @@ final class ResidentNoticeView extends VBox {
         var selectAll = Ui.button("Chọn tất cả", false);
         selectAll.setOnAction(event -> targets.getSelectionModel().selectAll());
         var send = Ui.button("Gửi trong ứng dụng", true);
+        send.textProperty().bind(javafx.beans.binding.Bindings.when(email.selectedProperty())
+                .then("Gửi thông báo").otherwise("Gửi trong ứng dụng"));
         var selected = targets.getSelectionModel().getSelectedItems();
         send.disableProperty().bind(javafx.beans.binding.Bindings.isEmpty(selected));
         send.setOnAction(event -> {
             var period = periods.getValue();
             var kind = selectedKind();
             var recipients = selected.stream().map(Target::apartmentId).collect(Collectors.toSet());
-            var confirm = new Alert(Alert.AlertType.CONFIRMATION, "Kỳ " + period.label() + " · " + kinds.getValue());
+            boolean withEmail = email.isSelected();
+            String details = "Kỳ " + period.label() + " · " + kinds.getValue();
+            if (withEmail) details += "\nEmail sẽ được gửi đến các tài khoản cư dân đang hoạt động có email.";
+            var confirm = new Alert(Alert.AlertType.CONFIRMATION, details);
             confirm.initOwner(getScene().getWindow());
-            confirm.setHeaderText("Gửi thông báo trong ứng dụng đến " + recipients.size() + " căn hộ?");
+            confirm.setHeaderText("Gửi thông báo " + (withEmail ? "trong ứng dụng và qua email" : "trong ứng dụng")
+                    + " đến " + recipients.size() + " căn hộ?");
             ((Button) confirm.getDialogPane().lookupButton(ButtonType.OK)).setText("Gửi thông báo");
             ((Button) confirm.getDialogPane().lookupButton(ButtonType.CANCEL)).setText("Quay lại");
-            if (confirm.showAndWait().filter(ButtonType.OK::equals).isPresent()) {
+            if (confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
+            if (withEmail) {
+                run("Đang lưu thông báo và xếp hàng email…",
+                        () -> services.notices().queueFeeEmails(user, period.id(), recipients),
+                        result -> loadTargets(result.inApp() + " thông báo mới trong ứng dụng. "
+                                + result.queued() + " email đã vào hàng đợi. "
+                                + (result.missingContact() == 0 ? "" : result.missingContact()
+                                        + " căn hộ chưa có tài khoản cư dân đang hoạt động có email. ")));
+            } else {
                 run("Đang gửi thông báo…", () -> services.notices().send(user, period.id(), recipients, kind),
                         count -> loadTargets(count == 0 ? "Không có thông báo mới. " : "Đã gửi đến " + count + " căn hộ. "));
             }
         });
-        return Ui.tableCard(targets, Ui.toolbar(periods, kinds, load, selectAll, send));
+        return Ui.tableCard(targets, Ui.toolbar(periods, kinds, load, selectAll, email, send));
     }
 
     private void loadTargets(String message) {
@@ -168,6 +193,40 @@ final class ResidentNoticeView extends VBox {
             history.getItems().setAll(rows);
             feedback.setText(message + rows.size() + " thông báo trong ứng dụng.");
         });
+    }
+
+    private Node emailHistoryPane() {
+        var refresh = Ui.button("Làm mới", false);
+        refresh.setOnAction(event -> loadEmailHistory());
+        emailHistory.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        emailHistory.setPlaceholder(Ui.empty("Chưa có email được xếp hàng."));
+        emailHistory.getColumns().add(Ui.textColumn("Căn hộ", 78, 82, EmailAttempt::apartmentCode));
+        emailHistory.getColumns().add(Ui.textColumn("Kỳ thu", 75, 80, EmailAttempt::period));
+        emailHistory.getColumns().add(Ui.textColumn("Email nhận", 150, 182, EmailAttempt::address));
+        emailHistory.getColumns().add(Ui.textColumn("Trạng thái", 195, 205, row -> emailStatus(row.status())));
+        emailHistory.getColumns().add(Ui.textColumn("Xếp hàng lúc", 120, 128, row -> SENT_AT.format(row.queuedAt())));
+        emailHistory.getColumns().add(Ui.textColumn("Kết quả lúc", 120, 128,
+                row -> row.finishedAt() == null ? "—" : SENT_AT.format(row.finishedAt())));
+        emailHistory.getColumns().add(Ui.textColumn("Người yêu cầu", 118, 125,
+                row -> row.sender() == null ? "—" : row.sender()));
+        return Ui.tableCard(emailHistory, Ui.toolbar(refresh));
+    }
+
+    private void loadEmailHistory() {
+        run("Đang tải lịch sử email…", () -> services.notices().emailHistory(user), rows -> {
+            emailHistory.getItems().setAll(rows);
+            feedback.setText("");
+        });
+    }
+
+    private static String emailStatus(EmailStatus status) {
+        return switch (status) {
+            case QUEUED -> "Đang chờ gửi";
+            case SENDING -> "Đang gửi hoặc chưa rõ kết quả";
+            case ACCEPTED -> "Máy chủ thư đã nhận";
+            case FAILED -> "Gửi thất bại";
+            case UNKNOWN -> "Chưa rõ kết quả gửi";
+        };
     }
 
     private Node schedulePane() {
