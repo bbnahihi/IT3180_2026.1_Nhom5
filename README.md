@@ -60,6 +60,10 @@ OTP có hiệu lực 5 phút, dùng một lần và bị khóa sau 5 lần nhậ
 
 Trong **Thu phí → Thông báo thu phí**, quản trị viên và kế toán có thể chọn **Gửi kèm email** khi phát hành thông báo kỳ thu. Email dùng địa chỉ trên tài khoản cư dân của căn hộ. Xem trạng thái từng lần gửi trong **Lịch sử email**. Cài dịch vụ SMTP trên máy chủ theo [hướng dẫn vận hành](docs/operations/SETUP_AND_OPERATIONS.md#gửi-thông-báo-kỳ-thu-qua-email).
 
+## Xem báo cáo thu - chi trên điện thoại
+
+Quản trị viên và kế toán có thể mở trang báo cáo BlueMoon trên trình duyệt điện thoại, chọn tháng và xem biểu đồ thu - chi cùng tỷ lệ thu hồi công nợ. Trang dùng cùng dữ liệu và tài khoản với BlueMoon desktop. Cấu hình dịch vụ nội bộ và HTTPS theo [hướng dẫn vận hành](docs/operations/SETUP_AND_OPERATIONS.md#báo-cáo-thu--chi-trên-điện-thoại).
+
 ## Khởi tạo lại dữ liệu
 
 Volume Docker chỉ nạp `schema.sql` và `demo-data.sql` ở lần tạo đầu tiên. Sau khi đổi cấu trúc bảng hoặc nội dung seed, cần sao lưu dữ liệu cần giữ rồi tạo lại volume:

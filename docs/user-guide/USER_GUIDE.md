@@ -104,6 +104,7 @@ Quản trị viên và kế toán dùng **Thu phí → Thông báo thu phí**.
 
 - Lọc đúng kỳ và căn hộ trước khi in thông báo hoặc xuất CSV.
 - Trong **Báo cáo thu-chi**, chọn tháng rồi bấm **Xuất Excel tháng** để lưu `.xlsx` hoặc **Xuất PDF tháng** để lưu `.pdf`. Mục **Xuất PDF năm** lấy cả 12 tháng của năm đang chọn. Nếu máy đã cấu hình chứng thư ký báo cáo, mở mục chữ ký trong trình đọc PDF để kiểm tra chứng thư và tính toàn vẹn. Khi chưa cấu hình, PDF ghi rõ trạng thái chưa ký.
+- Trên điện thoại, mở địa chỉ HTTPS của trang báo cáo do Ban quản trị cung cấp. Đăng nhập bằng tài khoản quản trị hoặc kế toán, chọn **Tháng báo cáo** rồi bấm **Xem báo cáo**. Trang hiển thị tiền thu, chi phí, chênh lệch và tỷ lệ thu hồi của kỳ tương ứng. Mở **Chi tiết theo loại khoản** để xem các nhóm thu, chi và công nợ. Bấm **Đăng xuất** khi dùng xong, nhất là trên thiết bị dùng chung.
 - Xuất xong thì kiểm tra lại tổng tiền và nội dung.
 - Đóng góp tự nguyện không làm giảm công nợ bắt buộc. Số dư nộp trước chỉ được xét khi phát hành kỳ sau.
 

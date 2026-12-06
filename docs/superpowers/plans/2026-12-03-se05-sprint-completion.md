@@ -43,7 +43,7 @@
 - [x] **US-014 (payment notifications):** Show one confirmation per new posted payment in the household inbox, linked by the receipt code. Verify household scoping and duplicate prevention.
 - [x] **US-014 (corrections):** Record refunds, voids and allocation adjustments with an audit trail. Verify balances, monthly totals and concurrent retries on MySQL. Verify correction history and saving an adjustment in both JavaFX themes.
 - [x] **US-025-026 (desktop):** Expense ledger and monthly income, expense and debt report. Verify cash and recovered amounts against independent fixtures.
-- [ ] **RAW-013 / PB-026 (phone access):** The Client wish list (row 14) requires monthly income, expense, and debt recovery charts on a phone. This requires a mobile or web delivery surface beyond the JavaFX desktop design handoff.
+- [x] **RAW-013 / PB-026 (phone access):** The responsive HTTPS report shows monthly cash receipts, expenses, and billing-period debt recovery. Administrators and accountants use their BlueMoon accounts. `MySqlFinanceReportServerTest` checks totals and access. A local HTTPS browser smoke test verifies sign-in, month changes, and sign-out at mobile and desktop widths. Phone access in the deployment uses the HTTPS origin configured by operations.
 - [x] **US-027 (exports):** Monthly Excel and PDF, plus annual PDF. Verify the exported totals by reopening each file.
 - [x] **US-027 / RAW-028 (PDF signing):** Sign annual exports using a configured PKCS#12 certificate. Verify CMS integrity with a generated test certificate and confirm that changes to the signed content invalidate the signature.
 - [ ] **US-027 / RAW-028 (electronic seal acceptance):** Verify the issued PDF and signer trust with the organization's approved certificate.
@@ -58,7 +58,7 @@
 
 The source is `SE_05-W02-UserStory.xlsx`, rows 2-32, from the SE05 workbook set. The JavaFX smoke check opened the main pages for all three roles against local QA fixtures. It checked permission-based navigation, the accountant's payment shortcut with the selected period, resident tabs and the new-request dialog. At 1080×700 the staff dashboard groups its figures into two columns and stacks the debt and payment panels so amounts and actions stay readable. At 1366×768 the staff and resident dashboards and sidebars fit the viewport.
 
-On 2026-12-04, `mvnw.cmd test` passed all 113 tests with no skips against the isolated local MySQL QA container. The billing migration and payment correction tests used fresh fixture schemas in that container. The six-class handoff suite passed all 34 tests. The app also launched through `mvnw.cmd javafx:run`.
+On 2026-12-04, `mvnw.cmd test` passed all 114 tests with no skips against the isolated local MySQL QA container. The billing migration and payment correction tests used fresh fixture schemas in that container. The six-class handoff suite passed all 34 tests. The app also launched through `mvnw.cmd javafx:run`.
 
 | Story | Desktop entry point and criteria | Verification |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ On 2026-12-04, `mvnw.cmd test` passed all 113 tests with no skips against the is
 | US-023 | **Tổng quan → Gửi yêu cầu mới** or **Yêu cầu của tôi** opens the form. Submitted requests belong to the signed-in account and household and display their status. | JavaFX form and action checks. The disposable-schema `MySqlBillingFlowTest` submits a request and verifies ownership. |
 | US-024 | **Yêu cầu - phản ánh** lets administrators update the status and add a response visible in the resident's request list. | Role guard in `AuthorizationTest` and request update, readback and visibility checks in the disposable-schema `MySqlBillingFlowTest`. |
 | US-025 | **Sổ chi phí** records and corrects an expense with date, description, category and amount. The report uses the corresponding month. | `ExpenseServiceTest`, `MySqlExpenseCorrectionTest`, `MonthlyFinanceReportTest`. |
-| US-026 | **Báo cáo thu-chi** selects a month and shows collected, spent and outstanding amounts and details by category. | `MonthlyFinanceReportTest` checks totals against fixtures. JavaFX smoke check opens the page for both staff roles. Phone access is tracked above. |
+| US-026 | **Báo cáo thu-chi** selects a month and shows collected, spent and outstanding amounts and details by category. | `MonthlyFinanceReportTest` checks totals against fixtures. JavaFX smoke check opens the page for both staff roles. The web report reuses the same calculation and month list. `MySqlFinanceReportServerTest` exercises both staff roles. |
 | US-027 | **Báo cáo thu-chi** exports monthly Excel or PDF and an annual PDF. | `MonthlyReportExportTest` reopens exports and verifies totals, detail and test-certificate signatures. Organization seal acceptance is tracked above. |
 | US-028 | **Phương tiện** registers a plate, type, apartment and status. An equivalent active plate is rejected and a deactivated plate can be registered again. | `MySqlSprint2BillingTest` verifies normalized uniqueness and deactivation. |
 | US-029 | **Kỳ thu** bills the correct dwelling for active vehicles using separate rates for motorbikes and cars. Issued snapshots stay fixed. | `MySqlSprint2BillingTest` checks both rates and changes in active registrations. |

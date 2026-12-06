@@ -93,6 +93,19 @@ Chạy dịch vụ bằng JDK 25 rồi giữ tiến trình hoạt động.
 
 Dịch vụ yêu cầu STARTTLS và xác minh chứng thư của nhà cung cấp. Email chờ trong MySQL khi tiến trình dừng. **Lịch sử email** hiển thị kết quả máy chủ SMTP trả về. Nếu tiến trình dừng giữa lần gửi hoặc mất kết nối trước khi có phản hồi cuối, kiểm tra kết quả với nhà cung cấp trước khi gửi lại. Khi kiểm thử, dùng MySQL riêng, SMTP nội bộ và địa chỉ giả lập.
 
+## Báo cáo thu - chi trên điện thoại
+
+1. Dùng cùng database đã được BlueMoon desktop khởi tạo và cập nhật schema. Đặt `BLUEMOON_DB_URL`, `BLUEMOON_DB_USER` và `BLUEMOON_DB_PASSWORD` trong môi trường của dịch vụ trên máy chủ.
+2. Đặt `BLUEMOON_REPORT_ORIGIN` bằng địa chỉ HTTPS dành riêng cho báo cáo, ví dụ `https://baocao.example.org`. Dùng địa chỉ gốc, không thêm đường dẫn, dấu `/` cuối hoặc cổng mặc định `443`. Nếu dùng cổng HTTPS khác, ghi cổng trong địa chỉ. Đặt `BLUEMOON_REPORT_PORT` nếu cần đổi cổng nội bộ `8092`.
+3. Chạy dịch vụ bằng JDK 25.
+
+   ```powershell
+   .\mvnw.cmd '-Dbluemoon.mainClass=com.bluemoon.report.FinanceReportServer' javafx:run
+   ```
+
+4. Cấu hình reverse proxy HTTPS với chứng thư được điện thoại tin cậy. Chuyển mọi đường dẫn ở địa chỉ dành riêng cho báo cáo đến `http://127.0.0.1:8092` trên cùng máy, giữ nguyên phương thức, query, `Origin`, cookie và các tiêu đề phản hồi. Giới hạn body ở 4 KB, đặt thời gian chờ đọc yêu cầu và giữ mật khẩu, cookie và nội dung form ngoài log proxy.
+5. Từ điện thoại truy cập địa chỉ HTTPS. Kiểm tra lần lượt với tài khoản quản trị và kế toán, đổi một tháng rồi đăng xuất. Tài khoản cư dân không được cấp phiên báo cáo. Phiên hết hạn sau 30 phút hoặc khi dịch vụ khởi động lại. Thay mật khẩu, đổi quyền hoặc khóa tài khoản bằng luồng quản trị thu hồi phiên đang dùng.
+
 ## Ký số báo cáo PDF năm
 
 Trên máy được đơn vị giao quyền ký, cấu hình ba biến môi trường trước khi mở BlueMoon.
