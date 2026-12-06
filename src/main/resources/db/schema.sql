@@ -217,6 +217,20 @@ CREATE TABLE IF NOT EXISTS resident_notices (
     CONSTRAINT chk_notice_amount CHECK (amount > 0)
 );
 
+CREATE TABLE IF NOT EXISTS resident_notice_emails (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    notice_id BIGINT NOT NULL,
+    recipient_id BIGINT NOT NULL,
+    address VARCHAR(254) NOT NULL,
+    queued_by BIGINT NOT NULL,
+    status ENUM('QUEUED', 'SENDING', 'ACCEPTED', 'FAILED', 'UNKNOWN') NOT NULL DEFAULT 'QUEUED',
+    queued_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finished_at TIMESTAMP NULL DEFAULT NULL,
+    KEY ix_notice_email_queue (status, id),
+    KEY ix_notice_email_recipient (notice_id, recipient_id, status),
+    CONSTRAINT fk_notice_email_notice FOREIGN KEY (notice_id) REFERENCES resident_notices(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS reminder_schedule (
     id TINYINT NOT NULL PRIMARY KEY,
     enabled BOOLEAN NOT NULL,

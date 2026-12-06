@@ -45,7 +45,11 @@ class MySqlResidentNoticeTest {
                         INSERT INTO apartments(code, household_code, area_m2, household_name, contact_phone, move_in_date)
                         VALUES (?, ?, 48, 'QA settled household', '0900000000', '2020-01-01')
                         """, tag + "-Z", tag + "-Z");
-                app.createUser(tag, "unused", "QA notice resident", Role.RESIDENT, apartment);
+                String recipientEmail = tag.toLowerCase(java.util.Locale.ROOT) + "@example.test";
+                app.createUser(tag, "unused", "QA notice resident", Role.RESIDENT, apartment, recipientEmail, null);
+                app.createUser(tag + "-off", "unused", "QA inactive resident", Role.RESIDENT, apartment,
+                        "off-" + recipientEmail, null);
+                execute(connection, "UPDATE app_users SET active = FALSE WHERE username = ?", tag + "-off");
                 var resident = app.findLoginCredential(tag).user();
                 period = insert(connection, """
                         INSERT INTO billing_periods(period_year, period_month, issue_date, due_date, created_by)
@@ -119,13 +123,42 @@ class MySqlResidentNoticeTest {
                 assertThrows(IllegalArgumentException.class,
                         () -> afterDue.send(accountant, periodId, households, Kind.PAYMENT_RECEIVED));
                 assertTrue(afterDue.list(neighbor).stream().noneMatch(notice -> notice.periodId() == periodId));
+
+                assertThrows(SecurityException.class, () -> afterDue.queueFeeEmails(resident, periodId, households));
+                assertThrows(SecurityException.class, () -> afterDue.emailHistory(resident));
+                var queued = afterDue.queueFeeEmails(accountant, periodId, households);
+                assertEquals(0, queued.inApp());
+                assertEquals(1, queued.queued());
+                assertEquals(1, queued.missingContact());
+                assertEquals(0, afterDue.queueFeeEmails(admin, periodId, households).queued());
+                var outbox = new ResidentNoticeRepository(database);
+                var first = outbox.claimEmail().orElseThrow();
+                assertEquals(recipientEmail, first.address());
+                assertEquals("10/2001", first.period());
+                assertEquals(new BigDecimal("50000"), first.amount());
+                outbox.finishEmail(first.id(), com.bluemoon.model.ResidentNotice.EmailStatus.FAILED);
+                assertTrue(afterDue.list(resident).stream().anyMatch(notice -> notice.kind() == Kind.FEE_NOTICE));
+                assertEquals(1, afterDue.queueFeeEmails(accountant, periodId, households).queued());
+                execute(connection, "UPDATE app_users SET email = ? WHERE id = ?", "new-" + recipientEmail, resident.id());
+                assertTrue(outbox.claimEmail().isEmpty(), "A queued email cannot go to a former contact");
+                assertEquals(1, afterDue.queueFeeEmails(accountant, periodId, households).queued());
+                var retry = outbox.claimEmail().orElseThrow();
+                assertEquals("new-" + recipientEmail, retry.address());
+                outbox.finishEmail(retry.id(), com.bluemoon.model.ResidentNotice.EmailStatus.ACCEPTED);
+                assertEquals(0, afterDue.queueFeeEmails(admin, periodId, households).queued());
+                var attempts = afterDue.emailHistory(accountant);
+                assertEquals(Set.of("FAILED", "ACCEPTED"), attempts.stream()
+                        .filter(attempt -> attempt.apartmentCode().equals(tag))
+                        .map(attempt -> attempt.status().name()).collect(java.util.stream.Collectors.toSet()));
+                assertTrue(attempts.stream().filter(attempt -> attempt.apartmentCode().equals(tag))
+                        .allMatch(attempt -> attempt.finishedAt() != null));
             } finally {
                 execute(connection, "DELETE FROM resident_notices WHERE billing_period_id = ?", period);
                 execute(connection, "DELETE FROM payments WHERE reference IN (?, ?)", tag, tag + "-CASH");
                 execute(connection, "DELETE FROM charges WHERE billing_period_id = ?", period);
                 execute(connection, "DELETE FROM billing_periods WHERE id = ?", period);
                 execute(connection, "DELETE FROM fee_types WHERE id = ?", fee);
-                execute(connection, "DELETE FROM app_users WHERE username = ?", tag);
+                execute(connection, "DELETE FROM app_users WHERE username IN (?, ?)", tag, tag + "-off");
                 execute(connection, "DELETE FROM apartments WHERE id IN (?, ?)", apartment, settled);
             }
         }
