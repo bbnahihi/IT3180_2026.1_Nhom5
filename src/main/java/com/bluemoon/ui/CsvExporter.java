@@ -1,7 +1,5 @@
 package com.bluemoon.ui;
 
-import javafx.scene.control.Alert;
-import javafx.scene.control.ButtonType;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 
@@ -27,14 +25,7 @@ final class CsvExporter {
         if (selected == null) return;
         File target = selected.getName().toLowerCase(Locale.ROOT).endsWith(".csv")
                 ? selected : new File(selected.getParentFile(), selected.getName() + ".csv");
-        if (target.exists()) {
-            Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
-                    "Tệp đã tồn tại. Ghi đè tệp này?", ButtonType.OK, ButtonType.CANCEL);
-            confirmation.setTitle("Xác nhận ghi đè");
-            confirmation.setHeaderText(target.getName());
-            confirmation.initOwner(owner);
-            if (confirmation.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
-        }
+        if (target.exists() && !Ui.confirmOverwrite(owner, target.getName())) return;
         try {
             write(target.toPath(), headers, rows);
         } catch (IOException exception) {

@@ -37,8 +37,6 @@ final class VehicleView extends VBox {
         this.services = services;
         this.user = user;
         setSpacing(18);
-        setPadding(new Insets(28, 32, 32, 32));
-        getStyleClass().add("page");
         Button add = Ui.button("Đăng ký phương tiện", true);
         add.setOnAction(event -> register());
         Button refresh = Ui.button("Làm mới", false);
@@ -51,7 +49,7 @@ final class VehicleView extends VBox {
         tableStatus.setWrapText(true);
         actionStatus.visibleProperty().bind(actionStatus.textProperty().isNotEmpty());
         actionStatus.managedProperty().bind(actionStatus.visibleProperty());
-        getChildren().addAll(Ui.pageHeader("Phương tiện", ""), Ui.tableCard(table, toolbar, actionStatus));
+        getChildren().add(Ui.tableCard(table, toolbar, actionStatus));
         configureTable();
         load();
     }
@@ -141,7 +139,7 @@ final class VehicleView extends VBox {
             @Override public VehicleType fromString(String value) { return VehicleType.MOTORCYCLE; }
         });
         type.getStyleClass().add("bm-input");
-        TextField plate = Ui.textField("Ví dụ: 30A-12345");
+        TextField plate = Ui.textField("Nhập biển số đăng ký");
 
         GridPane form = new GridPane();
         form.setHgap(14);
@@ -170,13 +168,14 @@ final class VehicleView extends VBox {
     private void deactivate(Vehicle vehicle) {
         if (busy.get() || !vehicle.active()) return;
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
-        Label message = new Label("Ngừng tính phí phương tiện này từ các kỳ thu được phát hành sau đó?");
+        Label message = new Label("BlueMoon sẽ loại phương tiện này khỏi các kỳ thu phát hành sau khi ngừng đăng ký.");
         message.setWrapText(true);
         confirmation.getDialogPane().setContent(message);
         confirmation.setTitle("Ngừng đăng ký phương tiện");
         confirmation.setHeaderText(vehicle.licensePlate() + " · " + vehicle.apartmentCode());
         confirmation.initOwner(getScene().getWindow());
-        var confirm = confirmation.getDialogPane().lookupButton(ButtonType.OK);
+        var confirm = (Button) confirmation.getDialogPane().lookupButton(ButtonType.OK);
+        confirm.setText("Ngừng đăng ký");
         confirm.addEventFilter(ActionEvent.ACTION, event -> {
             event.consume();
             Ui.submitInBackground(confirmation, ButtonType.OK, "Đang ngừng đăng ký…", () -> {

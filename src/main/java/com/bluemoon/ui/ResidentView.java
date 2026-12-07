@@ -21,7 +21,6 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
@@ -53,8 +52,6 @@ final class ResidentView extends VBox {
         this.services = services;
         this.user = user;
         setSpacing(18);
-        setPadding(new Insets(28, 32, 32, 32));
-        getStyleClass().add("page");
         search.setPrefWidth(240);
         search.setAccessibleText("Tìm theo mã căn, họ tên, CCCD, điện thoại hoặc tầng");
         search.setTooltip(new Tooltip(search.getAccessibleText()));
@@ -83,7 +80,7 @@ final class ResidentView extends VBox {
             Button add = Ui.button("Thêm nhân khẩu", true);
             add.setOnAction(event -> edit(null));
             Button export = Ui.button("Xuất Excel", false);
-            export.setTooltip(new Tooltip("Xuất nhân khẩu đang hiển thị; không phải biểu mẫu nhà nước."));
+            export.setTooltip(new Tooltip("Lưu danh sách nhân khẩu đang hiển thị thành tệp Excel."));
             export.disableProperty().bind(Bindings.createBooleanBinding(
                     () -> table.getItems().stream().noneMatch(entry -> entry.resident() != null), table.getItems()));
             export.setOnAction(event -> exportRoster());
@@ -97,7 +94,7 @@ final class ResidentView extends VBox {
         tableStatus.setWrapText(true);
         actionStatus.visibleProperty().bind(actionStatus.textProperty().isNotEmpty());
         actionStatus.managedProperty().bind(actionStatus.visibleProperty());
-        getChildren().addAll(Ui.pageHeader("Nhân khẩu", ""), Ui.tableCard(table, toolbar, actionStatus));
+        getChildren().add(Ui.tableCard(table, toolbar, actionStatus));
         configureTable();
         load();
     }
@@ -114,7 +111,7 @@ final class ResidentView extends VBox {
                 ? "" : relationshipName(entry.resident().relationship())));
         table.getColumns().add(Ui.textColumn("Ngày sinh", 88, 100, entry -> entry.resident() == null
                 ? "" : Ui.date(entry.resident().dateOfBirth())));
-        table.getColumns().add(Ui.textColumn("CCCD / CMND", 104, 116, entry -> entry.resident() == null
+        table.getColumns().add(Ui.textColumn("CCCD / CMND", 128, 128, entry -> entry.resident() == null
                 || entry.resident().nationalId() == null ? "" : entry.resident().nationalId()));
         table.getColumns().add(Ui.textColumn("Liên hệ", 112, 128, entry -> entry.apartment().contactPhone()));
         table.getColumns().add(Ui.textColumn("Cư trú", 112, 160, entry -> {
@@ -140,8 +137,8 @@ final class ResidentView extends VBox {
                     residents -> showDepartureDialog(entry, residents)));
             return new HBox(8, details, edit, depart);
         });
-        if (user.role() == Role.ADMIN) actions.setMinWidth(226);
-        table.getColumns().add(actions);
+        if (user.role() == Role.ADMIN) actions.setMinWidth(240);
+        table.getColumns().add(4, actions);
         table.setSelectionModel(null);
     }
 
@@ -220,7 +217,7 @@ final class ResidentView extends VBox {
         });
         apartment.getStyleClass().add("bm-input");
         var fullName = Ui.textField("Họ và tên");
-        var dateOfBirth = new DatePicker(LocalDate.now().minusYears(18));
+        var dateOfBirth = Ui.datePicker(LocalDate.now().minusYears(18));
         dateOfBirth.getStyleClass().add("bm-input");
         ComboBox<Gender> gender = new ComboBox<>();
         gender.getItems().setAll(Gender.values());
@@ -239,7 +236,7 @@ final class ResidentView extends VBox {
             @Override public HouseholdRelationship fromString(String value) { return HouseholdRelationship.OTHER; }
         });
         relationship.getStyleClass().add("bm-input");
-        var moveIn = new DatePicker(LocalDate.now());
+        var moveIn = Ui.datePicker(LocalDate.now());
         moveIn.getStyleClass().add("bm-input");
         if (selected == null) {
             apartment.setValue(apartments.isEmpty() ? null : apartments.getFirst());
@@ -293,7 +290,9 @@ final class ResidentView extends VBox {
                 Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
                 confirm.setTitle("Thay đổi chủ hộ");
                 confirm.setHeaderText("Hộ đã có chủ hộ là " + conflict.headName() + ".");
-                confirm.setContentText("Chuyển người này sang quan hệ Khác và đặt nhân khẩu mới làm chủ hộ?");
+                confirm.setContentText("Quan hệ của chủ hộ hiện tại chuyển thành Khác. "
+                        + resident.fullName() + " trở thành chủ hộ.");
+                ((Button) confirm.getDialogPane().lookupButton(ButtonType.OK)).setText("Thay đổi chủ hộ");
                 confirm.initOwner(dialog.getDialogPane().getScene().getWindow());
                 if (confirm.showAndWait().filter(ButtonType.OK::equals).isPresent()) {
                     saveResident(dialog, save, resident, true);
@@ -322,7 +321,7 @@ final class ResidentView extends VBox {
         GridPane form = new GridPane();
         form.setHgap(14);
         form.setVgap(12);
-        var moveOut = new DatePicker(LocalDate.now());
+        var moveOut = Ui.datePicker(LocalDate.now());
         moveOut.getStyleClass().add("bm-input");
         addRow(form, 0, "Ngày chuyển đi", moveOut);
         var successor = new ComboBox<Resident>();

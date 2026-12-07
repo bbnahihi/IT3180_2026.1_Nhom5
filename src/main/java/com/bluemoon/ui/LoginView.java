@@ -9,6 +9,7 @@ import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -22,15 +23,11 @@ final class LoginView extends StackPane {
     private final Label footer = AuthLayout.wrapped("Tài khoản do Ban quản trị chung cư BlueMoon cấp.\n"
             + "Hãy đổi mật khẩu sau lần đăng nhập đầu tiên.", "bm-auth-foot");
 
-    LoginView(AppServices services, Consumer<AppUser> onLogin, Button themeSwitch) {
+    LoginView(AppServices services, Consumer<AppUser> onLogin, ToggleButton themeSwitch) {
         this.services = services;
         this.onLogin = onLogin;
 
-        themeSwitch.getStyleClass().setAll("button", "bm-btn", "bm-ghost", "bm-sm");
-        Label contact = Ui.label("Liên hệ Ban quản trị", "bm-strong");
-        HBox header = new HBox(8, Ui.label("Cần hỗ trợ?", "bm-muted"), contact, themeSwitch);
-        header.setAlignment(Pos.CENTER_RIGHT);
-        layout = new AuthLayout(AuthLayout.Screen.LOGIN, loginForm(), header, footer);
+        layout = new AuthLayout(AuthLayout.Screen.LOGIN, loginForm(), themeSwitch, footer);
         getChildren().add(layout);
     }
 
@@ -46,7 +43,7 @@ final class LoginView extends StackPane {
         VBox passwordField = AuthLayout.field("Mật khẩu", password, "lock", true);
         identifier.setOnAction(event -> AuthLayout.focusField(passwordField));
 
-        Hyperlink forgotPassword = new Hyperlink("Quên mật khẩu?");
+        Hyperlink forgotPassword = new Hyperlink("Lấy lại mật khẩu");
         forgotPassword.getStyleClass().add("bm-link");
         forgotPassword.focusedProperty().addListener((observable, previous, focused) ->
                 forgotPassword.setStyle(focused ? "-fx-underline: true;" : ""));

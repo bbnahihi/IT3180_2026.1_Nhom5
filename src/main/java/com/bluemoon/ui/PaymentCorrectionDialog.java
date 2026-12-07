@@ -13,7 +13,6 @@ import javafx.scene.Node;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -127,7 +126,7 @@ final class PaymentCorrectionDialog {
             @Override public Kind fromString(String value) { return null; }
         });
         var amount = Ui.textField("Số nguyên VND");
-        var date = new DatePicker(LocalDate.now());
+        var date = Ui.datePicker(LocalDate.now());
         date.setEditable(false);
         date.getStyleClass().add("bm-input");
         var reason = new TextArea();
@@ -163,7 +162,7 @@ final class PaymentCorrectionDialog {
             Kind selected = kind.getValue();
             String entered = amount.getText().strip();
             if (selected != Kind.VOID && !entered.matches("[+-]?[0-9]{1,15}")) {
-                feedback.setText("Nhập số tiền nguyên theo VND, ví dụ 50000.");
+                feedback.setText("Nhập số tiền nguyên theo VND.");
                 return;
             }
             if (reason.getText().isBlank() || reason.getText().strip().length() > 500) {

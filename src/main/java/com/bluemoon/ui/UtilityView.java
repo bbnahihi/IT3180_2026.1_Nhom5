@@ -193,7 +193,8 @@ final class UtilityView extends VBox {
         year.getStyleClass().add("bm-input");
         HBox period = new HBox(8, Ui.label("Tháng", "bm-field-label"), month,
                 Ui.label("Năm", "bm-field-label"), year);
-        TextField amount = Ui.textField("Ví dụ: 350000");
+        period.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        TextField amount = Ui.textField("Nhập số tiền hóa đơn");
         amount.getStyleClass().add("money");
         TextField provider = Ui.textField("Tên đơn vị cung cấp");
         TextField reference = Ui.textField("Mã hóa đơn (không bắt buộc)");
@@ -246,13 +247,14 @@ final class UtilityView extends VBox {
     private void delete(UtilityBill bill) {
         if (busy.get() || bill.issued()) return;
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
-        Label message = new Label("Xóa hóa đơn " + typeName(bill.type()) + " của căn hộ " + bill.apartmentCode() + "?");
+        Label message = new Label("Hóa đơn " + typeName(bill.type()) + " của căn hộ " + bill.apartmentCode() + " sẽ bị xóa.");
         message.setWrapText(true);
         confirmation.getDialogPane().setContent(message);
         confirmation.setTitle("Xóa hóa đơn tiện ích");
         confirmation.setHeaderText("Kỳ " + "%02d/%d".formatted(bill.month(), bill.year()));
         confirmation.initOwner(getScene().getWindow());
-        var confirm = confirmation.getDialogPane().lookupButton(ButtonType.OK);
+        var confirm = (Button) confirmation.getDialogPane().lookupButton(ButtonType.OK);
+        confirm.setText("Xóa hóa đơn");
         confirm.addEventFilter(ActionEvent.ACTION, event -> {
             event.consume();
             Ui.submitInBackground(confirmation, ButtonType.OK, "Đang xóa hóa đơn…", () -> {

@@ -8,9 +8,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
-import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Separator;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
@@ -54,8 +52,10 @@ final class AuthLayout extends GridPane {
         panel = new BorderPane(scroll);
         panel.getStyleClass().add("bm-auth-panel");
         if (header != null) {
-            panel.setTop(header);
-            BorderPane.setMargin(header, new Insets(0, 0, 8, 0));
+            var top = new HBox(header);
+            top.setAlignment(Pos.CENTER_RIGHT);
+            panel.setTop(top);
+            BorderPane.setMargin(top, new Insets(0, 0, 8, 0));
         }
         show(screen, form, footer);
     }
@@ -101,22 +101,14 @@ final class AuthLayout extends GridPane {
         Label lead = wrapped(switch (screen) {
             case LOGIN -> "Mọi khoản phí, công nợ và hồ sơ cư trú của tòa nhà ở một nơi. Xem ngay căn nào đã nộp và căn nào còn nợ.";
             case RECOVERY -> "Xác minh danh tính bằng thông tin đã đăng ký với Ban quản trị để đặt lại mật khẩu.";
-            case FIRST_ADMIN -> "Bắt đầu bằng tài khoản Ban quản trị: thêm căn hộ và cư dân, khai báo khoản thu, rồi phát hành kỳ thu đầu tiên.";
+            case FIRST_ADMIN -> "Ban quản trị thiết lập hồ sơ căn hộ, cư dân và tài khoản. Kế toán phát hành kỳ thu và ghi nhận thanh toán.";
         }, "bm-auth-lead");
         lead.setMaxWidth(435);
-        VBox introduction = new VBox(32, logo, new VBox(12, headline, lead));
-
-        HBox dots = new HBox(6);
-        for (int i = 0; i < 3; i++) {
-            Region dot = new Region();
-            dot.getStyleClass().add("bm-auth-dot");
-            if (i == screen.ordinal()) dot.getStyleClass().add("on");
-            dots.getChildren().add(dot);
-        }
-        StackPane preview = preview();
-        BorderPane brand = new BorderPane(preview, introduction, null, dots, null);
+        VBox introduction = new VBox(12, headline, lead);
+        introduction.setAlignment(Pos.CENTER_LEFT);
+        BorderPane brand = new BorderPane(introduction, logo, null, null, null);
         brand.getStyleClass().add("bm-auth-brand");
-        BorderPane.setMargin(preview, new Insets(12, 0, 12, 0));
+        BorderPane.setMargin(introduction, new Insets(24, 0, 24, 0));
         return brand;
     }
 
@@ -132,56 +124,6 @@ final class AuthLayout extends GridPane {
         text.getStyleClass().add(accent ? "bm-auth-headline-accent" : "bm-auth-headline");
         if (!accent) text.setStyle("-fx-fill: -bm-ink-inverse;");
         return text;
-    }
-
-    private static StackPane preview() {
-        StackPane chip = new StackPane(new FontIcon("fth-moon"));
-        chip.getStyleClass().addAll("bm-kpi-chip", "moon");
-        HBox heading = new HBox(8, Ui.label("Tỉ lệ thu kỳ 12/2026", "bm-kpi-label"), Ui.spacer(), chip);
-        heading.setAlignment(Pos.CENTER_LEFT);
-        ProgressBar progress = new ProgressBar(0.771);
-        progress.getStyleClass().add("bm-progress");
-        progress.setMaxWidth(Double.MAX_VALUE);
-        Label trend = Ui.label("+8,6%", "bm-trend");
-        trend.getStyleClass().add("good");
-        HBox change = new HBox(6, trend, Ui.label("so với kỳ trước", "bm-caption"));
-        change.setAlignment(Pos.CENTER_LEFT);
-        VBox metric = new VBox(heading, Ui.label("77,1%", "bm-kpi-value"), progress, change);
-        metric.getStyleClass().addAll("bm-card", "bm-kpi");
-        metric.setMaxSize(290, Region.USE_PREF_SIZE);
-
-        VBox list = new VBox(7,
-                payment("A103", "Trần Thị Hồng Nhung", "blue", "Đã thanh toán", "paid"), new Separator(),
-                payment("A105", "Lê Quốc Huy", "peach", "Thu một phần", "partial"), new Separator(),
-                payment("B302", "Đặng Thu Hương", "butter", "Nộp thừa", "over"));
-        list.getStyleClass().add("bm-card");
-        list.setPadding(new Insets(14));
-        list.setMaxSize(348, Region.USE_PREF_SIZE);
-
-        Label caption = Ui.label("Dữ liệu minh họa", "bm-auth-lead");
-        StackPane preview = new StackPane(metric, list, caption);
-        preview.setMaxSize(590, 340);
-        preview.setPrefHeight(340);
-        preview.setMouseTransparent(true);
-        StackPane.setAlignment(metric, Pos.TOP_LEFT);
-        StackPane.setAlignment(list, Pos.BOTTOM_RIGHT);
-        StackPane.setAlignment(caption, Pos.BOTTOM_RIGHT);
-        StackPane.setMargin(list, new Insets(0, 0, 24, 0));
-        return preview;
-    }
-
-    private static HBox payment(String apartment, String resident, String color, String status, String state) {
-        Label avatar = Ui.label(apartment, "bm-avatar");
-        avatar.getStyleClass().addAll("apt", color);
-        Label pill = Ui.label(status, "bm-pill");
-        pill.getStyleClass().add(state);
-        Circle dot = new Circle(3);
-        dot.getStyleClass().add("bm-pill-dot");
-        pill.setGraphic(dot);
-        HBox row = new HBox(8, avatar,
-                new VBox(2, Ui.label(apartment, "bm-strong"), Ui.label(resident, "bm-caption")), Ui.spacer(), pill);
-        row.setAlignment(Pos.CENTER_LEFT);
-        return row;
     }
 
     static VBox formHeading(String title, String subtitle) {

@@ -2,8 +2,6 @@ package com.bluemoon.ui;
 
 import com.bluemoon.model.AnnualFeeEntry;
 import com.bluemoon.model.MonthlyFinanceReport;
-import javafx.scene.control.Alert;
-import javafx.scene.control.ButtonType;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -99,14 +97,7 @@ public final class MonthlyReportExporter {
         String extension = pattern.substring(1);
         File target = selected.getName().toLowerCase(Locale.ROOT).endsWith(extension)
                 ? selected : new File(selected.getParentFile(), selected.getName() + extension);
-        if (target.exists()) {
-            Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
-                    "Tệp đã tồn tại. Ghi đè tệp này?", ButtonType.OK, ButtonType.CANCEL);
-            confirmation.setTitle("Xác nhận ghi đè");
-            confirmation.setHeaderText(target.getName());
-            confirmation.initOwner(owner);
-            if (confirmation.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return null;
-        }
+        if (target.exists() && !Ui.confirmOverwrite(owner, target.getName())) return null;
         return target.toPath();
     }
 

@@ -10,9 +10,13 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.DialogPane;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.text.Font;
 import javafx.stage.Window;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -61,11 +65,28 @@ final class AppTheme {
         Window.getWindows().addListener(windows);
     }
 
-    Button switchButton() {
-        Button button = Ui.button("", false);
-        button.textProperty().bind(Bindings.when(dark).then("Chế độ sáng").otherwise("Chế độ tối"));
+    ToggleButton switchButton() {
+        var lightIcon = new FontIcon("fth-sun");
+        var darkIcon = new FontIcon("fth-moon");
+        var thumb = new StackPane(lightIcon, darkIcon);
+        thumb.getStyleClass().add("bm-theme-thumb");
+        var track = new StackPane(thumb);
+        track.getStyleClass().add("bm-theme-track");
+        track.setMouseTransparent(true);
+
+        var button = new ToggleButton("", track);
+        button.getStyleClass().add("bm-theme-switch");
+        button.setSelected(dark.get());
+        button.setAccessibleText("Chế độ tối");
+        thumb.translateXProperty().bind(Bindings.when(button.selectedProperty()).then(12.0).otherwise(-12.0));
+        lightIcon.visibleProperty().bind(button.selectedProperty().not());
+        darkIcon.visibleProperty().bind(button.selectedProperty());
+        var tip = new Tooltip();
+        tip.textProperty().bind(Bindings.when(button.selectedProperty())
+                .then("Chuyển sang chế độ sáng").otherwise("Chuyển sang chế độ tối"));
+        button.setTooltip(tip);
         button.setOnAction(event -> {
-            dark.set(!dark.get());
+            dark.set(button.isSelected());
             styleRoot(scene.getRoot());
             Window.getWindows().forEach(this::styleDialog);
             preferences.putBoolean(DARK_KEY, dark.get());
@@ -92,7 +113,10 @@ final class AppTheme {
         for (var type : pane.getButtonTypes()) {
             if (pane.lookupButton(type) instanceof Button button) {
                 if (!button.getStyleClass().contains("bm-btn")) {
-                    if (type == ButtonType.CANCEL) button.setText("Hủy");
+                    if (type == ButtonType.CANCEL && type.getText().equals(button.getText())) button.setText("Hủy");
+                    if (type == ButtonType.OK && type.getText().equals(button.getText())) {
+                        button.setText(pane.getButtonTypes().size() == 1 ? "Đóng" : "Xác nhận");
+                    }
                     ButtonBar.setButtonUniformSize(button, false);
                     // ButtonBar may have measured the button before the BlueMoon font was applied.
                     button.setPrefWidth(Region.USE_COMPUTED_SIZE);

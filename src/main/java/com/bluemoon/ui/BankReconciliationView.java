@@ -60,7 +60,7 @@ final class BankReconciliationView extends VBox {
         var statements = Ui.tableCard(table, toolbar, status);
         table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
         table.setPlaceholder(Ui.empty("Không có giao dịch trong danh sách này."));
-        table.getColumns().add(Ui.textColumn("Ngày giao dịch", 105, 120, row -> Ui.date(row.input().date())));
+        table.getColumns().add(Ui.textColumn("Ngày giao dịch", 132, 132, row -> Ui.date(row.input().date())));
         table.getColumns().add(Ui.textColumn("Mã giao dịch", 110, 130, row -> row.input().reference()));
         table.getColumns().add(Ui.textColumn("Người chuyển", 120, 150, row -> row.input().payer()));
         var amount = Ui.<BankTransaction>moneyColumn("Số tiền", row -> row.input().amount());

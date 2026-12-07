@@ -5,7 +5,7 @@ import com.bluemoon.service.AccountService;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
-import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -24,7 +24,7 @@ final class InitialAdminView extends StackPane {
     private final Label error = new Label();
     private final Label confirmationError = new Label();
 
-    InitialAdminView(AccountService accounts, Consumer<AppUser> onCreated) {
+    InitialAdminView(AccountService accounts, Consumer<AppUser> onCreated, ToggleButton themeSwitch) {
         this.accounts = accounts;
         this.onCreated = onCreated;
 
@@ -36,10 +36,7 @@ final class InitialAdminView extends StackPane {
         confirmation.setOnAction(event -> create.fire());
 
         VBox heading = AuthLayout.formHeading("Tạo tài khoản Ban quản trị",
-                "Cơ sở dữ liệu chưa có tài khoản nào. Tạo tài khoản quản trị đầu tiên để bắt đầu thiết lập chung cư.");
-        Label setup = Ui.label("Thiết lập lần đầu", "bm-pill");
-        setup.getStyleClass().add("info");
-        heading.getChildren().add(0, setup);
+                "Tạo tài khoản quản trị đầu tiên để thiết lập chung cư BlueMoon.");
 
         VBox passwordField = AuthLayout.field("Mật khẩu", password, "lock");
         passwordField.getChildren().add(AuthLayout.passwordRequirements(password));
@@ -51,7 +48,7 @@ final class InitialAdminView extends StackPane {
                 AuthLayout.field("Tên hiển thị", displayName, null),
                 pair(AuthLayout.field("Email", email, "mail"), AuthLayout.field("Số điện thoại", phone, "phone")),
                 pair(passwordField, confirmationField), AuthLayout.alert(error, true), create);
-        getChildren().add(new AuthLayout(AuthLayout.Screen.FIRST_ADMIN, form, null, null));
+        getChildren().add(new AuthLayout(AuthLayout.Screen.FIRST_ADMIN, form, themeSwitch, null));
     }
 
     private static GridPane pair(VBox left, VBox right) {

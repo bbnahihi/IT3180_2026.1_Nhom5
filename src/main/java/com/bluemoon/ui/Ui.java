@@ -8,8 +8,11 @@ import javafx.event.EventHandler;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
@@ -22,13 +25,16 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
+import javafx.stage.Window;
 import javafx.stage.WindowEvent;
+import javafx.util.converter.LocalDateStringConverter;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
 import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
@@ -36,27 +42,11 @@ import java.util.function.Function;
 
 final class Ui {
     private static final NumberFormat CURRENCY = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("vi-VN"));
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu");
+    private static final DateTimeFormatter DATE_INPUT = DateTimeFormatter.ofPattern("d/M/uuuu")
+            .withResolverStyle(ResolverStyle.STRICT);
 
     private Ui() {}
-
-    static VBox page(String title, String subtitle, Node... content) {
-        VBox box = new VBox(20, pageHeader(title, subtitle));
-        box.getStyleClass().add("page");
-        box.getChildren().addAll(content);
-        return box;
-    }
-
-    static VBox pageHeader(String title, String subtitle) {
-        VBox header = new VBox(4, label(title, "bm-display"));
-        header.getStyleClass().add("bm-page-heading");
-        if (subtitle != null && !subtitle.isBlank()) {
-            Label intro = label(subtitle, "bm-muted");
-            intro.setWrapText(true);
-            header.getChildren().add(intro);
-        }
-        return header;
-    }
 
     static Label label(String value, String style) {
         Label label = new Label(value);
@@ -75,6 +65,15 @@ final class Ui {
         table.getStyleClass().add("bm-table");
         table.setPlaceholder(empty("Chưa có dữ liệu."));
         return table;
+    }
+
+    static <T> void fitTableColumns(TableView<T> table) {
+        // The constrained policy hides the horizontal scrollbar even when columns hit their minimum widths.
+        table.columnResizePolicyProperty().bind(javafx.beans.binding.Bindings.createObjectBinding(() -> {
+            double minimum = table.getVisibleLeafColumns().stream().mapToDouble(TableColumn::getMinWidth).sum();
+            return table.getWidth() >= minimum + 16
+                    ? TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN : TableView.UNCONSTRAINED_RESIZE_POLICY;
+        }, table.widthProperty(), table.getVisibleLeafColumns()));
     }
 
     static VBox tableCard(TableView<?> table, Node... controls) {
@@ -232,6 +231,13 @@ final class Ui {
         return CURRENCY.format(value == null ? BigDecimal.ZERO : value);
     }
 
+    static DatePicker datePicker(LocalDate initialDate) {
+        var picker = new DatePicker(initialDate);
+        picker.setConverter(new LocalDateStringConverter(DATE, DATE_INPUT));
+        picker.setPromptText("dd/mm/yyyy");
+        return picker;
+    }
+
     static String date(LocalDate value) {
         return value == null ? "—" : DATE.format(value);
     }
@@ -261,6 +267,16 @@ final class Ui {
         HBox alert = new HBox(new FontIcon("fth-" + icon), text);
         alert.getStyleClass().addAll("bm-alert", variant);
         return alert;
+    }
+
+    static boolean confirmOverwrite(Window owner, String fileName) {
+        var overwrite = new ButtonType("Ghi đè tệp", ButtonBar.ButtonData.OK_DONE);
+        var dialog = new Alert(Alert.AlertType.CONFIRMATION,
+                "Tệp mới sẽ thay thế nội dung tệp hiện có.", overwrite, ButtonType.CANCEL);
+        dialog.setTitle("Ghi đè tệp");
+        dialog.setHeaderText(fileName);
+        dialog.initOwner(owner);
+        return dialog.showAndWait().filter(overwrite::equals).isPresent();
     }
 
     private static void showAlert(String title, String message, String variant, String icon) {

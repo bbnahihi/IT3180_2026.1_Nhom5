@@ -6,14 +6,13 @@ import com.bluemoon.model.Domain.ChargeStatus;
 import com.bluemoon.model.Domain.HouseholdDebt;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleBooleanProperty;
-import javafx.geometry.Insets;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
+import javafx.scene.layout.TilePane;
 import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
@@ -35,10 +34,10 @@ final class DebtView extends VBox {
     private final Map<String, BillingPeriod> periodsByLabel = new HashMap<>();
     private final ComboBox<String> statusFilter = new ComboBox<>();
     private final TextField apartmentFilter = new TextField();
-    private final ComboBox<String> floorFrom = floorPicker();
-    private final ComboBox<String> floorTo = floorPicker();
+    private final ComboBox<String> floorFrom = floorPicker("Từ tầng");
+    private final ComboBox<String> floorTo = floorPicker("Đến tầng");
     private final TableView<HouseholdDebt> table = Ui.table();
-    private final HBox summaries = new HBox(12);
+    private final TilePane summaries = new TilePane(12, 12);
     private final Label footer = Ui.label("", "muted");
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
 
@@ -46,8 +45,6 @@ final class DebtView extends VBox {
         this.services = services;
         this.user = user;
         setSpacing(18);
-        setPadding(new Insets(28, 32, 32, 32));
-        getStyleClass().add("page");
         periodFilter.setPromptText("Chọn kỳ thu");
         periodFilter.setPrefWidth(135);
         periodFilter.getStyleClass().add("bm-input");
@@ -72,14 +69,14 @@ final class DebtView extends VBox {
                 metric("Đã thanh toán", "0 ₫", "summary-accent"),
                 metric("Còn nợ", "0 ₫", "summary-warn"),
                 metric("Hộ đã hoàn tất", "0/0", ""));
-        for (var node : summaries.getChildren()) HBox.setHgrow(node, Priority.ALWAYS);
-        floorFrom.setAccessibleText("Từ tầng");
-        floorFrom.setTooltip(new javafx.scene.control.Tooltip("Từ tầng"));
-        floorTo.setAccessibleText("Đến tầng");
-        floorTo.setTooltip(new javafx.scene.control.Tooltip("Đến tầng"));
-        var toolbar = Ui.toolbar(periodFilter, apartmentFilter, statusFilter, floorFrom, floorTo, filter, export);
+        summaries.setPrefColumns(4);
+        summaries.prefTileWidthProperty().bind(Bindings.createDoubleBinding(() -> {
+            int columns = getWidth() < 960 ? 2 : 4;
+            return Math.max(0, Math.floor((getWidth() - summaries.getHgap() * (columns - 1)) / columns));
+        }, widthProperty()));
+        var toolbar = Ui.toolbar(periodFilter, apartmentFilter, statusFilter, new HBox(12, floorFrom, floorTo), filter, export);
         toolbar.disableProperty().bind(loading);
-        getChildren().addAll(Ui.pageHeader("Công nợ theo hộ", ""), summaries, Ui.tableCard(table, toolbar), footer);
+        getChildren().addAll(summaries, Ui.tableCard(table, toolbar), footer);
         table.setSelectionModel(null);
         configureTable();
         refresh();
@@ -182,7 +179,7 @@ final class DebtView extends VBox {
                 + paid.multiply(BigDecimal.valueOf(100)).divide(totalDue, 1, RoundingMode.HALF_UP)
                         .toPlainString().replace('.', ',') + "%";
         setMetric(0, "Tổng phải thu", Ui.money(totalDue), "");
-        setMetric(1, "Đã thanh toán", Ui.money(paid) + rate, "summary-accent");
+        setMetric(1, "Đã thanh toán" + rate, Ui.money(paid), "summary-accent");
         setMetric(2, "Còn nợ", Ui.money(balance), "summary-warn");
         boolean allPeriods = ALL_PERIODS.equals(periodFilter.getValue());
         setMetric(3, allPeriods ? "Dòng đã đóng đủ" : "Hộ đã hoàn tất", complete + "/" + billed, "");
@@ -192,7 +189,6 @@ final class DebtView extends VBox {
 
     private void setMetric(int index, String title, String value, String valueStyle) {
         summaries.getChildren().set(index, metric(title, value, valueStyle));
-        HBox.setHgrow(summaries.getChildren().get(index), Priority.ALWAYS);
     }
 
     private ChargeStatus selectedStatus() {
@@ -210,20 +206,22 @@ final class DebtView extends VBox {
     }
 
     private static VBox metric(String title, String value, String valueStyle) {
-        Label label = Ui.label(title, "summary-label");
-        Label amount = Ui.label(value, "summary-value");
+        Label label = AuthLayout.wrapped(title, "summary-label");
+        Label amount = AuthLayout.wrapped(value, "summary-value");
         if (!valueStyle.isBlank()) amount.getStyleClass().add(valueStyle);
         VBox box = new VBox(10, label, amount);
+        box.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
         box.getStyleClass().add("summary-item");
         return box;
     }
 
-    private static ComboBox<String> floorPicker() {
+    private static ComboBox<String> floorPicker(String title) {
         ComboBox<String> floor = new ComboBox<>();
-        floor.getItems().add("Tất cả tầng");
+        floor.setAccessibleText(title);
+        floor.getItems().add(title);
         floor.getItems().addAll(java.util.stream.IntStream.rangeClosed(1, 30)
                 .mapToObj(value -> "Tầng " + value).toList());
-        floor.setValue("Tất cả tầng");
+        floor.getSelectionModel().selectFirst();
         floor.setPrefWidth(122);
         floor.getStyleClass().add("bm-input");
         return floor;
@@ -231,7 +229,7 @@ final class DebtView extends VBox {
 
     private static Integer floorValue(ComboBox<String> picker) {
         String value = picker.getValue();
-        return value == null || value.equals("Tất cả tầng") ? null : Integer.valueOf(value.substring(5).trim());
+        return value == null || value.equals(picker.getItems().getFirst()) ? null : Integer.valueOf(value.substring(5));
     }
 
     private static String status(ChargeStatus status) {

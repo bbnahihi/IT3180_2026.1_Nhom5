@@ -69,7 +69,7 @@ public final class BlueMoonApplication extends Application {
     }
 
     private void connect() {
-        setRoot(new ConnectionView("Đang kết nối cơ sở dữ liệu...", null, this::connect));
+        setRoot(new ConnectionView("Đang kết nối cơ sở dữ liệu…", "", null));
         Database database = new Database();
         AppRepository repository = new AppRepository(database);
         Task<Boolean> task = new Task<>() {
@@ -82,10 +82,10 @@ public final class BlueMoonApplication extends Application {
         task.setOnSucceeded(event -> {
             startReminderScheduler();
             setRoot(task.getValue() ? new LoginView(services, this::openApp, theme.switchButton())
-                    : new InitialAdminView(services.accounts(), this::openApp));
+                    : new InitialAdminView(services.accounts(), this::openApp, theme.switchButton()));
         });
-        task.setOnFailed(event -> setRoot(new ConnectionView(
-                "Không kết nối được MySQL", task.getException(), this::connect)));
+        task.setOnFailed(event -> setRoot(new ConnectionView("Kết nối cơ sở dữ liệu thất bại",
+                "Kiểm tra dịch vụ cơ sở dữ liệu hoặc liên hệ người quản trị hệ thống.", this::connect)));
         Thread thread = new Thread(task, "bluemoon-database-bootstrap");
         thread.setDaemon(true);
         thread.start();

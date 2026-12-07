@@ -10,7 +10,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
@@ -113,9 +112,9 @@ final class FeeView extends VBox {
         dialog.initOwner(getScene().getWindow());
         ButtonType save = new ButtonType("Tạo khoản thu", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
-        var code = Ui.textField("Ví dụ: SERVICE");
+        var code = Ui.textField("Nhập mã khoản thu");
         var name = Ui.textField("Tên khoản thu");
-        var price = Ui.textField("Ví dụ: 3000");
+        var price = Ui.textField("Nhập đơn giá");
         price.getStyleClass().add("money");
         var basis = basisPicker();
         ComboBox<Boolean> required = new ComboBox<>();
@@ -126,7 +125,7 @@ final class FeeView extends VBox {
             @Override public Boolean fromString(String value) { return true; }
         });
         required.getStyleClass().add("bm-input");
-        var effective = new DatePicker(LocalDate.now());
+        var effective = Ui.datePicker(LocalDate.now());
         effective.getStyleClass().add("bm-input");
         Label basisLabel = formLabel("Cách tính");
         Label priceLabel = formLabel("Đơn giá");
@@ -194,9 +193,9 @@ final class FeeView extends VBox {
         dialog.initOwner(getScene().getWindow());
         ButtonType save = new ButtonType("Lưu đơn giá", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
-        var price = Ui.textField("Ví dụ: 3500");
+        var price = Ui.textField("Nhập đơn giá mới");
         price.getStyleClass().add("money");
-        var effective = new DatePicker(LocalDate.now());
+        var effective = Ui.datePicker(LocalDate.now());
         effective.getStyleClass().add("bm-input");
         GridPane form = form();
         addRow(form, 0, "Đơn giá mới", price);

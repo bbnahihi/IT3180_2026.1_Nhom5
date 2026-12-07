@@ -50,7 +50,7 @@ final class PasswordRecoveryView extends VBox {
         back.setOnAction(event -> backToLogin.run());
         getChildren().addAll(back, body);
         if (client == null) {
-            body.getChildren().addAll(AuthLayout.formHeading("Quên mật khẩu", "Cần hỗ trợ lấy lại tài khoản?"),
+            body.getChildren().addAll(AuthLayout.formHeading("Lấy lại mật khẩu", "Ban quản trị hỗ trợ khôi phục tài khoản."),
                     AuthLayout.alert(new Label("Liên hệ Ban quản trị để xác minh danh tính và được cấp lại mật khẩu."), false));
             Platform.runLater(back::requestFocus);
             return;
@@ -68,7 +68,7 @@ final class PasswordRecoveryView extends VBox {
             if (challenge == null) request();
             else complete();
         });
-        showStep("Quên mật khẩu", "Nhập thông tin đã xác minh với Ban quản trị.",
+        showStep("Lấy lại mật khẩu", "Nhập thông tin đã xác minh với Ban quản trị.",
                 withError(AuthLayout.field("CCCD/CMND", nationalId, "credit-card"), identityError),
                 withError(AuthLayout.field("Số điện thoại", phone, "phone"), phoneError),
                 AuthLayout.alert(new Label("Mã xác minh được gửi qua SMS đến số điện thoại đã xác minh."), false));

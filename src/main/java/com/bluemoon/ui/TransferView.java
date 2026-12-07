@@ -93,7 +93,7 @@ final class TransferView extends VBox {
         amount.getStyleClass().add("money");
         amount.setText(charge.balance().toPlainString());
         var reference = Ui.textField("Mã giao dịch trên sao kê hoặc ứng dụng ngân hàng");
-        DatePicker date = new DatePicker(LocalDate.now());
+        DatePicker date = Ui.datePicker(LocalDate.now());
         date.getStyleClass().add("bm-input");
         date.setEditable(false);
         date.setAccessibleText("Ngày chuyển khoản");
@@ -115,14 +115,16 @@ final class TransferView extends VBox {
             showQr.setOnAction(event -> showPaymentQr(dialog.getDialogPane().getScene().getWindow(), charge, qr));
             content.getChildren().add(showQr);
         });
+        var dateRow = new HBox(12, dateLabel, date);
+        dateRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         content.getChildren().addAll(instructions, field("Tên người chuyển", payer), field("Số tiền đã chuyển (VND)", amount),
-                new HBox(12, dateLabel, date), field("Mã giao dịch ngân hàng", reference), error);
+                dateRow, field("Mã giao dịch ngân hàng", reference), error);
         dialog.getDialogPane().setContent(content);
         dialog.getDialogPane().lookupButton(send).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
             event.consume();
             String value = amount.getText().strip();
             if (!value.matches("[0-9]{1,15}")) {
-                error.setText("Nhập số tiền nguyên, ví dụ 100000.");
+                error.setText("Nhập số tiền nguyên theo VND.");
                 return;
             }
             var transferred = new BigDecimal(value);
@@ -204,9 +206,14 @@ final class TransferView extends VBox {
         error.setWrapText(true);
         dialog.getDialogPane().setPrefWidth(500);
         reason.getStyleClass().add("bm-input");
-        dialog.getDialogPane().setContent(new VBox(10,
-                Ui.label(Ui.money(row.amount()) + " · " + Ui.date(row.transferredOn()) + " · " + row.payerName(), "section-title"),
-                Ui.label("Mã giao dịch " + row.reference(), "bm-help"), field("Lý do nếu từ chối", reason), error));
+        var summary = AuthLayout.wrapped(Ui.money(row.amount()) + " · " + Ui.date(row.transferredOn())
+                + " · " + row.payerName(), "section-title");
+        var bankReference = new TextArea(row.reference());
+        bankReference.getStyleClass().add("bm-input");
+        bankReference.setEditable(false);
+        bankReference.setWrapText(true);
+        dialog.getDialogPane().setContent(new VBox(10, summary, field("Mã giao dịch ngân hàng", bankReference),
+                field("Lý do nếu từ chối", reason), error));
         for (ButtonType action : List.of(approve, reject)) {
             dialog.getDialogPane().lookupButton(action).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
                 event.consume();

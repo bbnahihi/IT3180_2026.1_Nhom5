@@ -37,8 +37,6 @@ final class AccountView extends VBox {
         this.services = services;
         this.user = user;
         setSpacing(18);
-        setPadding(new Insets(28, 32, 32, 32));
-        getStyleClass().add("page");
         var create = Ui.button("Tạo tài khoản", true);
         create.setOnAction(event -> create());
         var refresh = Ui.button("Làm mới", false);
@@ -46,7 +44,7 @@ final class AccountView extends VBox {
         var toolbar = Ui.toolbar(refresh, create);
         toolbar.disableProperty().bind(busy);
         table.disableProperty().bind(busy);
-        getChildren().addAll(Ui.pageHeader("Tài khoản & phân quyền", ""), Ui.tableCard(table, toolbar));
+        getChildren().add(Ui.tableCard(table, toolbar));
         table.setPlaceholder(Ui.empty(tableStatus));
         table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
         table.setSelectionModel(null);

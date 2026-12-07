@@ -39,8 +39,6 @@ final class ResidenceChangeView extends VBox {
         this.services = services;
         this.user = user;
         setSpacing(18);
-        setPadding(new Insets(28, 32, 32, 32));
-        getStyleClass().add("page");
         Button refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> load());
         var toolbar = Ui.toolbar(refresh);
@@ -53,7 +51,7 @@ final class ResidenceChangeView extends VBox {
         tableStatus.setWrapText(true);
         actionStatus.visibleProperty().bind(actionStatus.textProperty().isNotEmpty());
         actionStatus.managedProperty().bind(actionStatus.visibleProperty());
-        getChildren().addAll(Ui.pageHeader("Biến động cư trú", ""), Ui.tableCard(table, toolbar, actionStatus));
+        getChildren().add(Ui.tableCard(table, toolbar, actionStatus));
         table.setSelectionModel(null);
         configureTable();
         load();
@@ -136,12 +134,12 @@ final class ResidenceChangeView extends VBox {
         });
         status.setValue(ResidenceStatus.TEMPORARY_RESIDENCE);
         status.getStyleClass().add("bm-input");
-        DatePicker start = new DatePicker(LocalDate.now());
+        DatePicker start = Ui.datePicker(LocalDate.now());
         start.getStyleClass().add("bm-input");
-        DatePicker end = new DatePicker();
+        DatePicker end = Ui.datePicker(null);
         end.getStyleClass().add("bm-input");
         TextArea reason = new TextArea();
-        reason.setPromptText("Ví dụ: đi công tác, chuyển đến tạm thời...");
+        reason.setPromptText("Nhập lý do thay đổi cư trú");
         reason.setWrapText(true);
         reason.setPrefRowCount(3);
         reason.getStyleClass().add("bm-input");

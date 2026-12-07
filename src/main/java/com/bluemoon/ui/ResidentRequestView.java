@@ -48,8 +48,6 @@ final class ResidentRequestView extends VBox {
         this.services = services;
         this.user = user;
         setSpacing(18);
-        setPadding(new Insets(28, 32, 32, 32));
-        getStyleClass().add("page");
         statusFilter.setPromptText("Tất cả trạng thái");
         statusFilter.setAccessibleText("Trạng thái yêu cầu");
         statusFilter.getItems().setAll(RequestStatus.values());
@@ -82,8 +80,7 @@ final class ResidentRequestView extends VBox {
         tableStatus.setWrapText(true);
         actionStatus.visibleProperty().bind(actionStatus.textProperty().isNotEmpty());
         actionStatus.managedProperty().bind(actionStatus.visibleProperty());
-        String heading = user.role() == Role.RESIDENT ? "Yêu cầu của tôi" : "Yêu cầu – phản ánh";
-        getChildren().addAll(Ui.pageHeader(heading, ""), Ui.tableCard(table, toolbar, actionStatus));
+        getChildren().add(Ui.tableCard(table, toolbar, actionStatus));
         configureTable();
         load(openEditor ? () -> edit(null) : null);
     }
@@ -98,7 +95,7 @@ final class ResidentRequestView extends VBox {
         table.getColumns().add(Ui.textColumn("Nhóm", 88, 100,
                 request -> categoryName(request.category())));
         table.getColumns().add(Ui.textColumn("Trạng thái", 104, 118, request -> statusName(request.status())));
-        table.getColumns().add(Ui.textColumn("Cập nhật gần nhất", 124, 136,
+        table.getColumns().add(Ui.textColumn("Cập nhật", 124, 136,
                 request -> dateTime(request.updatedAt())));
         table.getColumns().add(Ui.actionColumn("Thao tác", request -> {
             if (user.role() != Role.ADMIN) {

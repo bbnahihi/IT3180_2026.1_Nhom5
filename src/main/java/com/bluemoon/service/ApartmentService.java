@@ -32,7 +32,7 @@ public final class ApartmentService {
         boolean unchangedLegacyCode = !validCode && apartment.id() != null && repository.listApartments().stream()
                 .anyMatch(existing -> existing.id().equals(apartment.id()) && existing.code().equalsIgnoreCase(code));
         if (!validCode && !unchangedLegacyCode) {
-            throw new IllegalArgumentException("Mã căn hộ gồm một chữ cái và ba hoặc bốn chữ số, ví dụ P1002.");
+            throw new IllegalArgumentException("Mã căn hộ gồm một chữ cái và ba hoặc bốn chữ số.");
         }
         int floor = validCode ? Integer.parseInt(code.substring(1, code.length() - 2)) : 0;
         if (validCode && (floor < 1 || floor > 30)) {

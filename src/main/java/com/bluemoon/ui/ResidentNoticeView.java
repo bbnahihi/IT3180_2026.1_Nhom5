@@ -132,7 +132,7 @@ final class ResidentNoticeView extends VBox {
             var confirm = new Alert(Alert.AlertType.CONFIRMATION, details);
             confirm.initOwner(getScene().getWindow());
             confirm.setHeaderText("Gửi thông báo " + (withEmail ? "trong ứng dụng và qua email" : "trong ứng dụng")
-                    + " đến " + recipients.size() + " căn hộ?");
+                    + " đến " + recipients.size() + " căn hộ");
             ((Button) confirm.getDialogPane().lookupButton(ButtonType.OK)).setText("Gửi thông báo");
             ((Button) confirm.getDialogPane().lookupButton(ButtonType.CANCEL)).setText("Quay lại");
             if (confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;

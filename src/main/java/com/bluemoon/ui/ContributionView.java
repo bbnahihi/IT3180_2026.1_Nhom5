@@ -54,7 +54,13 @@ final class ContributionView extends VBox {
         refresh.setOnAction(event -> load());
         fundFilter.setPromptText("Chọn quỹ đóng góp");
         fundFilter.setAccessibleText("Quỹ đóng góp tự nguyện");
-        fundFilter.setPrefWidth(325);
+        fundFilter.setPrefWidth(360);
+        var fundName = new javafx.scene.control.Tooltip();
+        fundName.setWrapText(true);
+        fundName.setMaxWidth(400);
+        fundName.textProperty().bind(javafx.beans.binding.Bindings.createStringBinding(
+                () -> fundFilter.getConverter().toString(fundFilter.getValue()), fundFilter.valueProperty()));
+        fundFilter.setTooltip(fundName);
         fundFilter.setOnAction(event -> { if (!busy.get()) showRows(); });
         fundWindow.setWrapText(true);
         fundWindow.visibleProperty().bind(fundWindow.textProperty().isNotEmpty());
@@ -171,7 +177,7 @@ final class ContributionView extends VBox {
         dialog.initOwner(getScene().getWindow());
         ButtonType save = new ButtonType("Tạo đợt", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
-        var code = Ui.textField("Ví dụ: FUND_TET_2027");
+        var code = Ui.textField("Nhập mã đợt đóng góp");
         var name = Ui.textField("Tên quỹ hoặc đợt đóng góp");
         var start = datePicker(LocalDate.now());
         var end = datePicker(null);
@@ -273,7 +279,7 @@ final class ContributionView extends VBox {
             try {
                 value = new BigDecimal(amount.getText().trim().replace(',', '.'));
             } catch (NumberFormatException invalid) {
-                Ui.info("Kiểm tra số tiền", "Nhập số tiền bằng chữ số, ví dụ 50000.");
+                Ui.info("Kiểm tra số tiền", "Nhập số tiền đóng góp bằng chữ số.");
                 return;
             }
             if (!commitDates(receivedOn)) return;

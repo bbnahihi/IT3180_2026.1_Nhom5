@@ -26,8 +26,8 @@ final class ExpenseView extends VBox {
     private final AppUser user;
     private final TableView<Expense> table = Ui.table();
     private final Label total = Ui.label("Tổng chi: 0 ₫", "section-title");
-    private final DatePicker fromDate = new DatePicker();
-    private final DatePicker toDate = new DatePicker();
+    private final DatePicker fromDate = Ui.datePicker(null);
+    private final DatePicker toDate = Ui.datePicker(null);
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
 
@@ -101,9 +101,9 @@ final class ExpenseView extends VBox {
         ButtonType save = new ButtonType("Lưu khoản chi", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
 
-        DatePicker spentOn = new DatePicker(LocalDate.now());
+        DatePicker spentOn = Ui.datePicker(LocalDate.now());
         spentOn.getStyleClass().add("bm-input");
-        TextField category = Ui.textField("Ví dụ: Điện, nước, bảo trì");
+        TextField category = Ui.textField("Nhập nhóm chi phí");
         TextArea description = new TextArea();
         description.setPromptText("Nội dung chi");
         description.setPrefRowCount(3);
@@ -169,7 +169,7 @@ final class ExpenseView extends VBox {
         try {
             return new BigDecimal(value);
         } catch (NumberFormatException invalid) {
-            throw new IllegalArgumentException("Số tiền chi chỉ gồm chữ số, ví dụ 250000.");
+            throw new IllegalArgumentException("Số tiền chi chỉ gồm chữ số.");
         }
     }
 

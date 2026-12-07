@@ -46,7 +46,7 @@ final class MainShell extends BorderPane {
     private static final String COLLAPSED = "sidebarCollapsed";
     private String section = "";
 
-    MainShell(AppServices services, AppUser user, Runnable logout, Button themeSwitch) {
+    MainShell(AppServices services, AppUser user, Runnable logout, ToggleButton themeSwitch) {
         this.services = services;
         this.user = user;
         this.logout = logout;
@@ -178,7 +178,7 @@ final class MainShell extends BorderPane {
         return tab;
     }
 
-    private HBox topbar(Button themeSwitch) {
+    private HBox topbar(ToggleButton themeSwitch) {
         MenuItem change = new MenuItem("Đổi mật khẩu", new FontIcon("fth-key"));
         change.setOnAction(event -> changePassword());
         MenuItem signOut = new MenuItem("Đăng xuất", new FontIcon("fth-log-out"));
@@ -192,15 +192,6 @@ final class MainShell extends BorderPane {
         MenuButton account = new MenuButton("", identity, change, signOut);
         account.setAccessibleText(user.displayName() + ", " + role.getText());
         account.getStyleClass().add("bm-user-card");
-        themeSwitch.getStyleClass().setAll("button", "bm-icon-button");
-        themeSwitch.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-        themeSwitch.accessibleTextProperty().bind(themeSwitch.textProperty());
-        var themeTip = new Tooltip();
-        themeTip.textProperty().bind(themeSwitch.textProperty());
-        themeSwitch.setTooltip(themeTip);
-        themeSwitch.graphicProperty().bind(javafx.beans.binding.Bindings.when(
-                themeSwitch.textProperty().isEqualTo("Chế độ sáng"))
-                .then(new FontIcon("fth-sun")).otherwise(new FontIcon("fth-moon")));
         HBox bar = new HBox(new VBox(2, breadcrumb, location), Ui.spacer(), themeSwitch);
         if (user.role() == Role.RESIDENT) {
             Button notices = new Button("", new FontIcon("fth-bell"));

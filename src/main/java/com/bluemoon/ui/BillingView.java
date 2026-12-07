@@ -94,8 +94,8 @@ final class BillingView extends VBox {
         var year = new Spinner<Integer>(2000, 2200, today.getYear());
         month.setEditable(true);
         year.setEditable(true);
-        var issueDate = new DatePicker(today);
-        var dueDate = new DatePicker(today.withDayOfMonth(1).plusMonths(1).withDayOfMonth(15));
+        var issueDate = Ui.datePicker(today);
+        var dueDate = Ui.datePicker(today.withDayOfMonth(1).plusMonths(1).withDayOfMonth(15));
         month.valueProperty().addListener((observable, oldValue, newValue) -> datesFor(newValue, year.getValue(), issueDate, dueDate));
         year.valueProperty().addListener((observable, oldValue, newValue) -> datesFor(month.getValue(), newValue, issueDate, dueDate));
         GridPane form = new GridPane();
@@ -116,8 +116,9 @@ final class BillingView extends VBox {
             LocalDate dueOn = dueDate.getValue();
             Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
             confirm.setTitle("Xác nhận phát hành");
-            confirm.setHeaderText("Phát hành kỳ %02d/%d?".formatted(selectedMonth, selectedYear));
-            confirm.setContentText("Hệ thống sẽ tạo một khoản cho mỗi căn hộ và phí bắt buộc. Kỳ thu này không thể tạo trùng.");
+            confirm.setHeaderText("Phát hành kỳ thu %02d/%d".formatted(selectedMonth, selectedYear));
+            confirm.setContentText("BlueMoon sẽ tạo bảng kê các khoản phí bắt buộc cho từng căn hộ đang hoạt động. Mỗi tháng có một kỳ thu.");
+            ((Button) confirm.getDialogPane().lookupButton(ButtonType.OK)).setText("Phát hành kỳ thu");
             confirm.initOwner(dialog.getDialogPane().getScene().getWindow());
             if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
             Ui.submitInBackground(dialog, publish, "Đang phát hành…",

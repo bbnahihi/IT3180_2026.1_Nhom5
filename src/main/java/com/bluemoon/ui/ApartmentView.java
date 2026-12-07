@@ -11,7 +11,6 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
@@ -36,8 +35,6 @@ final class ApartmentView extends VBox {
         this.services = services;
         this.user = user;
         setSpacing(18);
-        setPadding(new Insets(28, 32, 32, 32));
-        getStyleClass().add("page");
         search.setPrefWidth(240);
         search.setAccessibleText("Tìm theo mã căn, mã hộ khẩu, tên, số điện thoại hoặc tầng");
         search.setTooltip(new javafx.scene.control.Tooltip(search.getAccessibleText()));
@@ -56,7 +53,7 @@ final class ApartmentView extends VBox {
             toolbar.getChildren().add(add);
         }
         toolbar.disableProperty().bind(loading);
-        getChildren().addAll(Ui.pageHeader("Căn hộ", ""), Ui.tableCard(table, toolbar));
+        getChildren().add(Ui.tableCard(table, toolbar));
         configureTable();
         load();
     }
@@ -113,14 +110,14 @@ final class ApartmentView extends VBox {
         ButtonType save = new ButtonType("Lưu thông tin", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
 
-        var code = Ui.textField("Ví dụ: P1002");
-        var householdCode = Ui.textField("Ví dụ: HK-1002");
-        var area = Ui.textField("Ví dụ: 65 hoặc 65,5");
+        var code = Ui.textField("Một chữ cái và 3–4 chữ số");
+        var householdCode = Ui.textField("Nhập mã hộ");
+        var area = Ui.textField("Nhập diện tích theo m²");
         var household = Ui.textField("Tên người liên hệ");
         var phone = Ui.textField("Số điện thoại");
-        var moveInDate = new DatePicker(LocalDate.now());
+        var moveInDate = Ui.datePicker(LocalDate.now());
         moveInDate.getStyleClass().add("bm-input");
-        var householdMoveInDate = new DatePicker();
+        var householdMoveInDate = Ui.datePicker(null);
         householdMoveInDate.setPromptText("Bỏ trống nếu chưa xác nhận");
         householdMoveInDate.getStyleClass().add("bm-input");
         var occupancy = new ComboBox<OccupancyStatus>();
@@ -174,7 +171,7 @@ final class ApartmentView extends VBox {
             try {
                 areaValue = new BigDecimal(area.getText().trim().replace(',', '.'));
             } catch (NumberFormatException invalid) {
-                feedback.setText("Nhập diện tích bằng số, ví dụ 65,5.");
+                feedback.setText("Nhập diện tích bằng số. Dùng dấu phẩy hoặc dấu chấm cho phần thập phân.");
                 area.requestFocus();
                 return;
             }

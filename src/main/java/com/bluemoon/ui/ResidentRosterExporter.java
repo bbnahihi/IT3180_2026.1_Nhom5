@@ -31,7 +31,8 @@ final class ResidentRosterExporter {
                 heading.setFont(bold);
                 row(sheet.createRow(0), "DANH SÁCH NHÂN KHẨU BLUEMOON");
                 sheet.getRow(0).getCell(0).setCellStyle(heading);
-                row(sheet.createRow(1), "Không phải biểu mẫu chính thức của cơ quan nhà nước.");
+                row(sheet.createRow(1), "Danh sách dùng để quản lý cư trú tại chung cư. "
+                        + "Hồ sơ nộp cơ quan nhà nước cần theo quy định của nơi tiếp nhận.");
                 row(sheet.createRow(2), "Ngày xuất: " + Ui.date(exportDate));
                 sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, 9));
                 sheet.addMergedRegion(new CellRangeAddress(1, 1, 0, 9));

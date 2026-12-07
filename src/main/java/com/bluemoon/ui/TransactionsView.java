@@ -127,8 +127,6 @@ final class TransactionsView extends VBox {
         table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
         table.getColumns().add(Ui.textColumn("Ngày thu", 100, 112, payment -> payment.paidAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
         table.getColumns().add(Ui.textColumn("Căn hộ", 78, 90, PaymentRecord::apartmentCode));
-        table.getColumns().add(Ui.textColumn("Người liên hệ", 140, 180, PaymentRecord::householdName));
-        table.getColumns().add(Ui.textColumn("Người nộp", 130, 150, PaymentRecord::payerName));
         table.getColumns().add(Ui.textColumn("Khoản thu", 140, 170, PaymentRecord::feeName));
         table.getColumns().add(Ui.textColumn("Kỳ", 80, 95, PaymentRecord::period));
         var received = Ui.<PaymentRecord>moneyColumn("Số tiền nhận", PaymentRecord::amount);
@@ -141,6 +139,8 @@ final class TransactionsView extends VBox {
         surplus.setPrefWidth(110);
         table.getColumns().add(surplus);
         table.getColumns().add(Ui.textColumn("Hình thức", 110, 125, payment -> payment.method() == PaymentMethod.CASH ? "Tiền mặt" : "Chuyển khoản"));
+        table.getColumns().add(Ui.textColumn("Người nộp", 130, 150, PaymentRecord::payerName));
+        table.getColumns().add(Ui.textColumn("Người liên hệ", 140, 180, PaymentRecord::householdName));
         table.getColumns().add(Ui.textColumn("Mã giao dịch", 120, 145, payment -> empty(payment.reference())));
         table.getColumns().add(Ui.textColumn("Ghi chú", 130, 190, payment -> empty(payment.note())));
         table.getColumns().add(Ui.textColumn("Người ghi nhận", 130, 160, PaymentRecord::recordedBy));

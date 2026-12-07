@@ -81,8 +81,6 @@ final class ChargesView extends VBox {
         this.initialPeriodId = initialPeriodId;
         this.paymentPage = paymentPage;
         setSpacing(18);
-        setPadding(new Insets(28, 32, 32, 32));
-        getStyleClass().add("page");
         periodFilter.setPromptText("Tất cả kỳ thu");
         periodFilter.getStyleClass().add("bm-input");
         var refresh = Ui.button("Tìm kiếm", true);
@@ -97,17 +95,14 @@ final class ChargesView extends VBox {
             printAll.setDisable(value == null || periodIds.get(value) == null);
             if (!loading.get()) load();
         });
-        String title = "Bảng kê phải thu";
         String description = "";
         search.setAccessibleText("Tìm mã căn, người liên hệ hoặc khoản thu");
         var toolbar = Ui.toolbar(periodFilter, search, refresh);
         if (paymentPage) {
             search.setPromptText("Tìm khoản thu");
             if (user.role() == Role.RESIDENT) {
-                title = "Thanh toán";
                 description = "Chọn khoản còn nợ để xem mã QR hoặc báo chuyển khoản.";
             } else {
-                title = "Thu nợ";
                 description = "Tìm các khoản còn nợ và ghi nhận phiếu thu.";
             }
         } else {
@@ -124,7 +119,8 @@ final class ChargesView extends VBox {
         VBox card = new VBox(toolbar, table, totals, pager);
         card.getStyleClass().add("bm-card");
         table.getStyleClass().add("bm-table-embedded");
-        getChildren().addAll(Ui.pageHeader(title, description), card);
+        if (!description.isBlank()) getChildren().add(AuthLayout.wrapped(description, "bm-muted"));
+        getChildren().add(card);
         table.setPrefHeight(42 + PAGE_SIZE * (user.role() == Role.RESIDENT ? 50 : 44));
         configureTable();
         sortedRows.comparatorProperty().bind(table.comparatorProperty());
@@ -137,7 +133,6 @@ final class ChargesView extends VBox {
     }
 
     private void configureTable() {
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         var apartment = detailColumn("Căn hộ", ChargeSummary::apartmentCode);
         apartment.setPrefWidth(180);
         apartment.setMinWidth(158);
@@ -189,9 +184,10 @@ final class ChargesView extends VBox {
         due.setMinWidth(112);
         table.getColumns().add(due);
         var actions = Ui.<ChargeSummary>actionColumn("Thao tác", this::rowMenu);
-        actions.setMinWidth(82);
-        actions.setMaxWidth(88);
-        table.getColumns().add(actions);
+        actions.setMinWidth(96);
+        actions.setMaxWidth(96);
+        table.getColumns().add(paymentPage ? table.getColumns().size() : 1, actions);
+        Ui.fitTableColumns(table);
     }
 
     private static TableColumn<ChargeSummary, ChargeSummary> detailColumn(String title,
@@ -465,7 +461,7 @@ final class ChargesView extends VBox {
         var amount = Ui.textField(charge.balance().toPlainString());
         amount.setText(charge.balance().toPlainString());
         var payer = Ui.textField(charge.householdName());
-        var paidOn = new javafx.scene.control.DatePicker(java.time.LocalDate.now());
+        var paidOn = Ui.datePicker(java.time.LocalDate.now());
         paidOn.getStyleClass().add("bm-input");
         var method = new ComboBox<PaymentMethod>();
         method.getItems().setAll(PaymentMethod.values());
