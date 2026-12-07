@@ -3,12 +3,17 @@ package com.bluemoon.report;
 import com.bluemoon.config.Database;
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.dao.ExpenseRepository;
+import com.bluemoon.model.AnnualFeeEntry;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Role;
+import com.bluemoon.service.AccessRules;
 import com.bluemoon.service.AccountLockedException;
 import com.bluemoon.service.AuthService;
+import com.bluemoon.service.CollectionService;
 import com.bluemoon.service.MonthlyFinanceReportService;
 import com.bluemoon.service.SessionExpiredException;
+import com.bluemoon.ui.AnnualReportSigner;
+import com.bluemoon.ui.MonthlyReportExporter;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -18,9 +23,11 @@ import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -40,6 +47,8 @@ public final class FinanceReportServer implements AutoCloseable {
     private final String origin;
     private final AuthService auth;
     private final MonthlyFinanceReportService reports;
+    private final CollectionService collections;
+    private final AnnualReportSigner signer;
     private final Map<String, Session> sessions = new HashMap<>();
     private final Map<String, Asset> assets;
     private final HttpServer server;
@@ -48,7 +57,8 @@ public final class FinanceReportServer implements AutoCloseable {
     private long loginWindow = System.nanoTime();
     private int loginAttempts;
 
-    public FinanceReportServer(int port, URI origin, AuthService auth, MonthlyFinanceReportService reports)
+    public FinanceReportServer(int port, URI origin, AuthService auth, MonthlyFinanceReportService reports,
+                               CollectionService collections, AnnualReportSigner signer)
             throws IOException {
         if (!"https".equals(origin.getScheme()) || origin.getHost() == null || origin.getRawUserInfo() != null
                 || !origin.getRawPath().isEmpty() || origin.getRawQuery() != null || origin.getRawFragment() != null
@@ -58,6 +68,8 @@ public final class FinanceReportServer implements AutoCloseable {
         this.origin = origin.toString();
         this.auth = auth;
         this.reports = reports;
+        this.collections = Objects.requireNonNull(collections);
+        this.signer = signer;
         assets = Map.of(
                 "/report.css", asset("/report/report.css", "text/css; charset=UTF-8"),
                 "/bluemoon.png", asset("/ui/brand/bluemoon-mark-on-dark.png", "image/png"),
@@ -101,6 +113,10 @@ public final class FinanceReportServer implements AutoCloseable {
             if (requireMethod(exchange, "GET")) report(exchange, query);
             return;
         }
+        if ("/statement".equals(path)) {
+            if (requireMethod(exchange, "GET")) statement(exchange, query);
+            return;
+        }
         if (query != null) {
             error(exchange, 404, "Không tìm thấy trang.");
             return;
@@ -130,6 +146,15 @@ public final class FinanceReportServer implements AutoCloseable {
             redirect(exchange, "/login");
             return;
         }
+        if (user.role() == Role.RESIDENT) {
+            AccessRules.requireSignedIn(user);
+            if (query != null) {
+                error(exchange, 404, "Không tìm thấy trang.");
+                return;
+            }
+            html(exchange, 200, FinanceReportPage.statement(LocalDate.now().getYear(), signer != null, ""));
+            return;
+        }
         var months = reports.months(user);
         YearMonth month = months.getFirst();
         if (query != null) {
@@ -143,6 +168,52 @@ public final class FinanceReportServer implements AutoCloseable {
             }
         }
         html(exchange, 200, FinanceReportPage.report(months, month, reports.report(user, month)));
+    }
+
+    private void statement(HttpExchange exchange, String query) throws IOException, SQLException {
+        AppUser user = sessionUser(sessionToken(exchange));
+        if (user == null) {
+            redirect(exchange, "/login");
+            return;
+        }
+        if (user.role() != Role.RESIDENT) {
+            redirect(exchange, "/");
+            return;
+        }
+        if (signer == null) {
+            AccessRules.requireSignedIn(user);
+            error(exchange, 503, "Dịch vụ ký số sao kê chưa được cấu hình.");
+            return;
+        }
+        int year = LocalDate.now().getYear();
+        if (query == null || !query.matches("year=[0-9]{4}")) {
+            html(exchange, 400, FinanceReportPage.statement(year, true, "Năm sao kê không hợp lệ."));
+            return;
+        }
+        year = Integer.parseInt(query.substring("year=".length()));
+        List<AnnualFeeEntry> entries;
+        try {
+            entries = collections.annualStatement(user, year);
+        } catch (IllegalArgumentException exception) {
+            html(exchange, 400, FinanceReportPage.statement(LocalDate.now().getYear(), true, exception.getMessage()));
+            return;
+        }
+        if (entries.isEmpty()) {
+            html(exchange, 404, FinanceReportPage.statement(year, true, "Năm đã chọn chưa có giao dịch phí."));
+            return;
+        }
+        byte[] body;
+        try {
+            body = MonthlyReportExporter.signedResidentStatement(year, entries, signer);
+        } catch (IOException exception) {
+            LOG.log(System.Logger.Level.WARNING, "Không tạo được sao kê ký số BlueMoon.");
+            html(exchange, 503, FinanceReportPage.statement(year, true,
+                    "Chưa tạo được sao kê ký số. Vui lòng thử lại sau."));
+            return;
+        }
+        AccessRules.requireSignedIn(user);
+        exchange.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"sao-ke-phi-" + year + ".pdf\"");
+        send(exchange, 200, "application/pdf", body);
     }
 
     private void login(HttpExchange exchange) throws IOException, SQLException {
@@ -174,8 +245,8 @@ public final class FinanceReportServer implements AutoCloseable {
         } catch (AccountLockedException exception) {
             user = null;
         }
-        if (user == null || (user.role() != Role.ADMIN && user.role() != Role.ACCOUNTANT)) {
-            html(exchange, 401, FinanceReportPage.login("Không thể đăng nhập. Kiểm tra thông tin và quyền xem báo cáo."));
+        if (user == null) {
+            html(exchange, 401, FinanceReportPage.login("Không thể đăng nhập. Kiểm tra thông tin đăng nhập."));
             return;
         }
         String token = newSession(sessionToken(exchange), user);
@@ -308,7 +379,8 @@ public final class FinanceReportServer implements AutoCloseable {
         int port = Integer.parseInt(System.getenv().getOrDefault("BLUEMOON_REPORT_PORT", "8092"));
         URI origin = URI.create(System.getenv().getOrDefault("BLUEMOON_REPORT_ORIGIN", ""));
         var server = new FinanceReportServer(port, origin, new AuthService(repository),
-                new MonthlyFinanceReportService(repository, new ExpenseRepository(database)));
+                new MonthlyFinanceReportService(repository, new ExpenseRepository(database)),
+                new CollectionService(repository), AnnualReportSigner.configured());
         Runtime.getRuntime().addShutdownHook(new Thread(server::close));
         LOG.log(System.Logger.Level.INFO, "Báo cáo BlueMoon đang chạy tại 127.0.0.1:" + server.start());
         new CountDownLatch(1).await();

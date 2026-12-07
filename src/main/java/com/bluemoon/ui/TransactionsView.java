@@ -17,6 +17,9 @@ import javafx.scene.control.TextFormatter;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.VBox;
 
+import java.awt.Desktop;
+import java.io.IOException;
+import java.net.URI;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
@@ -82,8 +85,28 @@ final class TransactionsView extends VBox {
         var dialog = new Dialog<ButtonType>();
         dialog.initOwner(owner);
         dialog.setTitle("Sao kê phí cả năm");
-        var submit = new ButtonType("Chọn tệp PDF", ButtonBar.ButtonData.OK_DONE);
+        var submit = new ButtonType("Lưu PDF chưa ký", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(submit, ButtonType.CANCEL);
+        String reportOrigin = System.getenv("BLUEMOON_REPORT_ORIGIN");
+        if (reportOrigin != null && !reportOrigin.isBlank()) {
+            var signed = new ButtonType("Mở trang tải PDF ký số", ButtonBar.ButtonData.OTHER);
+            dialog.getDialogPane().getButtonTypes().add(signed);
+            dialog.getDialogPane().lookupButton(signed).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+                event.consume();
+                Ui.submitInBackground(dialog, signed, "Đang mở…", () -> {
+                    URI address = URI.create(reportOrigin);
+                    if (!"https".equals(address.getScheme()) || address.getHost() == null
+                            || address.getUserInfo() != null) {
+                        throw new IOException("Địa chỉ trang sao kê phải dùng HTTPS.");
+                    }
+                    if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+                        throw new IOException("Mở địa chỉ sau bằng trình duyệt: " + address);
+                    }
+                    Desktop.getDesktop().browse(address);
+                    return null;
+                }, ignored -> {}, failure -> Ui.error("Không mở được trang sao kê", failure));
+            });
+        }
         dialog.getDialogPane().setContent(field);
         var action = dialog.getDialogPane().lookupButton(submit);
         action.disableProperty().bind(year.textProperty().length().isNotEqualTo(4));

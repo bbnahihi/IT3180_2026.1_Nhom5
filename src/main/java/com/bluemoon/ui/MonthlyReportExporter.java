@@ -16,9 +16,11 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -33,7 +35,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Function;
 
-final class MonthlyReportExporter {
+public final class MonthlyReportExporter {
     private static final NumberFormat MONEY = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
     private static final float LEFT = 50;
     private static final float RIGHT = PDRectangle.A4.getWidth() - 50;
@@ -182,6 +184,19 @@ final class MonthlyReportExporter {
     }
 
     static void writeResidentStatement(Path target, int year, List<AnnualFeeEntry> entries) throws IOException {
+        writePdf(target, "SAO KÊ PHÍ ĐÃ NỘP NĂM " + year, residentStatementRows(entries), new float[]{RIGHT},
+                "Bản sao kê chưa ký số và chưa đóng dấu điện tử.");
+    }
+
+    public static byte[] signedResidentStatement(int year, List<AnnualFeeEntry> entries,
+                                                 AnnualReportSigner signer) throws IOException {
+        var unsigned = new ByteArrayOutputStream();
+        createPdf(unsigned, "SAO KÊ PHÍ ĐÃ NỘP NĂM " + year, residentStatementRows(entries), new float[]{RIGHT},
+                "Sao kê có chữ ký số của đơn vị: xem chứng thư trong trình đọc PDF.");
+        return signer.sign(unsigned.toByteArray());
+    }
+
+    private static List<String[]> residentStatementRows(List<AnnualFeeEntry> entries) {
         List<String[]> rows = new ArrayList<>();
         var date = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
         for (AnnualFeeEntry entry : entries) {
@@ -196,8 +211,7 @@ final class MonthlyReportExporter {
         }
         BigDecimal net = entries.stream().map(AnnualFeeEntry::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
         rows.add(new String[]{"Tổng thực thu trong năm", money(net) + " VND"});
-        writePdf(target, "SAO KÊ PHÍ ĐÃ NỘP NĂM " + year, rows, new float[]{RIGHT},
-                "Bản sao kê chưa ký số và chưa đóng dấu điện tử.");
+        return rows;
     }
 
     static void writeAnnualPdf(Path target, int year, List<AnnualLine> lines, AnnualReportSigner signer) throws IOException {
@@ -238,6 +252,13 @@ final class MonthlyReportExporter {
 
     private static void createPdf(Path target, String title, List<String[]> rows,
                                   float[] rightEdges, String footer) throws IOException {
+        try (var output = Files.newOutputStream(target)) {
+            createPdf(output, title, rows, rightEdges, footer);
+        }
+    }
+
+    private static void createPdf(OutputStream output, String title, List<String[]> rows,
+                                  float[] rightEdges, String footer) throws IOException {
         try (PDDocument document = new PDDocument();
              InputStream fontFile = font()) {
             PDFont font = PDType0Font.load(document, fontFile);
@@ -272,7 +293,7 @@ final class MonthlyReportExporter {
                     }
                 }
             }
-            document.save(target.toFile());
+            document.save(output);
         } catch (IllegalArgumentException exception) {
             throw new IOException("Báo cáo có ký tự mà phông chữ PDF không hỗ trợ.", exception);
         }

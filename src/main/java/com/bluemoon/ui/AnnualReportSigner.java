@@ -1,6 +1,7 @@
 package com.bluemoon.ui;
 
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
 import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureOptions;
 import org.bouncycastle.cert.jcajce.JcaCertStore;
@@ -26,7 +27,7 @@ import java.util.Arrays;
 import java.util.Calendar;
 import java.util.List;
 
-final class AnnualReportSigner {
+public final class AnnualReportSigner {
     private final PrivateKey key;
     private final List<X509Certificate> chain;
     private final String algorithm;
@@ -37,7 +38,7 @@ final class AnnualReportSigner {
         this.algorithm = algorithm;
     }
 
-    static AnnualReportSigner configured() throws IOException {
+    public static AnnualReportSigner configured() throws IOException {
         String path = System.getenv("BLUEMOON_REPORT_KEYSTORE");
         String password = System.getenv("BLUEMOON_REPORT_KEYSTORE_PASSWORD");
         String alias = System.getenv("BLUEMOON_REPORT_KEY_ALIAS");
@@ -55,7 +56,7 @@ final class AnnualReportSigner {
         }
     }
 
-    static AnnualReportSigner load(Path path, char[] password, String alias) throws IOException {
+    public static AnnualReportSigner load(Path path, char[] password, String alias) throws IOException {
         try (InputStream input = Files.newInputStream(path)) {
             KeyStore store = KeyStore.getInstance("PKCS12");
             store.load(input, password);
@@ -83,8 +84,27 @@ final class AnnualReportSigner {
     }
 
     void sign(Path file) throws IOException {
+        byte[] signed;
+        try (var document = Loader.loadPDF(file.toFile())) {
+            signed = sign(document);
+        }
+        Files.write(file, signed);
+    }
+
+    byte[] sign(byte[] pdf) throws IOException {
+        try (var document = Loader.loadPDF(pdf)) {
+            return sign(document);
+        }
+    }
+
+    private byte[] sign(PDDocument document) throws IOException {
+        try {
+            chain.getFirst().checkValidity();
+        } catch (java.security.cert.CertificateException exception) {
+            throw new IOException("Chứng thư ký báo cáo không còn hiệu lực.", exception);
+        }
         var signed = new ByteArrayOutputStream();
-        try (var document = Loader.loadPDF(file.toFile()); var options = new SignatureOptions()) {
+        try (var options = new SignatureOptions()) {
             var signature = new PDSignature();
             signature.setFilter(PDSignature.FILTER_ADOBE_PPKLITE);
             signature.setSubFilter(PDSignature.SUBFILTER_ADBE_PKCS7_DETACHED);
@@ -94,7 +114,7 @@ final class AnnualReportSigner {
             document.addSignature(signature, this::signContent, options);
             document.saveIncremental(signed);
         }
-        Files.write(file, signed.toByteArray());
+        return signed.toByteArray();
     }
 
     private byte[] signContent(InputStream content) throws IOException {

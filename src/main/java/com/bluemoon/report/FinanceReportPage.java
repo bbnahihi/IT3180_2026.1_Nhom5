@@ -14,6 +14,9 @@ final class FinanceReportPage {
     private static final Locale VIETNAMESE = Locale.forLanguageTag("vi-VN");
     private static final DateTimeFormatter MONTH_LABEL = DateTimeFormatter.ofPattern("MM/yyyy", VIETNAMESE);
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+    private static final String SIGN_OUT = """
+            <form action="/logout" method="post"><button class="sign-out">Đăng xuất</button></form>
+            """;
 
     private FinanceReportPage() {}
 
@@ -23,7 +26,7 @@ final class FinanceReportPage {
                 <main class="login">
                   <section class="panel">
                     <h1>Đăng nhập</h1>
-                    <p class="muted">Xem báo cáo thu – chi bằng tài khoản quản trị hoặc kế toán BlueMoon.</p>
+                    <p class="muted">Xem báo cáo thu – chi hoặc tải sao kê phí cả năm bằng tài khoản BlueMoon.</p>
                     %s
                     <form action="/login" method="post" class="sign-in">
                       <label for="username">Tên đăng nhập, email hoặc số điện thoại</label>
@@ -50,15 +53,35 @@ final class FinanceReportPage {
                 """.formatted(message));
     }
 
+    static String statement(int year, boolean signingAvailable, String message) {
+        String notice = message.isEmpty() ? "" : "<p class=\"alert\" role=\"alert\">" + text(message) + "</p>";
+        String action = signingAvailable ? """
+                <form action="/statement" method="get" class="sign-in">
+                  <label for="year">Năm sao kê</label>
+                  <input id="year" name="year" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"
+                         value="%s" required>
+                  <button class="bm-primary">Tải PDF ký số</button>
+                </form>
+                """.formatted(year) : "<p class=\"muted note\">Dịch vụ ký số sao kê chưa được cấu hình.</p>";
+        return page("Sao kê phí cả năm", SIGN_OUT, """
+                <main class="login">
+                  <section class="panel">
+                    <h1>Sao kê phí cả năm</h1>
+                    <p>Bản PDF liệt kê các khoản phí đã nộp của hộ, gồm cả hoàn tiền và hủy phiếu.</p>
+                    %s
+                    %s
+                  </section>
+                </main>
+                """.formatted(notice, action));
+    }
+
     static String report(List<YearMonth> months, YearMonth month, MonthlyFinanceReport report) {
         var options = new StringBuilder();
         for (YearMonth available : months) {
             options.append("<option value=\"%s\"%s>%s</option>".formatted(available,
                     available.equals(month) ? " selected" : "", available.format(MONTH_LABEL)));
         }
-        return page("Báo cáo thu – chi", """
-                <form action="/logout" method="post"><button class="sign-out">Đăng xuất</button></form>
-                """, """
+        return page("Báo cáo thu – chi", SIGN_OUT, """
                 <main>
                   <div class="report-heading">
                     <h1>Báo cáo thu – chi</h1>
