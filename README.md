@@ -62,7 +62,7 @@ Trong **Thu phí → Thông báo thu phí**, quản trị viên và kế toán c
 
 ## Xem báo cáo thu - chi trên điện thoại
 
-Quản trị viên và kế toán có thể mở trang báo cáo BlueMoon trên trình duyệt điện thoại, chọn tháng và xem biểu đồ thu - chi cùng tỷ lệ thu hồi công nợ. Trang dùng cùng dữ liệu và tài khoản với BlueMoon desktop. Cấu hình dịch vụ nội bộ và HTTPS theo [hướng dẫn vận hành](docs/operations/SETUP_AND_OPERATIONS.md#báo-cáo-thu--chi-trên-điện-thoại).
+Quản trị viên và kế toán có thể mở trang báo cáo BlueMoon trên trình duyệt điện thoại, chọn tháng và xem biểu đồ thu - chi cùng tỷ lệ thu hồi công nợ. Cư dân dùng cùng địa chỉ để tải sao kê phí cả năm của hộ mình khi máy chủ đã cấu hình ký số. Trang dùng cùng dữ liệu và tài khoản với BlueMoon desktop. Xem [cấu hình HTTPS](docs/operations/SETUP_AND_OPERATIONS.md#báo-cáo-thu--chi-trên-điện-thoại) và [cấu hình ký số](docs/operations/SETUP_AND_OPERATIONS.md#ký-số-báo-cáo-pdf-năm).
 
 ## Khởi tạo lại dữ liệu
 

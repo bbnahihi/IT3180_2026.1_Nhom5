@@ -104,11 +104,11 @@ Dịch vụ yêu cầu STARTTLS và xác minh chứng thư của nhà cung cấp
    ```
 
 4. Cấu hình reverse proxy HTTPS với chứng thư được điện thoại tin cậy. Chuyển mọi đường dẫn ở địa chỉ dành riêng cho báo cáo đến `http://127.0.0.1:8092` trên cùng máy, giữ nguyên phương thức, query, `Origin`, cookie và các tiêu đề phản hồi. Giới hạn body ở 4 KB, đặt thời gian chờ đọc yêu cầu và giữ mật khẩu, cookie và nội dung form ngoài log proxy.
-5. Từ điện thoại truy cập địa chỉ HTTPS. Kiểm tra lần lượt với tài khoản quản trị và kế toán, đổi một tháng rồi đăng xuất. Tài khoản cư dân không được cấp phiên báo cáo. Phiên hết hạn sau 30 phút hoặc khi dịch vụ khởi động lại. Thay mật khẩu, đổi quyền hoặc khóa tài khoản bằng luồng quản trị thu hồi phiên đang dùng.
+5. Từ điện thoại truy cập địa chỉ HTTPS. Kiểm tra lần lượt với tài khoản quản trị và kế toán, đổi một tháng rồi đăng xuất. Tài khoản cư dân chỉ mở được trang sao kê của hộ. Phiên hết hạn sau 30 phút hoặc khi dịch vụ khởi động lại. Thay mật khẩu, đổi quyền hoặc khóa tài khoản bằng luồng quản trị thu hồi phiên đang dùng.
 
 ## Ký số báo cáo PDF năm
 
-Trên máy được đơn vị giao quyền ký, cấu hình ba biến môi trường trước khi mở BlueMoon.
+Để ký sao kê cư dân, cấu hình ba biến dưới đây trong môi trường máy chủ chạy `FinanceReportServer`, rồi khởi động lại dịch vụ. Trên máy desktop của cư dân, chỉ cần đặt `BLUEMOON_REPORT_ORIGIN` bằng địa chỉ HTTPS ở trên để hiện nút mở trang sao kê ký số.
 
 | Biến | Giá trị |
 |---|---|
@@ -116,7 +116,9 @@ Trên máy được đơn vị giao quyền ký, cấu hình ba biến môi trư
 | `BLUEMOON_REPORT_KEYSTORE_PASSWORD` | Mật khẩu kho khóa và mục khóa riêng. |
 | `BLUEMOON_REPORT_KEY_ALIAS` | Bí danh của mục khóa riêng dùng để ký. |
 
-Giữ kho khóa ngoài repo và giới hạn quyền đọc cho tài khoản hệ điều hành được giao quyền ký. Khi xuất PDF năm, BlueMoon nhúng chữ ký CMS và chuỗi chứng thư vào PDF. Dùng trình đọc PDF để kiểm tra chữ ký và độ tin cậy của chứng thư. Để nghiệm thu mộc điện tử, cần kiểm tra trên chứng thư được đơn vị phê duyệt. Nếu bỏ cả ba biến, ứng dụng xuất PDF có ghi rõ trạng thái chưa ký. Nếu cấu hình thiếu hoặc không hợp lệ, lần xuất báo lỗi và giữ lại tệp đích hiện có.
+Giữ kho khóa ngoài repo và giới hạn quyền đọc cho tài khoản hệ điều hành của dịch vụ. Nếu bỏ cả ba biến, dịch vụ vẫn phục vụ báo cáo thu-chi và báo chưa cấu hình ký số trên trang cư dân. Nếu cấu hình thiếu hoặc không hợp lệ, dịch vụ báo lỗi khi khởi động. Để nghiệm thu, tải sao kê bằng tài khoản cư dân có giao dịch, đối chiếu mã phiếu và số tiền của hộ, rồi mở bảng chữ ký trong trình đọc PDF để kiểm tra chữ ký CMS và chuỗi tin cậy của chứng thư được đơn vị phê duyệt.
+
+Với bản **Xuất PDF năm** của Ban quản trị và kế toán trên máy desktop chuyên dùng được đơn vị giao quyền ký, cấu hình cùng ba biến cho tiến trình desktop nếu quy trình vận hành yêu cầu ký báo cáo đó. Khi không cấu hình, bản xuất ghi rõ trạng thái chưa ký. Lỗi cấu hình không ghi đè tệp đích.
 
 ## Cập nhật và kiểm tra
 

@@ -188,6 +188,42 @@ class MonthlyReportExportTest {
         assertTrue(text.contains("Bản sao kê chưa ký số"));
     }
 
+    @Test
+    void residentStatementUsesTheConfiguredSignatureAndSaysSo(@TempDir Path dir) throws Exception {
+        var keys = KeyPairGenerator.getInstance("RSA").generateKeyPair();
+        var subject = new X500Principal("CN=BlueMoon QA Statement Signing");
+        var now = Instant.now();
+        var certificate = new JcaX509CertificateConverter().getCertificate(
+                new JcaX509v3CertificateBuilder(subject, BigInteger.TWO, Date.from(now.minus(1, ChronoUnit.DAYS)),
+                        Date.from(now.plus(1, ChronoUnit.DAYS)), subject, keys.getPublic())
+                        .build(new JcaContentSignerBuilder("SHA256withRSA").build(keys.getPrivate())));
+        var keystore = KeyStore.getInstance("PKCS12");
+        char[] password = "synthetic-qa-password".toCharArray();
+        keystore.load(null, null);
+        keystore.setKeyEntry("qa-signing", keys.getPrivate(), password, new Certificate[]{certificate});
+        Path keyFile = dir.resolve("qa-statement.p12");
+        try (var output = Files.newOutputStream(keyFile)) {
+            keystore.store(output, password);
+        }
+        var receipt = new com.bluemoon.model.AnnualFeeEntry(7, java.time.LocalDate.of(2026, 3, 2), "B202",
+                "Phí gửi xe", "03/2026", vnd(60_000), com.bluemoon.model.AnnualFeeEntry.Kind.RECEIPT);
+        byte[] pdf = MonthlyReportExporter.signedResidentStatement(2026, List.of(receipt),
+                AnnualReportSigner.load(keyFile, password, "qa-signing"));
+
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            PDSignature signature = document.getSignatureDictionaries().getFirst();
+            byte[] content = signature.getSignedContent(pdf);
+            var verifier = new JcaSimpleSignerInfoVerifierBuilder().build(certificate);
+            var cms = new CMSSignedData(new CMSProcessableByteArray(content), signature.getContents(pdf));
+            assertTrue(cms.getSignerInfos().getSigners().iterator().next().verify(verifier));
+            String text = new PDFTextStripper().getText(document);
+            assertTrue(text.contains("SAO KÊ PHÍ ĐÃ NỘP NĂM 2026"));
+            assertTrue(text.contains("PT-7"));
+            assertTrue(text.contains("Sao kê có chữ ký số của đơn vị"));
+            assertFalse(text.contains("Bản sao kê chưa ký số"));
+        }
+    }
+
     private static String pdfText(Path file) throws Exception {
         try (PDDocument document = Loader.loadPDF(file.toFile())) {
             return new PDFTextStripper().getText(document);
