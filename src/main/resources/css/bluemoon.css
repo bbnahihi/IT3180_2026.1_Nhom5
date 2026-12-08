@@ -46,6 +46,7 @@
     -bm-ink-muted: #566079;
     -bm-ink-subtle: #646D8A;
     -bm-ink-inverse: #FFFFFF;
+    -bm-switch-track: #566079;
     -bm-scrim: rgba(14, 24, 56, 0.45);
     /* Status */
     -bm-success: #14734A;  -bm-success-bg: #E3F5EB;
@@ -89,6 +90,7 @@
     -bm-ink: #EFF4FC;
     -bm-ink-muted: #BDCBDE;
     -bm-ink-subtle: #AAB9CE;
+    -bm-switch-track: #7188AA;
     -bm-blue-600: #315FD8;
     -bm-blue-700: #A9C3FF;
     -bm-blue-800: #2448B5;
@@ -129,8 +131,9 @@
 .bm-money-strong { -fx-font-family: "IBM Plex Sans SmBld"; -fx-font-size: 14px; }
 .bm-debt     { -fx-text-fill: -bm-danger; }
 .bm-link, .hyperlink.bm-link { -fx-text-fill: -bm-blue-600; -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-border-color: transparent; -fx-padding: 0; -fx-underline: false; -fx-cursor: hand; }
-.bm-link:hover, .hyperlink.bm-link:hover { -fx-text-fill: -bm-blue-700; -fx-underline: true; }
-.hyperlink.bm-link:visited { -fx-text-fill: -bm-blue-600; }
+.bm-link:hover, .hyperlink.bm-link:hover, .hyperlink.bm-link:focused { -fx-text-fill: -bm-blue-700; -fx-underline: true; }
+.hyperlink.bm-link:pressed { -fx-opacity: 0.86; }
+.theme-dark .hyperlink.bm-link { -fx-text-fill: -bm-blue-700; }
 .hyperlink.bm-link .ikonli-font-icon { -fx-icon-color: -fx-text-fill; }
 
 /* =========================================================================
@@ -253,14 +256,16 @@
 }
 .toggle-button.bm-theme-switch:focused { -fx-border-color: -bm-ink-muted; -fx-border-width: 1; }
 .bm-theme-track {
-    -fx-background-color: -bm-ink-muted;
+    -fx-background-color: -bm-switch-track;
     -fx-background-radius: 999;
     -fx-min-width: 48; -fx-pref-width: 48; -fx-max-width: 48;
     -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24;
 }
-.bm-theme-switch:hover .bm-theme-track { -fx-background-color: -bm-ink; }
+.bm-theme-switch:hover .bm-theme-track,
+.bm-theme-switch:pressed .bm-theme-track { -fx-background-color: derive(-bm-switch-track, -10%); }
 .bm-theme-switch:selected .bm-theme-track { -fx-background-color: -bm-blue-600; }
-.bm-theme-switch:selected:hover .bm-theme-track { -fx-background-color: -bm-blue-800; }
+.bm-theme-switch:selected:hover .bm-theme-track,
+.bm-theme-switch:selected:pressed .bm-theme-track { -fx-background-color: -bm-blue-800; }
 .bm-theme-thumb {
     -fx-background-color: -bm-ink-inverse;
     -fx-background-radius: 999;
@@ -272,6 +277,8 @@
     -fx-background-color: -bm-surface, -bm-danger; -fx-background-insets: -2, 0; -fx-background-radius: 999;
     -fx-text-fill: -bm-ink-inverse; -fx-font-family: "IBM Plex Sans SmBld"; -fx-font-size: 11px; -fx-padding: 0 5 0 5; -fx-min-width: 18; -fx-min-height: 18; -fx-alignment: center;
 }
+
+.theme-dark .bm-count-badge { -fx-text-fill: -bm-moon-900; }
 
 /* User card = MenuButton (graphic: avatar + VBox name/role) */
 .menu-button.bm-user-card {
@@ -340,7 +347,7 @@
 .button.bm-danger:hover { -fx-background-color: derive(-bm-danger, -10%); }
 .button.bm-btn:disabled { -fx-opacity: 1; -fx-background-color: -bm-border, -bm-surface-sunken; -fx-background-insets: 0, 1; -fx-text-fill: -bm-ink-subtle; }
 .button.bm-btn:disabled .ikonli-font-icon { -fx-icon-color: -bm-ink-subtle; }
-.button.bm-btn:focused { -fx-border-color: -bm-blue-600; -fx-border-width: 2; -fx-border-insets: -4; -fx-border-radius: 13; }
+.button.bm-btn:focused { -fx-border-color: -bm-focus-ring; -fx-border-width: 2; -fx-border-insets: -4; -fx-border-radius: 13; }
 .button.bm-sm { -fx-pref-height: 32; -fx-min-height: 32; -fx-padding: 0 12 0 12; -fx-font-size: 13px; }
 .button.bm-lg, .bm-resident .button.bm-btn { -fx-pref-height: 44; -fx-min-height: 44; -fx-padding: 0 20 0 20; -fx-font-size: 15px; }
 .button.bm-icon-only { -fx-pref-width: 36; -fx-min-width: 36; -fx-padding: 0; }

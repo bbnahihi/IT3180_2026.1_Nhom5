@@ -154,7 +154,6 @@
 .table-row-cell { -fx-cell-size: 43px; -fx-background-color: -bm-surface; }
 .table-row-cell:filled:hover { -fx-background-color: -bm-row-hover; }
 .table-row-cell:filled:selected { -fx-background-color: -bm-row-selected; }
-.table-row-cell:filled:selected .text { -fx-fill: -bm-text; }
 .status-paid { -fx-text-fill: -bm-success; -fx-font-weight: 700; }
 .status-partial { -fx-text-fill: -bm-warning; -fx-font-weight: 700; }
 .status-unpaid { -fx-text-fill: -bm-error; -fx-font-weight: 700; }

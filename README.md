@@ -54,7 +54,7 @@ Trên máy chủ, đặt `BLUEMOON_DB_URL`, `BLUEMOON_DB_USER` và `BLUEMOON_DB_
 
 Dịch vụ nghe trên `127.0.0.1:8091`. Có thể đổi cổng qua `BLUEMOON_RECOVERY_PORT`. Khi máy cư dân kết nối từ xa, cấu hình reverse proxy HTTPS chuyển hai tuyến `POST /request` và `POST /complete` tới dịch vụ, giới hạn body ở 4 KB và đặt timeout đọc yêu cầu. Tránh ghi body chứa CCCD, OTP và mật khẩu vào log. Đặt `BLUEMOON_RECOVERY_URL` trên máy cư dân thành URL HTTPS của proxy, gồm tiền tố tuyến nếu có. Khi kiểm thử cùng máy, có thể dùng `http://127.0.0.1:8091`. Cấu hình Twilio và khóa HMAC chỉ đặt trên máy chủ.
 
-OTP có hiệu lực 5 phút, dùng một lần và bị khóa sau 5 lần nhập sai. Sau 5 phút có thể yêu cầu mã mới. Khi chưa cấu hình dịch vụ, **Quên mật khẩu?** hiển thị hướng dẫn liên hệ Ban quản trị. Chạy `MySqlRecoveryTest` để kiểm tra luồng bằng số tổng hợp và bộ gửi SMS giả lập.
+OTP có hiệu lực 5 phút, dùng một lần và bị khóa sau 5 lần nhập sai. Sau 5 phút có thể chọn **Yêu cầu mã mới**. Màn hình **Quên mật khẩu?** luôn có ô nhập CCCD/CMND và số điện thoại. Nếu bỏ trống `BLUEMOON_RECOVERY_URL`, ứng dụng thử kết nối `http://127.0.0.1:8091` và báo lỗi ngay trên biểu mẫu nếu dịch vụ chưa chạy. Chạy `MySqlRecoveryTest` để kiểm tra luồng bằng số tổng hợp và bộ gửi SMS giả lập.
 
 ## Gửi thông báo kỳ thu qua email
 
