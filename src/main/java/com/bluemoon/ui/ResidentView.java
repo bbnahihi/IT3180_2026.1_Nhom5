@@ -40,7 +40,7 @@ import java.util.function.Consumer;
 final class ResidentView extends VBox {
     private final AppServices services;
     private final AppUser user;
-    private final javafx.scene.control.TextField search = Ui.textField("Tìm mã căn, tên, CCCD hoặc tầng");
+    private final javafx.scene.control.TextField search = Ui.textField("Tìm tên, mã căn hoặc CCCD");
     private final ComboBox<ResidenceStatus> statusFilter = new ComboBox<>();
     private final CheckBox includeDeparted = new CheckBox("Gồm người đã chuyển đi");
     private final TableView<ResidentDirectoryEntry> table = Ui.table();
@@ -137,7 +137,7 @@ final class ResidentView extends VBox {
                     residents -> showDepartureDialog(entry, residents)));
             return new HBox(8, details, edit, depart);
         });
-        if (user.role() == Role.ADMIN) actions.setMinWidth(240);
+        if (user.role() == Role.ADMIN) actions.setMinWidth(272);
         table.getColumns().add(4, actions);
         table.setSelectionModel(null);
     }

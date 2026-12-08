@@ -35,6 +35,8 @@ final class PasswordRecoveryView extends VBox {
     private final Label otpError = AuthLayout.fieldError(otp, new Label());
     private final Label passwordError = AuthLayout.fieldError(password, new Label());
     private final Label confirmationError = AuthLayout.fieldError(confirmation, new Label());
+    private final VBox identityField = withError(AuthLayout.field("CCCD/CMND", nationalId, "credit-card"), identityError);
+    private final VBox phoneField = withError(AuthLayout.field("Số điện thoại", phone, "phone"), phoneError);
     private final VBox passwordField;
     private UUID challenge;
 
@@ -45,17 +47,11 @@ final class PasswordRecoveryView extends VBox {
         password.setPromptText("Nhập mật khẩu mới");
         passwordField = AuthLayout.field("Mật khẩu mới", password, "lock", true);
         passwordField.getChildren().add(AuthLayout.passwordRequirements(password));
+        passwordField.getChildren().add(passwordError);
         var back = new Hyperlink("Quay lại đăng nhập", new FontIcon("fth-chevron-left"));
         back.getStyleClass().add("bm-link");
         back.setOnAction(event -> backToLogin.run());
         getChildren().addAll(back, body);
-        if (client == null) {
-            body.getChildren().addAll(AuthLayout.formHeading("Lấy lại mật khẩu", "Ban quản trị hỗ trợ khôi phục tài khoản."),
-                    AuthLayout.alert(new Label("Liên hệ Ban quản trị để xác minh danh tính và được cấp lại mật khẩu."), false));
-            Platform.runLater(back::requestFocus);
-            return;
-        }
-
         AuthLayout.focusOnAttach(nationalId);
         nationalId.setOnAction(event -> phone.requestFocus());
         phone.setOnAction(event -> submit.fire());
@@ -68,10 +64,19 @@ final class PasswordRecoveryView extends VBox {
             if (challenge == null) request();
             else complete();
         });
-        showStep("Lấy lại mật khẩu", "Nhập thông tin đã xác minh với Ban quản trị.",
-                withError(AuthLayout.field("CCCD/CMND", nationalId, "credit-card"), identityError),
-                withError(AuthLayout.field("Số điện thoại", phone, "phone"), phoneError),
-                AuthLayout.alert(new Label("Mã xác minh được gửi qua SMS đến số điện thoại đã xác minh."), false));
+        showIdentityStep();
+    }
+
+    private void showIdentityStep() {
+        challenge = null;
+        otp.clear();
+        password.clear();
+        confirmation.clear();
+        error.setText("");
+        submit.setText("Gửi mã OTP");
+        showStep("Lấy lại mật khẩu", "Nhập CCCD/CMND và số điện thoại đã xác minh cho tài khoản cư dân.",
+                identityField, phoneField,
+                AuthLayout.alert(new Label("Mã OTP được gửi qua SMS và có hiệu lực trong 5 phút."), false));
     }
 
     private void request() {
@@ -89,6 +94,10 @@ final class PasswordRecoveryView extends VBox {
             phone.requestFocus();
             return;
         }
+        if (client == null) {
+            error.setText("Dịch vụ gửi mã xác minh chưa sẵn sàng. Vui lòng thử lại sau.");
+            return;
+        }
         body.setDisable(true);
         submit.setText("Đang gửi mã OTP…");
         client.request(id, recipient).whenComplete((requestedId, failure) -> Platform.runLater(() -> {
@@ -103,15 +112,20 @@ final class PasswordRecoveryView extends VBox {
             challenge = requestedId;
             nationalId.clear();
             phone.clear();
-            Label instructions = new Label("Nếu thông tin khớp, mã OTP sẽ được gửi qua SMS và có hiệu lực trong 5 phút. "
-                    + "Nếu chưa nhận mã, hãy thử lại sau 5 phút hoặc liên hệ Ban quản trị.");
+            Label instructions = new Label("Kiểm tra tin nhắn SMS. Bạn có thể yêu cầu mã mới sau 5 phút.");
             otp.setOnAction(event -> AuthLayout.focusField(passwordField));
             password.setOnAction(event -> confirmation.requestFocus());
             submit.setText("Đặt lại mật khẩu");
+            var again = new Hyperlink("Yêu cầu mã mới", new FontIcon("fth-refresh-cw"));
+            again.getStyleClass().add("bm-link");
+            again.setOnAction(event -> {
+                showIdentityStep();
+                nationalId.requestFocus();
+            });
             showStep("Xác minh mã OTP", "Nhập mã xác minh và chọn mật khẩu mới.",
-                    withError(AuthLayout.field("Mã OTP", otp, "hash"), otpError), withError(passwordField, passwordError),
+                    withError(AuthLayout.field("Mã OTP", otp, "hash"), otpError), passwordField,
                     withError(AuthLayout.field("Nhập lại mật khẩu mới", confirmation, "lock"), confirmationError),
-                    AuthLayout.alert(instructions, false));
+                    AuthLayout.alert(instructions, false), again);
             otp.requestFocus();
         }));
     }
@@ -163,7 +177,7 @@ final class PasswordRecoveryView extends VBox {
     private void showFailure(Throwable failure) {
         Throwable cause = failure instanceof CompletionException completion ? completion.getCause() : failure;
         error.setText(cause instanceof IllegalStateException ? cause.getMessage()
-                : "Không kết nối được dịch vụ khôi phục. Vui lòng thử lại hoặc liên hệ Ban quản trị.");
+                : "Không kết nối được dịch vụ gửi mã xác minh. Vui lòng thử lại sau.");
     }
 
     private static VBox withError(VBox field, Label message) {

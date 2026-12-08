@@ -205,7 +205,10 @@ final class Ui {
                 if (actions instanceof HBox buttons) {
                     buttons.setAlignment(Pos.CENTER_LEFT);
                     for (Node child : buttons.getChildren()) {
-                        if (child instanceof Button) child.getStyleClass().add("bm-sm");
+                        if (child instanceof Button button) {
+                            button.getStyleClass().add("bm-sm");
+                            button.setMinWidth(Region.USE_PREF_SIZE);
+                        }
                     }
                 }
                 setGraphic(actions);

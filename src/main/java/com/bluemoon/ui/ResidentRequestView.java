@@ -33,7 +33,7 @@ final class ResidentRequestView extends VBox {
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private final AppServices services;
     private final AppUser user;
-    private final TextField search = Ui.textField("Tìm căn hộ, người báo, yêu cầu");
+    private final TextField search = Ui.textField("Tìm theo mã căn hoặc tiêu đề");
     private final ComboBox<RequestStatus> statusFilter = new ComboBox<>();
     private final TableView<ResidentRequest> table = Ui.table();
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
@@ -88,16 +88,11 @@ final class ResidentRequestView extends VBox {
     private void configureTable() {
         table.setPlaceholder(Ui.empty(tableStatus));
         table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
-        table.getColumns().add(Ui.textColumn("Tiếp nhận", 124, 136, request -> dateTime(request.createdAt())));
+        table.getColumns().add(Ui.textColumn("Tiếp nhận", 168, 168, request -> dateTime(request.createdAt())));
         table.getColumns().add(Ui.textColumn("Căn hộ", 64, 76, ResidentRequest::apartmentCode));
-        table.getColumns().add(Ui.textColumn("Người báo", 144, 180, ResidentRequest::reporterName));
-        table.getColumns().add(Ui.textColumn("Tiêu đề", 200, 260, ResidentRequest::subject));
-        table.getColumns().add(Ui.textColumn("Nhóm", 88, 100,
-                request -> categoryName(request.category())));
-        table.getColumns().add(Ui.textColumn("Trạng thái", 104, 118, request -> statusName(request.status())));
-        table.getColumns().add(Ui.textColumn("Cập nhật", 124, 136,
-                request -> dateTime(request.updatedAt())));
-        table.getColumns().add(Ui.actionColumn("Thao tác", request -> {
+        table.getColumns().add(Ui.textColumn("Tiêu đề", 200, 216, ResidentRequest::subject));
+        table.getColumns().add(Ui.textColumn("Trạng thái", 136, 144, request -> statusName(request.status())));
+        var actions = Ui.<ResidentRequest>actionColumn("Thao tác", request -> {
             if (user.role() != Role.ADMIN) {
                 Button details = Ui.button("Chi tiết", false);
                 details.disableProperty().bind(busy);
@@ -108,7 +103,12 @@ final class ResidentRequestView extends VBox {
             update.disableProperty().bind(busy);
             update.setOnAction(event -> edit(request));
             return new HBox(update);
-        }));
+        });
+        actions.setMinWidth(132);
+        table.getColumns().add(actions);
+        table.getColumns().add(Ui.textColumn("Người báo", 144, 180, ResidentRequest::reporterName));
+        table.getColumns().add(Ui.textColumn("Nhóm", 88, 100, request -> categoryName(request.category())));
+        table.getColumns().add(Ui.textColumn("Cập nhật", 168, 168, request -> dateTime(request.updatedAt())));
         table.setSelectionModel(null);
     }
 

@@ -30,7 +30,7 @@ public final class RecoveryClient {
 
     public static RecoveryClient configured() {
         String value = System.getenv("BLUEMOON_RECOVERY_URL");
-        if (value == null || value.isBlank()) return null;
+        if (value == null || value.isBlank()) value = "http://127.0.0.1:8091";
         try {
             return new RecoveryClient(URI.create(value.strip()));
         } catch (IllegalArgumentException exception) {
@@ -66,6 +66,6 @@ public final class RecoveryClient {
 
     private static IllegalStateException responseError(int status) {
         return new IllegalStateException(status == 429 ? "Dịch vụ đang nhận nhiều yêu cầu. Vui lòng thử lại sau một phút."
-                : "Dịch vụ khôi phục chưa xử lý được yêu cầu. Vui lòng thử lại hoặc liên hệ Ban quản trị.");
+                : "Dịch vụ khôi phục chưa xử lý được yêu cầu. Vui lòng thử lại sau.");
     }
 }
