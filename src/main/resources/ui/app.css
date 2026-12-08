@@ -97,7 +97,6 @@
 .sidebar-scroll > .scroll-bar:vertical { -fx-pref-width: 8px; }
 .sidebar-scroll > .scroll-bar:vertical .thumb { -fx-background-color: -bm-sidebar-label; }
 .sidebar-nav { -fx-spacing: 1px; }
-.page { -fx-padding: 0; }
 .page-title { -fx-text-fill: -bm-text; -fx-font-size: 25px; -fx-font-weight: 700; }
 .page-subtitle, .summary-label, .muted { -fx-text-fill: -bm-muted; }
 .form-label { -fx-text-fill: -bm-secondary-text; -fx-font-weight: 600; }
@@ -164,7 +163,6 @@
 .theme-dark .text-input { -fx-highlight-fill: -bm-primary; -fx-highlight-text-fill: -bm-primary-text; }
 .theme-dark.dialog-pane { -fx-background-color: -bm-surface; }
 .theme-dark.dialog-pane > .header-panel { -fx-background-color: -bm-table-header; }
-.theme-dark.dialog-pane .button-bar .button:default { -fx-text-fill: -bm-primary-text; }
 .theme-dark .chart-plot-background { -fx-background-color: -bm-page; }
 .theme-dark .chart-alternative-row-fill { -fx-fill: -bm-table-header; }
 .theme-dark .chart-horizontal-grid-lines, .theme-dark .chart-vertical-grid-lines { -fx-stroke: -bm-outline; }

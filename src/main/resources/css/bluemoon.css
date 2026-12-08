@@ -103,7 +103,6 @@
     -fx-accent: -bm-blue-700;
     -fx-focus-color: -bm-blue-700;
 }
-.theme-dark .bm-primary:hover { -fx-background-color: -bm-blue-800; }
 .theme-dark .bm-link, .theme-dark .hyperlink.bm-link { -fx-text-fill: -bm-blue-700; }
 .theme-dark .button.bm-danger { -fx-background-color: -bm-danger-bg; -fx-text-fill: -bm-danger; }
 .theme-dark .button.bm-danger:hover { -fx-background-color: derive(-bm-danger-bg, 15%); }
@@ -132,6 +131,7 @@
 .bm-link, .hyperlink.bm-link { -fx-text-fill: -bm-blue-600; -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-border-color: transparent; -fx-padding: 0; -fx-underline: false; -fx-cursor: hand; }
 .bm-link:hover, .hyperlink.bm-link:hover { -fx-text-fill: -bm-blue-700; -fx-underline: true; }
 .hyperlink.bm-link:visited { -fx-text-fill: -bm-blue-600; }
+.hyperlink.bm-link .ikonli-font-icon { -fx-icon-color: -fx-text-fill; }
 
 /* =========================================================================
    3. App shell: window ground + rounded content panel
@@ -243,6 +243,31 @@
 }
 .bm-icon-button:hover { -fx-background-color: -bm-border, -bm-surface-sunken; }
 .bm-icon-button .ikonli-font-icon { -fx-icon-color: -bm-ink; -fx-icon-size: 18; }
+
+.toggle-button.bm-theme-switch {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-radius: 999;
+    -fx-padding: 6 4;
+    -fx-cursor: hand;
+}
+.toggle-button.bm-theme-switch:focused { -fx-border-color: -bm-ink-muted; -fx-border-width: 1; }
+.bm-theme-track {
+    -fx-background-color: -bm-ink-muted;
+    -fx-background-radius: 999;
+    -fx-min-width: 48; -fx-pref-width: 48; -fx-max-width: 48;
+    -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24;
+}
+.bm-theme-switch:hover .bm-theme-track { -fx-background-color: -bm-ink; }
+.bm-theme-switch:selected .bm-theme-track { -fx-background-color: -bm-blue-600; }
+.bm-theme-switch:selected:hover .bm-theme-track { -fx-background-color: -bm-blue-800; }
+.bm-theme-thumb {
+    -fx-background-color: -bm-ink-inverse;
+    -fx-background-radius: 999;
+    -fx-min-width: 18; -fx-pref-width: 18; -fx-max-width: 18;
+    -fx-min-height: 18; -fx-pref-height: 18; -fx-max-height: 18;
+}
+.bm-theme-thumb .ikonli-font-icon { -fx-icon-color: -bm-moon-900; -fx-icon-size: 12; }
 .bm-count-badge {
     -fx-background-color: -bm-surface, -bm-danger; -fx-background-insets: -2, 0; -fx-background-radius: 999;
     -fx-text-fill: -bm-ink-inverse; -fx-font-family: "IBM Plex Sans SmBld"; -fx-font-size: 11px; -fx-padding: 0 5 0 5; -fx-min-width: 18; -fx-min-height: 18; -fx-alignment: center;
@@ -300,6 +325,7 @@
 .button.bm-primary { -fx-background-color: -bm-blue-600; -fx-text-fill: -bm-ink-inverse; }
 .button.bm-primary .ikonli-font-icon { -fx-icon-color: -bm-ink-inverse; }
 .button.bm-primary:hover { -fx-background-color: -bm-blue-700; }
+.theme-dark .button.bm-primary:hover,
 .button.bm-primary:pressed { -fx-background-color: -bm-blue-800; }
 .button.bm-secondary { -fx-background-color: -bm-border-strong, -bm-surface; -fx-background-insets: 0, 1; -fx-background-radius: 10, 9; -fx-text-fill: -bm-ink; }
 .button.bm-secondary .ikonli-font-icon { -fx-icon-color: -bm-ink; }
@@ -506,6 +532,7 @@
 /* Money input: right aligned, tabular figures */
 .text-field.bm-input.money { -fx-alignment: center-right; -fx-font-family: "IBM Plex Sans Medm"; }
 .bm-lg.text-field, .bm-lg.password-field, .bm-auth .bm-input, .bm-resident .bm-input { -fx-pref-height: 44; }
+.combo-box.bm-input > .list-cell { -fx-padding: 0; }
 .combo-box-base.bm-input > .arrow-button { -fx-background-color: transparent; -fx-padding: 0 4 0 8; }
 .combo-box-base.bm-input > .arrow-button > .arrow { -fx-background-color: -bm-ink-muted; }
 .combo-box-popup > .list-view, .date-picker-popup {
@@ -579,8 +606,6 @@
 .bm-auth-headline { -fx-font-size: 36px; -fx-font-weight: bold; -fx-text-fill: -bm-ink-inverse; -fx-wrap-text: true; }
 .bm-auth-headline-accent { -fx-font-size: 36px; -fx-font-weight: bold; -fx-fill: -bm-gold-400; } /* Text node inside a TextFlow */
 .bm-auth-lead { -fx-font-size: 15px; -fx-text-fill: -bm-sidebar-ink; -fx-wrap-text: true; }
-.bm-auth-dot { -fx-background-color: -bm-moon-700; -fx-background-radius: 999; -fx-pref-width: 8; -fx-pref-height: 8; -fx-max-height: 8; }
-.bm-auth-dot.on { -fx-background-color: -bm-gold-400; -fx-pref-width: 24; }
 .bm-auth-panel { -fx-padding: 24 32 24 32; }
 .bm-auth-form { -fx-max-width: 420; -fx-spacing: 16; -fx-alignment: center-left; }
 .bm-auth-title { -fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: -bm-ink; }
