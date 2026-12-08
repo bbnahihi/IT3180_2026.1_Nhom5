@@ -35,6 +35,10 @@ public final class DatabaseBootstrap {
             ensureFeeRateProfile(connection);
             ensureChargeIdentity(connection);
             ensurePaymentProfile(connection);
+            if (!columnType(connection, "resident_notice_emails", "status").contains("SIMULATED")) {
+                statement.executeUpdate("ALTER TABLE resident_notice_emails MODIFY status "
+                        + "ENUM('QUEUED', 'SENDING', 'ACCEPTED', 'FAILED', 'UNKNOWN', 'SIMULATED') NOT NULL DEFAULT 'QUEUED'");
+            }
         }
     }
 

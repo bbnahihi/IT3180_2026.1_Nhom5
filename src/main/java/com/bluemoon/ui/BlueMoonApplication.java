@@ -7,6 +7,8 @@ import com.bluemoon.dao.BankTransactionRepository;
 import com.bluemoon.dao.ExpenseRepository;
 import com.bluemoon.dao.ResidentNoticeRepository;
 import com.bluemoon.dao.TransferRepository;
+import com.bluemoon.recovery.RecoveryClient;
+import com.bluemoon.recovery.RecoveryService;
 import com.bluemoon.service.ApartmentService;
 import com.bluemoon.service.AccountService;
 import com.bluemoon.service.AuthService;
@@ -36,12 +38,20 @@ public final class BlueMoonApplication extends Application {
     private Stage stage;
     private AppServices services;
     private AppTheme theme;
+    private RecoveryService demoRecovery;
+    private RecoveryClient recovery;
     private java.util.concurrent.ScheduledExecutorService reminderScheduler;
 
     @Override
     public void start(Stage stage) {
         this.stage = stage;
         Database database = new Database();
+        if (Boolean.parseBoolean(System.getenv("BLUEMOON_DESKTOP_DEMO_OTP"))) {
+            demoRecovery = RecoveryService.localDemo(database);
+            recovery = RecoveryClient.localDemo(demoRecovery);
+        } else {
+            recovery = RecoveryClient.configured();
+        }
         AppRepository repository = new AppRepository(database);
         ExpenseRepository expenseRepository = new ExpenseRepository(database);
         ExpenseService expenses = new ExpenseService(expenseRepository);
@@ -81,7 +91,7 @@ public final class BlueMoonApplication extends Application {
         };
         task.setOnSucceeded(event -> {
             startReminderScheduler();
-            setRoot(task.getValue() ? new LoginView(services, this::openApp, theme.switchButton())
+            setRoot(task.getValue() ? new LoginView(services, recovery, this::openApp, theme.switchButton())
                     : new InitialAdminView(services.accounts(), this::openApp, theme.switchButton()));
         });
         task.setOnFailed(event -> setRoot(new ConnectionView("Kết nối cơ sở dữ liệu thất bại",
@@ -107,6 +117,7 @@ public final class BlueMoonApplication extends Application {
     @Override
     public void stop() {
         if (reminderScheduler != null) reminderScheduler.shutdownNow();
+        if (demoRecovery != null) demoRecovery.close();
         if (theme != null) theme.close();
     }
 
@@ -115,7 +126,7 @@ public final class BlueMoonApplication extends Application {
     }
 
     private void showLogin() {
-        setRoot(new LoginView(services, this::openApp, theme.switchButton()));
+        setRoot(new LoginView(services, recovery, this::openApp, theme.switchButton()));
     }
 
     private void setRoot(javafx.scene.Parent root) {

@@ -1,6 +1,7 @@
 package com.bluemoon.ui;
 
 import com.bluemoon.recovery.RecoveryClient;
+import com.bluemoon.recovery.RecoveryService;
 import com.bluemoon.service.AccountService;
 import com.bluemoon.service.ContactInfo;
 import javafx.application.Platform;
@@ -73,10 +74,16 @@ final class PasswordRecoveryView extends VBox {
         password.clear();
         confirmation.clear();
         error.setText("");
-        submit.setText("Gửi mã OTP");
+        submit.setText(requestLabel());
+        String help = client != null && client.isDemo()
+                ? "Bản demo dùng mã cố định và không gửi SMS. Mã có hiệu lực trong 5 phút."
+                : "Mã OTP được gửi qua SMS và có hiệu lực trong 5 phút.";
         showStep("Lấy lại mật khẩu", "Nhập CCCD/CMND và số điện thoại đã xác minh cho tài khoản cư dân.",
-                identityField, phoneField,
-                AuthLayout.alert(new Label("Mã OTP được gửi qua SMS và có hiệu lực trong 5 phút."), false));
+                identityField, phoneField, AuthLayout.alert(new Label(help), false));
+    }
+
+    private String requestLabel() {
+        return client != null && client.isDemo() ? "Tiếp tục" : "Gửi mã OTP";
     }
 
     private void request() {
@@ -99,11 +106,11 @@ final class PasswordRecoveryView extends VBox {
             return;
         }
         body.setDisable(true);
-        submit.setText("Đang gửi mã OTP…");
+        submit.setText(client.isDemo() ? "Đang xử lý…" : "Đang gửi mã OTP…");
         client.request(id, recipient).whenComplete((requestedId, failure) -> Platform.runLater(() -> {
             if (getScene() == null) return;
             body.setDisable(false);
-            submit.setText("Gửi mã OTP");
+            submit.setText(requestLabel());
             if (failure != null) {
                 showFailure(failure);
                 submit.requestFocus();
@@ -112,7 +119,10 @@ final class PasswordRecoveryView extends VBox {
             challenge = requestedId;
             nationalId.clear();
             phone.clear();
-            Label instructions = new Label("Kiểm tra tin nhắn SMS. Bạn có thể yêu cầu mã mới sau 5 phút.");
+            String subtitle = client.isDemo() ? "Nhập mã demo " + RecoveryService.DEMO_OTP + " và chọn mật khẩu mới."
+                    : "Nhập mã xác minh và chọn mật khẩu mới.";
+            String resendHelp = "Bạn có thể yêu cầu mã mới sau 5 phút.";
+            Label instructions = new Label(client.isDemo() ? resendHelp : "Kiểm tra tin nhắn SMS. " + resendHelp);
             otp.setOnAction(event -> AuthLayout.focusField(passwordField));
             password.setOnAction(event -> confirmation.requestFocus());
             submit.setText("Đặt lại mật khẩu");
@@ -122,7 +132,7 @@ final class PasswordRecoveryView extends VBox {
                 showIdentityStep();
                 nationalId.requestFocus();
             });
-            showStep("Xác minh mã OTP", "Nhập mã xác minh và chọn mật khẩu mới.",
+            showStep("Xác minh mã OTP", subtitle,
                     withError(AuthLayout.field("Mã OTP", otp, "hash"), otpError), passwordField,
                     withError(AuthLayout.field("Nhập lại mật khẩu mới", confirmation, "lock"), confirmationError),
                     AuthLayout.alert(instructions, false), again);
@@ -176,8 +186,10 @@ final class PasswordRecoveryView extends VBox {
 
     private void showFailure(Throwable failure) {
         Throwable cause = failure instanceof CompletionException completion ? completion.getCause() : failure;
-        error.setText(cause instanceof IllegalStateException ? cause.getMessage()
-                : "Không kết nối được dịch vụ gửi mã xác minh. Vui lòng thử lại sau.");
+        String unavailable = client.isDemo()
+                ? "Không xử lý được yêu cầu khôi phục mật khẩu. Vui lòng thử lại sau."
+                : "Không kết nối được dịch vụ gửi mã xác minh. Vui lòng thử lại sau.";
+        error.setText(cause instanceof IllegalStateException ? cause.getMessage() : unavailable);
     }
 
     private static VBox withError(VBox field, Label message) {

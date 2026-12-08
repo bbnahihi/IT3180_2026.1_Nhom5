@@ -97,7 +97,7 @@ final class ResidentNoticeView extends VBox {
         kinds.getSelectionModel().selectFirst();
         kinds.setAccessibleText("Loại thông báo");
         kinds.getStyleClass().add("bm-input");
-        var email = new CheckBox("Gửi kèm email");
+        var email = new CheckBox("Mô phỏng email");
         email.disableProperty().bind(kinds.getSelectionModel().selectedIndexProperty().isNotEqualTo(0));
         periods.setOnAction(event -> targets.getItems().clear());
         kinds.setOnAction(event -> {
@@ -128,19 +128,18 @@ final class ResidentNoticeView extends VBox {
             var recipients = selected.stream().map(Target::apartmentId).collect(Collectors.toSet());
             boolean withEmail = email.isSelected();
             String details = "Kỳ " + period.label() + " · " + kinds.getValue();
-            if (withEmail) details += "\nEmail sẽ được gửi đến các tài khoản cư dân đang hoạt động có email.";
+            if (withEmail) details += "\nEmail được mô phỏng và ghi vào lịch sử. Không gửi thư thật.";
             var confirm = new Alert(Alert.AlertType.CONFIRMATION, details);
             confirm.initOwner(getScene().getWindow());
-            confirm.setHeaderText("Gửi thông báo " + (withEmail ? "trong ứng dụng và qua email" : "trong ứng dụng")
-                    + " đến " + recipients.size() + " căn hộ");
+            confirm.setHeaderText("Gửi thông báo trong ứng dụng đến " + recipients.size() + " căn hộ");
             ((Button) confirm.getDialogPane().lookupButton(ButtonType.OK)).setText("Gửi thông báo");
             ((Button) confirm.getDialogPane().lookupButton(ButtonType.CANCEL)).setText("Quay lại");
             if (confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
             if (withEmail) {
-                run("Đang lưu thông báo và xếp hàng email…",
-                        () -> services.notices().queueFeeEmails(user, period.id(), recipients),
+                run("Đang lưu thông báo và mô phỏng email…",
+                        () -> services.notices().simulateFeeEmails(user, period.id(), recipients),
                         result -> loadTargets(result.inApp() + " thông báo mới trong ứng dụng. "
-                                + result.queued() + " email đã vào hàng đợi. "
+                                + result.queued() + " email đã mô phỏng. "
                                 + (result.missingContact() == 0 ? "" : result.missingContact()
                                         + " căn hộ chưa có tài khoản cư dân đang hoạt động có email. ")));
             } else {
@@ -199,12 +198,12 @@ final class ResidentNoticeView extends VBox {
         var refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> loadEmailHistory());
         emailHistory.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
-        emailHistory.setPlaceholder(Ui.empty("Chưa có email được xếp hàng."));
+        emailHistory.setPlaceholder(Ui.empty("Chưa có lịch sử email."));
         emailHistory.getColumns().add(Ui.textColumn("Căn hộ", 78, 82, EmailAttempt::apartmentCode));
         emailHistory.getColumns().add(Ui.textColumn("Kỳ thu", 75, 80, EmailAttempt::period));
         emailHistory.getColumns().add(Ui.textColumn("Email nhận", 150, 182, EmailAttempt::address));
         emailHistory.getColumns().add(Ui.textColumn("Trạng thái", 195, 205, row -> emailStatus(row.status())));
-        emailHistory.getColumns().add(Ui.textColumn("Xếp hàng lúc", 120, 128, row -> SENT_AT.format(row.queuedAt())));
+        emailHistory.getColumns().add(Ui.textColumn("Tạo lúc", 120, 128, row -> SENT_AT.format(row.queuedAt())));
         emailHistory.getColumns().add(Ui.textColumn("Kết quả lúc", 120, 128,
                 row -> row.finishedAt() == null ? "—" : SENT_AT.format(row.finishedAt())));
         emailHistory.getColumns().add(Ui.textColumn("Người yêu cầu", 118, 125,
@@ -226,6 +225,7 @@ final class ResidentNoticeView extends VBox {
             case ACCEPTED -> "Máy chủ thư đã nhận";
             case FAILED -> "Gửi thất bại";
             case UNKNOWN -> "Chưa rõ kết quả gửi";
+            case SIMULATED -> "Gửi giả lập";
         };
     }
 

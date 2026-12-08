@@ -12,7 +12,7 @@ public record ResidentNotice(long periodId, String period, String apartmentCode,
 
     public record Schedule(boolean enabled, int intervalDays, LocalDate lastRun) {}
 
-    public enum EmailStatus { QUEUED, SENDING, ACCEPTED, FAILED, UNKNOWN }
+    public enum EmailStatus { QUEUED, SENDING, ACCEPTED, FAILED, UNKNOWN, SIMULATED }
 
     public record EmailQueueResult(int inApp, int queued, int missingContact) {}
 

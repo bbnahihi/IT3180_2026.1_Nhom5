@@ -18,13 +18,15 @@ import java.util.function.Consumer;
 
 final class LoginView extends StackPane {
     private final AppServices services;
+    private final RecoveryClient recovery;
     private final Consumer<AppUser> onLogin;
     private final AuthLayout layout;
     private final Label footer = AuthLayout.wrapped("Tài khoản do Ban quản trị chung cư BlueMoon cấp.\n"
             + "Hãy đổi mật khẩu sau lần đăng nhập đầu tiên.", "bm-auth-foot");
 
-    LoginView(AppServices services, Consumer<AppUser> onLogin, ToggleButton themeSwitch) {
+    LoginView(AppServices services, RecoveryClient recovery, Consumer<AppUser> onLogin, ToggleButton themeSwitch) {
         this.services = services;
+        this.recovery = recovery;
         this.onLogin = onLogin;
 
         layout = new AuthLayout(AuthLayout.Screen.LOGIN, loginForm(), themeSwitch, footer);
@@ -82,7 +84,7 @@ final class LoginView extends StackPane {
     }
 
     private void showForgotPassword() {
-        var form = new PasswordRecoveryView(RecoveryClient.configured(),
+        var form = new PasswordRecoveryView(recovery,
                 () -> layout.show(AuthLayout.Screen.LOGIN, loginForm(), footer));
         layout.show(AuthLayout.Screen.RECOVERY, form, null);
     }

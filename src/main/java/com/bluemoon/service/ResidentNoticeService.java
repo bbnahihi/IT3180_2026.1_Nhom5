@@ -51,7 +51,13 @@ public final class ResidentNoticeService {
     public EmailQueueResult queueFeeEmails(AppUser user, long periodId, Set<Long> apartmentIds) throws SQLException {
         AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
         validate(periodId, Kind.FEE_NOTICE);
-        return repository.queueFeeEmails(periodId, selectedApartments(apartmentIds), LocalDate.now(clock), user.id());
+        return repository.queueFeeEmails(periodId, selectedApartments(apartmentIds), LocalDate.now(clock), user.id(), false);
+    }
+
+    public EmailQueueResult simulateFeeEmails(AppUser user, long periodId, Set<Long> apartmentIds) throws SQLException {
+        AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
+        validate(periodId, Kind.FEE_NOTICE);
+        return repository.queueFeeEmails(periodId, selectedApartments(apartmentIds), LocalDate.now(clock), user.id(), true);
     }
 
     public List<EmailAttempt> emailHistory(AppUser user) throws SQLException {

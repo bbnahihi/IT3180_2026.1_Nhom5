@@ -75,8 +75,9 @@ public final class ResidentNoticeRepository {
         });
     }
 
-    public EmailQueueResult queueFeeEmails(long periodId, Set<Long> apartmentIds, LocalDate today, long senderId)
-            throws SQLException {
+    public EmailQueueResult queueFeeEmails(long periodId, Set<Long> apartmentIds, LocalDate today, long senderId,
+                                          boolean simulated) throws SQLException {
+        String status = (simulated ? EmailStatus.SIMULATED : EmailStatus.QUEUED).name();
         return AppRepository.inPaymentTransaction(database, connection -> {
             var selected = selectedCandidates(connection, periodId, apartmentIds, Kind.FEE_NOTICE, today);
             int inApp = insert(connection, selected, Kind.FEE_NOTICE, today, senderId);
@@ -90,10 +91,10 @@ public final class ResidentNoticeRepository {
                     WHERE n.billing_period_id = ? AND n.apartment_id = ? AND n.kind = 'FEE_NOTICE'
                         AND n.delivery_key = 'ISSUED'
                     """); var enqueue = connection.prepareStatement("""
-                    INSERT INTO resident_notice_emails(notice_id, recipient_id, address, queued_by)
-                    SELECT ?, ?, ?, ? FROM DUAL WHERE NOT EXISTS (
+                    INSERT INTO resident_notice_emails(notice_id, recipient_id, address, queued_by, status, finished_at)
+                    SELECT ?, ?, ?, ?, ?, IF(?, CURRENT_TIMESTAMP, NULL) FROM DUAL WHERE NOT EXISTS (
                         SELECT 1 FROM resident_notice_emails WHERE notice_id = ? AND recipient_id = ?
-                            AND status <> 'FAILED'
+                            AND status <> 'FAILED' AND (status = 'SIMULATED') = ?
                     )
                     """)) {
                 contacts.setLong(1, periodId);
@@ -111,8 +112,11 @@ public final class ResidentNoticeRepository {
                             enqueue.setLong(2, recipientId);
                             enqueue.setString(3, result.getString("email"));
                             enqueue.setLong(4, senderId);
-                            enqueue.setLong(5, noticeId);
-                            enqueue.setLong(6, recipientId);
+                            enqueue.setString(5, status);
+                            enqueue.setBoolean(6, simulated);
+                            enqueue.setLong(7, noticeId);
+                            enqueue.setLong(8, recipientId);
+                            enqueue.setBoolean(9, simulated);
                             queued += enqueue.executeUpdate();
                         }
                     }

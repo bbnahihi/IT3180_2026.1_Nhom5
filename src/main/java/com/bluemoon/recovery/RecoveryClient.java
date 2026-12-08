@@ -9,13 +9,16 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Objects;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.stream.Collectors;
 
 public final class RecoveryClient {
     private final URI endpoint;
-    private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
-            .followRedirects(HttpClient.Redirect.NEVER).build();
+    private final HttpClient client;
+    private final RecoveryService demo;
 
     public RecoveryClient(URI endpoint) {
         boolean secure = "https".equalsIgnoreCase(endpoint.getScheme());
@@ -26,6 +29,23 @@ public final class RecoveryClient {
         }
         String url = endpoint.toASCIIString();
         this.endpoint = URI.create(url.endsWith("/") ? url : url + "/");
+        this.client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
+                .followRedirects(HttpClient.Redirect.NEVER).build();
+        this.demo = null;
+    }
+
+    private RecoveryClient(RecoveryService demo) {
+        this.endpoint = null;
+        this.client = null;
+        this.demo = Objects.requireNonNull(demo);
+    }
+
+    public static RecoveryClient localDemo(RecoveryService demo) {
+        return new RecoveryClient(demo);
+    }
+
+    public boolean isDemo() {
+        return demo != null;
     }
 
     public static RecoveryClient configured() {
@@ -40,6 +60,7 @@ public final class RecoveryClient {
     }
 
     public CompletableFuture<UUID> request(String nationalId, String phone) {
+        if (demo != null) return local(() -> demo.request(nationalId, phone));
         return post("request", Map.of("nationalId", nationalId, "phone", phone)).thenApply(response -> {
             if (response.statusCode() != 202) throw responseError(response.statusCode());
             return UUID.fromString(response.body().strip());
@@ -47,12 +68,23 @@ public final class RecoveryClient {
     }
 
     public CompletableFuture<Boolean> complete(UUID id, String otp, String password, String confirmation) {
+        if (demo != null) return local(() -> demo.complete(id, otp, password, confirmation));
         return post("complete", Map.of("challengeId", id.toString(), "otp", otp, "password", password,
                 "confirmation", confirmation)).thenApply(response -> switch (response.statusCode()) {
                     case 204 -> true;
                     case 422 -> false;
                     default -> throw responseError(response.statusCode());
                 });
+    }
+
+    private static <T> CompletableFuture<T> local(Callable<T> operation) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return operation.call();
+            } catch (Exception exception) {
+                throw new CompletionException(exception);
+            }
+        });
     }
 
     private CompletableFuture<HttpResponse<String>> post(String operation, Map<String, String> fields) {
