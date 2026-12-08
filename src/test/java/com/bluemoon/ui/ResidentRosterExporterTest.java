@@ -52,7 +52,8 @@ class ResidentRosterExporterTest {
 
         try (InputStream input = Files.newInputStream(target); Workbook workbook = new XSSFWorkbook(input)) {
             Sheet sheet = workbook.getSheetAt(0);
-            assertEquals("Không phải biểu mẫu chính thức của cơ quan nhà nước.", cell(sheet, 1, 0));
+            assertEquals("Danh sách dùng để quản lý cư trú tại chung cư. Hồ sơ nộp cơ quan nhà nước cần theo quy định của nơi tiếp nhận.",
+                    cell(sheet, 1, 0));
             assertEquals("A101", cell(sheet, 4, 0));
             assertEquals("Nguyễn Thị Hồng", cell(sheet, 4, 2));
             assertEquals("001080001234", cell(sheet, 4, 5));
