@@ -293,15 +293,19 @@
 }
 
 /* Popups: ContextMenu (user menu, row actions) */
+/* The popup scene wrapper is rectangular. Its content paints the surface. */
+.root.popup { -fx-background-color: transparent; }
 .context-menu {
     -fx-background-color: -bm-border, -bm-surface; -fx-background-insets: 0, 1; -fx-background-radius: 16, 15;
     -fx-padding: 6; -fx-effect: dropshadow(gaussian, rgba(14,24,56,0.12), 24, 0, 0, 8);
 }
 .context-menu .menu-item { -fx-background-radius: 10; -fx-padding: 8 10 8 10; }
 .context-menu .menu-item .label { -fx-text-fill: -bm-ink; -fx-font-family: "Be Vietnam Pro Medium"; }
+.context-menu .menu-item .ikonli-font-icon { -fx-icon-color: -bm-ink; }
 .context-menu .menu-item:focused, .context-menu .menu-item:hover { -fx-background-color: -bm-canvas; }
 .context-menu .menu-item:focused .label { -fx-text-fill: -bm-ink; }
 .context-menu .menu-item.bm-danger .label { -fx-text-fill: -bm-danger; }
+.context-menu .menu-item.bm-danger .ikonli-font-icon { -fx-icon-color: -bm-danger; }
 .context-menu .separator .line { -fx-border-color: -bm-border; -fx-border-width: 1 0 0 0; }
 
 .tooltip {

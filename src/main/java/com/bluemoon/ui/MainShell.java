@@ -192,7 +192,9 @@ final class MainShell extends BorderPane {
         MenuButton account = new MenuButton("", identity, change, signOut);
         account.setAccessibleText(user.displayName() + ", " + role.getText());
         account.getStyleClass().add("bm-user-card");
-        HBox bar = new HBox(new VBox(2, breadcrumb, location), Ui.spacer(), themeSwitch);
+        VBox title = new VBox(2, breadcrumb, location);
+        title.setAlignment(Pos.CENTER_LEFT);
+        HBox bar = new HBox(title, Ui.spacer(), themeSwitch);
         if (user.role() == Role.RESIDENT) {
             Button notices = new Button("", new FontIcon("fth-bell"));
             notices.getStyleClass().add("bm-icon-button");
