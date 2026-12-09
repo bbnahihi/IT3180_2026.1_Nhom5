@@ -42,7 +42,12 @@ public final class Domain {
 
     public record UserAccount(long id, String username, String displayName, Role role,
                               boolean active, boolean loginLocked, String email, String phone,
-                              boolean recoveryVerified) {
+                              boolean recoveryVerified, Long apartmentId) {
+        public UserAccount(long id, String username, String displayName, Role role, boolean active,
+                           boolean loginLocked, String email, String phone, boolean recoveryVerified) {
+            this(id, username, displayName, role, active, loginLocked, email, phone, recoveryVerified, null);
+        }
+
         public UserAccount(long id, String username, String displayName, Role role,
                            boolean active, boolean loginLocked, String email, String phone) {
             this(id, username, displayName, role, active, loginLocked, email, phone, false);

@@ -139,7 +139,7 @@ public final class AppRepository {
 
     public List<UserAccount> listUserAccounts() throws SQLException {
         String sql = """
-                SELECT u.id, u.username, u.display_name, u.email, u.phone, u.role, u.active,
+                SELECT u.id, u.username, u.display_name, u.email, u.phone, u.role, u.active, u.apartment_id,
                        COALESCE(s.locked_until > CURRENT_TIMESTAMP, FALSE) AS login_locked,
                        COALESCE(u.active AND u.role = 'RESIDENT' AND u.phone = r.verified_phone AND p.id IS NOT NULL,
                            FALSE) AS recovery_verified
@@ -155,7 +155,8 @@ public final class AppRepository {
             while (result.next()) users.add(new UserAccount(result.getLong("id"), result.getString("username"),
                     result.getString("display_name"), Role.valueOf(result.getString("role")),
                     result.getBoolean("active"), result.getBoolean("login_locked"),
-                    result.getString("email"), result.getString("phone"), result.getBoolean("recovery_verified")));
+                    result.getString("email"), result.getString("phone"), result.getBoolean("recovery_verified"),
+                    result.getObject("apartment_id", Long.class)));
         }
         return users;
     }

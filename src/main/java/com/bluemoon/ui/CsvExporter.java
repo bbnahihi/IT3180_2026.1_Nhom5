@@ -6,13 +6,14 @@ import javafx.stage.Window;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.IOException;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 
-final class CsvExporter {
+public final class CsvExporter {
     private CsvExporter() {}
 
     static void save(Window owner, String title, String fileName, List<String> headers,
@@ -37,12 +38,24 @@ final class CsvExporter {
 
     static void write(Path target, List<String> headers, List<List<String>> rows) throws IOException {
         try (BufferedWriter writer = Files.newBufferedWriter(target, StandardCharsets.UTF_8)) {
-            writer.write('\uFEFF');
-            writer.write("sep=,");
-            writer.write("\r\n");
-            writeRow(writer, headers);
-            for (List<String> row : rows) writeRow(writer, row);
+            write(writer, headers, rows);
         }
+    }
+
+    public static byte[] bytes(List<String> headers, List<List<String>> rows) throws IOException {
+        var output = new StringWriter();
+        try (var writer = new BufferedWriter(output)) {
+            write(writer, headers, rows);
+        }
+        return output.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static void write(BufferedWriter writer, List<String> headers, List<List<String>> rows) throws IOException {
+        writer.write('\uFEFF');
+        writer.write("sep=,");
+        writer.write("\r\n");
+        writeRow(writer, headers);
+        for (List<String> row : rows) writeRow(writer, row);
     }
 
     private static void writeRow(BufferedWriter writer, List<String> values) throws IOException {

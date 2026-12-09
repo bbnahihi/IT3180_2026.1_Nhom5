@@ -102,10 +102,20 @@ public final class MonthlyReportExporter {
     }
 
     static void writeWorkbook(Path target, YearMonth month, MonthlyFinanceReport report) throws IOException {
-        replaceFile(target, temporary -> createWorkbook(temporary, month, report));
+        replaceFile(target, temporary -> {
+            try (var output = Files.newOutputStream(temporary)) {
+                createWorkbook(output, month, report);
+            }
+        });
     }
 
-    private static void createWorkbook(Path target, YearMonth month, MonthlyFinanceReport report) throws IOException {
+    public static byte[] monthlyWorkbook(YearMonth month, MonthlyFinanceReport report) throws IOException {
+        var output = new ByteArrayOutputStream();
+        createWorkbook(output, month, report);
+        return output.toByteArray();
+    }
+
+    private static void createWorkbook(OutputStream output, YearMonth month, MonthlyFinanceReport report) throws IOException {
         try (XSSFWorkbook workbook = new XSSFWorkbook()) {
             Sheet sheet = workbook.createSheet("Báo cáo");
             row(sheet.createRow(0), "BÁO CÁO THU – CHI – CÔNG NỢ THÁNG " + label(month));
@@ -138,13 +148,25 @@ public final class MonthlyReportExporter {
                     }
                 }
             }
-            try (var output = Files.newOutputStream(target)) {
-                workbook.write(output);
-            }
+            workbook.write(output);
         }
     }
 
     static void writeMonthlyPdf(Path target, YearMonth month, MonthlyFinanceReport report) throws IOException {
+        writePdf(target, monthlyTitle(month), monthlyRows(report), new float[]{RIGHT}, null);
+    }
+
+    public static byte[] monthlyPdf(YearMonth month, MonthlyFinanceReport report) throws IOException {
+        var output = new ByteArrayOutputStream();
+        createPdf(output, monthlyTitle(month), monthlyRows(report), new float[]{RIGHT}, null);
+        return output.toByteArray();
+    }
+
+    private static String monthlyTitle(YearMonth month) {
+        return "BÁO CÁO THU – CHI – CÔNG NỢ THÁNG " + label(month);
+    }
+
+    private static List<String[]> monthlyRows(MonthlyFinanceReport report) {
         List<String[]> rows = new ArrayList<>();
         for (Item item : ITEMS) rows.add(new String[]{item.label(), money(item.amount().apply(report))});
         rows.add(new String[]{"Tỷ lệ thu hồi", recovery(report)});
@@ -160,8 +182,7 @@ public final class MonthlyReportExporter {
                         + money(detail.recovered()) + "   Còn nợ: " + money(detail.outstanding())});
             }
         }
-        writePdf(target, "BÁO CÁO THU – CHI – CÔNG NỢ THÁNG " + label(month), rows,
-                new float[]{RIGHT}, null);
+        return rows;
     }
 
     static void saveResidentStatement(Window owner, int year, List<AnnualFeeEntry> entries) {
@@ -177,6 +198,13 @@ public final class MonthlyReportExporter {
     static void writeResidentStatement(Path target, int year, List<AnnualFeeEntry> entries) throws IOException {
         writePdf(target, "SAO KÊ PHÍ ĐÃ NỘP NĂM " + year, residentStatementRows(entries), new float[]{RIGHT},
                 "Bản sao kê chưa ký số và chưa đóng dấu điện tử.");
+    }
+
+    public static byte[] unsignedResidentStatement(int year, List<AnnualFeeEntry> entries) throws IOException {
+        var output = new ByteArrayOutputStream();
+        createPdf(output, "SAO KÊ PHÍ ĐÃ NỘP NĂM " + year, residentStatementRows(entries), new float[]{RIGHT},
+                "Bản sao kê chưa ký số và chưa đóng dấu điện tử.");
+        return output.toByteArray();
     }
 
     public static byte[] signedResidentStatement(int year, List<AnnualFeeEntry> entries,

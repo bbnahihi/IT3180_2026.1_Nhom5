@@ -14,6 +14,7 @@ import org.apache.pdfbox.printing.PDFPageable;
 
 import java.awt.print.PrinterException;
 import java.awt.print.PrinterJob;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -27,7 +28,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 
-final class ReceiptExporter {
+public final class ReceiptExporter {
     private static final String TITLE = "BIÊN LAI THU TIỀN";
     private static final int MARGIN = 50;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -81,6 +82,15 @@ final class ReceiptExporter {
         } finally {
             Files.deleteIfExists(temporary);
         }
+    }
+
+    public static byte[] pdf(PaymentRecord payment) throws IOException {
+        var output = new ByteArrayOutputStream();
+        try (var document = new PDDocument()) {
+            addReceipts(document, List.of(payment));
+            document.save(output);
+        }
+        return output.toByteArray();
     }
 
     private static void addReceipts(PDDocument document, List<PaymentRecord> payments) throws IOException {
