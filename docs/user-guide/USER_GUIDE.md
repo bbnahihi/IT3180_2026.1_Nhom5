@@ -83,13 +83,14 @@ Mở **Sổ chi phí** để ghi ngày chi, loại chi phí, nội dung và số
 
 Quản trị viên và kế toán dùng **Thu phí → Thông báo thu phí**.
 
-1. Trong **Gửi thông báo**, chọn kỳ và loại thông báo. Bấm **Tải danh sách**, chọn các căn cần nhận rồi xác nhận **Gửi trong ứng dụng**. Với **Thông báo kỳ thu**, có thể chọn **Gửi kèm email**. BlueMoon lưu thông báo trong ứng dụng và xếp email cho các tài khoản cư dân đang hoạt động có địa chỉ email của những căn đã chọn. Kết quả hiển thị số căn thiếu địa chỉ nhận.
+1. Trong **Gửi thông báo**, chọn kỳ và loại thông báo. Bấm **Tải danh sách**, chọn các căn cần nhận rồi xác nhận gửi. Với **Thông báo kỳ thu**, chọn **Mô phỏng email** để ghi thêm kết quả mô phỏng theo địa chỉ email của tài khoản cư dân đang hoạt động. Kết quả hiển thị số căn thiếu địa chỉ nhận.
 2. Mở **Lịch sử gửi** để kiểm tra căn hộ, kỳ, số tiền và thời điểm gửi trong ứng dụng. Mỗi căn nhận một thông báo phát hành cho mỗi kỳ và tối đa một nhắc nợ mỗi ngày cho kỳ đó.
-3. Mở **Lịch sử email** và bấm **Làm mới** để xem địa chỉ nhận, thời điểm và kết quả từng lần gửi. **Máy chủ thư đã nhận** nghĩa là máy chủ SMTP đã chấp nhận thư. Với **Gửi thất bại**, kiểm tra địa chỉ và chọn gửi kèm email lại. Nếu chưa rõ kết quả, người vận hành cần đối soát với máy chủ thư để tránh gửi trùng. Thông báo gốc vẫn xem được trong BlueMoon.
+3. Mở **Lịch sử email** và bấm **Làm mới** để xem địa chỉ nhận, thời điểm và kết quả. Trạng thái **Gửi giả lập** cho biết ứng dụng đã ghi lịch sử mà không gửi thư.
 4. Trong **Lịch nhắc nợ**, bật nhắc định kỳ, chọn khoảng cách từ 1 đến 30 ngày rồi bấm **Lưu lịch nhắc**. BlueMoon gửi các nhắc nợ định kỳ trong ứng dụng khi cửa sổ desktop đang mở.
 
 ## Cư dân
 
+- Khi quên mật khẩu, chọn **Lấy lại mật khẩu** ở màn hình đăng nhập. Nhập CCCD/CMND và số điện thoại đã được Ban quản trị xác minh, sau đó nhập mã OTP và xác nhận mật khẩu mới. Nếu đang dùng [chế độ demo](../../README.md#khôi-phục-mật-khẩu-trong-bản-demo), nhập mã hiển thị trên biểu mẫu.
 - **Thông tin hộ** có hai tab **Căn hộ** và **Nhân khẩu** của hộ đang đăng nhập.
 - Trong **Phí & công nợ**, mở tab **Bảng kê phải thu** hoặc **Công nợ** để xem khoản cần nộp. Trong **Lịch sử nộp tiền**, chọn một phiếu để xem **Lịch sử xử lý**, xuất PDF hoặc in biên lai của căn mình.
 - Trong **Lịch sử nộp tiền → Sao kê phí cả năm**, chọn năm rồi bấm **Lưu PDF chưa ký** để lưu bản đối chiếu. Để tải bản ký số, bấm **Mở trang tải PDF ký số** hoặc mở địa chỉ HTTPS do Ban quản trị cung cấp. Đăng nhập bằng tài khoản cư dân, nhập **Năm sao kê** và bấm **Tải PDF ký số**. Sao kê cộng tiền theo ngày thực nhận, ghi riêng các khoản hoàn hoặc hủy theo ngày hiệu lực và in tổng thực thu. Mở tệp bằng trình đọc PDF để xem chữ ký và chứng thư của đơn vị.

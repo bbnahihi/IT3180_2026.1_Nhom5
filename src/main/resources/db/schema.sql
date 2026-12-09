@@ -223,7 +223,7 @@ CREATE TABLE IF NOT EXISTS resident_notice_emails (
     recipient_id BIGINT NOT NULL,
     address VARCHAR(254) NOT NULL,
     queued_by BIGINT NOT NULL,
-    status ENUM('QUEUED', 'SENDING', 'ACCEPTED', 'FAILED', 'UNKNOWN') NOT NULL DEFAULT 'QUEUED',
+    status ENUM('QUEUED', 'SENDING', 'ACCEPTED', 'FAILED', 'UNKNOWN', 'SIMULATED') NOT NULL DEFAULT 'QUEUED',
     queued_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     finished_at TIMESTAMP NULL DEFAULT NULL,
     KEY ix_notice_email_queue (status, id),
