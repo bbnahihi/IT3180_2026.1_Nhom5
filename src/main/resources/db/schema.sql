@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS app_users (
     role ENUM('ADMIN', 'ACCOUNTANT', 'RESIDENT') NOT NULL,
     apartment_id BIGINT NULL,
     active BOOLEAN NOT NULL DEFAULT TRUE,
+    session_version BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_app_users_email (email),
     UNIQUE KEY uq_app_users_phone (phone)
@@ -20,6 +21,15 @@ CREATE TABLE IF NOT EXISTS account_login_state (
     CONSTRAINT fk_login_state_user FOREIGN KEY (user_id) REFERENCES app_users(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS password_reset_events (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    administrator_username VARCHAR(64) NULL,
+    reset_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY ix_password_reset_user (user_id, id),
+    CONSTRAINT fk_password_reset_user FOREIGN KEY (user_id) REFERENCES app_users(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS apartments (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     code VARCHAR(20) NOT NULL UNIQUE,
@@ -28,6 +38,7 @@ CREATE TABLE IF NOT EXISTS apartments (
     household_name VARCHAR(120) NOT NULL,
     contact_phone VARCHAR(32) NOT NULL,
     move_in_date DATE NOT NULL,
+    household_move_in_date DATE NULL,
     occupancy_status ENUM('OCCUPIED', 'VACANT', 'RENTED') NOT NULL DEFAULT 'OCCUPIED',
     active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -42,17 +53,34 @@ CREATE TABLE IF NOT EXISTS residents (
     full_name VARCHAR(50) COLLATE utf8mb4_0900_ai_ci NOT NULL,
     date_of_birth DATE NOT NULL,
     gender ENUM('MALE', 'FEMALE') NOT NULL,
-    national_id VARCHAR(12) NULL UNIQUE,
+    national_id VARCHAR(12) NULL,
     relationship ENUM('HEAD', 'WIFE', 'HUSBAND', 'CHILD', 'PARENT', 'TENANT', 'OTHER') NOT NULL,
-    head_apartment_id BIGINT GENERATED ALWAYS AS (
-        CASE WHEN relationship = 'HEAD' THEN apartment_id ELSE NULL END
-    ) STORED,
     move_in_date DATE NOT NULL,
+    move_out_date DATE NULL,
+    head_apartment_id BIGINT GENERATED ALWAYS AS (
+        IF(move_out_date IS NULL AND relationship = 'HEAD', apartment_id, NULL)
+    ) STORED,
+    active_national_id VARCHAR(12) GENERATED ALWAYS AS (IF(move_out_date IS NULL, national_id, NULL)) STORED,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_resident_household_head (head_apartment_id),
+    UNIQUE KEY uq_resident_active_national_id (active_national_id),
     KEY ix_resident_apartment (apartment_id),
+    CONSTRAINT chk_resident_dates CHECK (move_out_date IS NULL OR move_out_date >= move_in_date),
     CONSTRAINT chk_resident_national_id CHECK (national_id IS NULL OR national_id REGEXP '^([0-9]{9}|[0-9]{12})$'),
     CONSTRAINT fk_resident_apartment FOREIGN KEY (apartment_id) REFERENCES apartments(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS account_recovery (
+    user_id BIGINT NOT NULL PRIMARY KEY,
+    resident_id BIGINT NOT NULL UNIQUE,
+    verified_national_id VARCHAR(12) NOT NULL,
+    verified_phone VARCHAR(20) NOT NULL,
+    challenge_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL UNIQUE,
+    otp_mac BINARY(32) NULL,
+    requested_at TIMESTAMP NULL,
+    failed_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    CONSTRAINT fk_recovery_user FOREIGN KEY (user_id) REFERENCES app_users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_recovery_resident FOREIGN KEY (resident_id) REFERENCES residents(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS residence_changes (
@@ -95,6 +123,17 @@ CREATE TABLE IF NOT EXISTS fee_types (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS contribution_campaigns (
+    fee_type_id BIGINT NOT NULL PRIMARY KEY,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    created_by BIGINT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_contribution_campaign_dates CHECK (end_date >= start_date),
+    CONSTRAINT fk_contribution_campaign_fee FOREIGN KEY (fee_type_id) REFERENCES fee_types(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_contribution_campaign_user FOREIGN KEY (created_by) REFERENCES app_users(id) ON DELETE RESTRICT
+);
+
 CREATE TABLE IF NOT EXISTS fee_rates (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     fee_type_id BIGINT NOT NULL,
@@ -103,7 +142,7 @@ CREATE TABLE IF NOT EXISTS fee_rates (
     created_by BIGINT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_fee_rate_start (fee_type_id, effective_from),
-    CONSTRAINT chk_fee_rate_positive CHECK (unit_price > 0),
+    CONSTRAINT chk_fee_rate_nonnegative CHECK (unit_price >= 0),
     CONSTRAINT fk_fee_rate_type FOREIGN KEY (fee_type_id) REFERENCES fee_types(id) ON DELETE RESTRICT,
     CONSTRAINT fk_fee_rate_user FOREIGN KEY (created_by) REFERENCES app_users(id) ON DELETE RESTRICT
 );
@@ -160,14 +199,57 @@ CREATE TABLE IF NOT EXISTS billing_periods (
     CONSTRAINT fk_billing_user FOREIGN KEY (created_by) REFERENCES app_users(id) ON DELETE RESTRICT
 );
 
+CREATE TABLE IF NOT EXISTS resident_notices (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    billing_period_id BIGINT NOT NULL,
+    apartment_id BIGINT NOT NULL,
+    apartment_code VARCHAR(20) NOT NULL,
+    kind ENUM('FEE_NOTICE', 'DEBT_REMINDER') NOT NULL,
+    delivery_key VARCHAR(24) NOT NULL,
+    amount DECIMAL(15, 0) NOT NULL,
+    sent_by BIGINT NULL,
+    sent_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_notice_delivery (billing_period_id, apartment_id, kind, delivery_key),
+    KEY ix_notice_apartment_sent (apartment_id, sent_at),
+    CONSTRAINT fk_notice_period FOREIGN KEY (billing_period_id) REFERENCES billing_periods(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_notice_apartment FOREIGN KEY (apartment_id) REFERENCES apartments(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_notice_sender FOREIGN KEY (sent_by) REFERENCES app_users(id) ON DELETE RESTRICT,
+    CONSTRAINT chk_notice_amount CHECK (amount > 0)
+);
+
+CREATE TABLE IF NOT EXISTS resident_notice_emails (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    notice_id BIGINT NOT NULL,
+    recipient_id BIGINT NOT NULL,
+    address VARCHAR(254) NOT NULL,
+    queued_by BIGINT NOT NULL,
+    status ENUM('QUEUED', 'SENDING', 'ACCEPTED', 'FAILED', 'UNKNOWN', 'SIMULATED') NOT NULL DEFAULT 'QUEUED',
+    queued_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finished_at TIMESTAMP NULL DEFAULT NULL,
+    KEY ix_notice_email_queue (status, id),
+    KEY ix_notice_email_recipient (notice_id, recipient_id, status),
+    CONSTRAINT fk_notice_email_notice FOREIGN KEY (notice_id) REFERENCES resident_notices(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS reminder_schedule (
+    id TINYINT NOT NULL PRIMARY KEY,
+    enabled BOOLEAN NOT NULL,
+    interval_days TINYINT UNSIGNED NOT NULL,
+    last_run DATE NULL,
+    CONSTRAINT chk_reminder_schedule CHECK (id = 1 AND interval_days BETWEEN 1 AND 30)
+);
+
 CREATE TABLE IF NOT EXISTS charges (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     billing_period_id BIGINT NOT NULL,
     apartment_id BIGINT NOT NULL,
     fee_type_id BIGINT NOT NULL,
+    apartment_code_snapshot VARCHAR(20) NULL,
+    household_name_snapshot VARCHAR(120) NULL,
     calculation_basis_snapshot ENUM('PER_M2', 'PER_RESIDENT', 'PER_MOTORCYCLE', 'PER_CAR', 'FIXED', 'EXTERNAL_BILL') NOT NULL,
     quantity_snapshot DECIMAL(10, 2) NOT NULL,
     unit_price_snapshot DECIMAL(15, 2) NOT NULL,
+    service_move_in_date_snapshot DATE NULL,
     amount DECIMAL(15, 0) NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_charge_apartment_fee_period (apartment_id, fee_type_id, billing_period_id),
@@ -182,6 +264,7 @@ CREATE TABLE IF NOT EXISTS payments (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     charge_id BIGINT NOT NULL,
     paid_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    recorded_at TIMESTAMP NULL DEFAULT NULL,
     payer_name VARCHAR(50) NOT NULL,
     amount DECIMAL(15, 0) NOT NULL,
     applied_amount DECIMAL(15, 0) NOT NULL,
@@ -195,6 +278,92 @@ CREATE TABLE IF NOT EXISTS payments (
     CONSTRAINT chk_payment_applied CHECK (applied_amount >= 0 AND applied_amount <= amount),
     CONSTRAINT fk_payment_charge FOREIGN KEY (charge_id) REFERENCES charges(id) ON DELETE RESTRICT,
     CONSTRAINT fk_payment_user FOREIGN KEY (recorded_by) REFERENCES app_users(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS payment_corrections (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    payment_id BIGINT NOT NULL,
+    kind ENUM('REFUND', 'VOID', 'ADJUSTMENT') NOT NULL,
+    cash_delta DECIMAL(15, 0) NOT NULL,
+    allocation_delta DECIMAL(15, 0) NOT NULL,
+    effective_date DATE NOT NULL,
+    reason VARCHAR(500) NOT NULL,
+    recorded_by BIGINT NOT NULL,
+    recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    idempotency_key VARCHAR(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL UNIQUE,
+    KEY ix_correction_payment (payment_id, id),
+    KEY ix_correction_effective (effective_date),
+    CONSTRAINT fk_correction_payment FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_correction_user FOREIGN KEY (recorded_by) REFERENCES app_users(id) ON DELETE RESTRICT,
+    CONSTRAINT chk_correction_deltas CHECK (
+        (kind IN ('REFUND', 'VOID') AND cash_delta < 0 AND allocation_delta BETWEEN cash_delta AND 0)
+        OR (kind = 'ADJUSTMENT' AND cash_delta = 0 AND allocation_delta <> 0)
+    ),
+    CONSTRAINT chk_correction_reason CHECK (CHAR_LENGTH(TRIM(reason)) > 0)
+);
+
+CREATE TABLE IF NOT EXISTS bank_transactions (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    reference VARCHAR(120) NOT NULL UNIQUE,
+    booked_on DATE NOT NULL,
+    amount DECIMAL(15, 0) NOT NULL,
+    payer_name VARCHAR(50) NOT NULL,
+    description VARCHAR(500) NOT NULL,
+    imported_by BIGINT NOT NULL,
+    imported_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    payment_id BIGINT NULL UNIQUE,
+    matched_by BIGINT NULL,
+    matched_at TIMESTAMP NULL,
+    CONSTRAINT chk_bank_amount CHECK (amount > 0),
+    CONSTRAINT chk_bank_match CHECK (
+        (payment_id IS NULL AND matched_by IS NULL AND matched_at IS NULL)
+        OR (payment_id IS NOT NULL AND matched_by IS NOT NULL AND matched_at IS NOT NULL)
+    ),
+    CONSTRAINT fk_bank_importer FOREIGN KEY (imported_by) REFERENCES app_users(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_bank_matcher FOREIGN KEY (matched_by) REFERENCES app_users(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_bank_payment FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS expenses (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    expense_date DATE NOT NULL,
+    category VARCHAR(100) NOT NULL,
+    description VARCHAR(500) NOT NULL,
+    amount DECIMAL(15, 0) NOT NULL,
+    recorded_by BIGINT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY ix_expense_date (expense_date),
+    CONSTRAINT chk_expense_positive CHECK (amount > 0),
+    CONSTRAINT fk_expense_user FOREIGN KEY (recorded_by) REFERENCES app_users(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS transfer_submissions (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    charge_id BIGINT NOT NULL,
+    submitted_by BIGINT NOT NULL,
+    payer_name VARCHAR(50) NOT NULL,
+    transferred_on DATE NOT NULL,
+    amount DECIMAL(15, 0) NOT NULL,
+    reference VARCHAR(120) NOT NULL,
+    status ENUM('PENDING', 'CONFIRMED', 'REJECTED') NOT NULL DEFAULT 'PENDING',
+    active_reference VARCHAR(120) GENERATED ALWAYS AS (IF(status = 'REJECTED', NULL, reference)) STORED,
+    submitted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at TIMESTAMP NULL,
+    reviewed_by BIGINT NULL,
+    review_note VARCHAR(500) NULL,
+    payment_id BIGINT NULL UNIQUE,
+    UNIQUE KEY uq_transfer_active_charge_reference (charge_id, active_reference),
+    KEY ix_transfer_status (status, submitted_at),
+    CONSTRAINT chk_transfer_amount CHECK (amount > 0),
+    CONSTRAINT chk_transfer_review CHECK (
+        (status = 'PENDING' AND reviewed_at IS NULL AND reviewed_by IS NULL AND review_note IS NULL AND payment_id IS NULL)
+        OR (status = 'CONFIRMED' AND reviewed_at IS NOT NULL AND reviewed_by IS NOT NULL AND review_note IS NULL AND payment_id IS NOT NULL)
+        OR (status = 'REJECTED' AND reviewed_at IS NOT NULL AND reviewed_by IS NOT NULL AND review_note IS NOT NULL AND payment_id IS NULL)
+    ),
+    CONSTRAINT fk_transfer_charge FOREIGN KEY (charge_id) REFERENCES charges(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_transfer_submitter FOREIGN KEY (submitted_by) REFERENCES app_users(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_transfer_reviewer FOREIGN KEY (reviewed_by) REFERENCES app_users(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_transfer_payment FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE RESTRICT
 );
 
 CREATE TABLE IF NOT EXISTS apartment_credits (

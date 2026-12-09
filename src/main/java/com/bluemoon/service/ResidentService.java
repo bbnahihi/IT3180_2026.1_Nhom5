@@ -4,6 +4,7 @@ import com.bluemoon.dao.AppRepository;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Gender;
 import com.bluemoon.model.Domain.HouseholdRelationship;
+import com.bluemoon.model.Domain.ResidenceStatus;
 import com.bluemoon.model.Domain.Resident;
 import com.bluemoon.model.Domain.ResidentDirectoryEntry;
 import com.bluemoon.model.Domain.Role;
@@ -23,12 +24,24 @@ public final class ResidentService {
     }
 
     public List<ResidentDirectoryEntry> search(AppUser user, String term) throws SQLException {
+        return search(user, term, null);
+    }
+
+    public List<ResidentDirectoryEntry> search(AppUser user, String term, ResidenceStatus status) throws SQLException {
+        return search(user, term, status, false);
+    }
+
+    public List<ResidentDirectoryEntry> search(AppUser user, String term, ResidenceStatus status,
+                                               boolean includeDeparted) throws SQLException {
         AccessRules.requireSignedIn(user);
+        Long apartmentId = user.role() == Role.RESIDENT ? user.apartmentId() : null;
+        if (user.role() == Role.RESIDENT && apartmentId == null) return List.of();
         String query = normalize(term);
-        List<ResidentDirectoryEntry> directory = visibleDirectory(user);
-        if (query.isEmpty()) return directory;
         Integer floor = query.matches("\\d{1,2}") ? Integer.valueOf(query) : null;
-        return directory.stream().filter(entry -> {
+        return repository.listResidentDirectory(apartmentId, LocalDate.now(), includeDeparted && user.role() == Role.ADMIN)
+                .stream().filter(entry -> {
+            if (status != null && entry.residenceStatus() != status) return false;
+            if (query.isEmpty()) return true;
             var apartment = entry.apartment();
             var resident = entry.resident();
             return (normalize(apartment.code()).startsWith(query)
@@ -50,11 +63,14 @@ public final class ResidentService {
         return repository.listResidents(apartmentId);
     }
 
-    private List<ResidentDirectoryEntry> visibleDirectory(AppUser user) throws SQLException {
-        List<ResidentDirectoryEntry> directory = repository.listResidentDirectory();
-        if (user.role() != Role.RESIDENT) return directory;
-        if (user.apartmentId() == null) return List.of();
-        return directory.stream().filter(entry -> entry.apartment().id().equals(user.apartmentId())).toList();
+    public void recordDeparture(AppUser user, long apartmentId, long residentId, LocalDate moveOutDate,
+                                Long replacementHeadId) throws SQLException {
+        AccessRules.requireRole(user, Role.ADMIN);
+        if (apartmentId <= 0 || residentId <= 0) throw new IllegalArgumentException("Chọn nhân khẩu cần ghi nhận.");
+        if (moveOutDate == null || moveOutDate.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("Chọn ngày chuyển đi không muộn hơn hôm nay.");
+        }
+        repository.recordResidentDeparture(apartmentId, residentId, moveOutDate, replacementHeadId);
     }
 
     public void save(AppUser user, Resident resident, boolean replaceHead) throws SQLException {

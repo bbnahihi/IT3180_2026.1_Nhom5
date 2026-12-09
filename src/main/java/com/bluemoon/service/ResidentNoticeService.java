@@ -1,0 +1,93 @@
+package com.bluemoon.service;
+
+import com.bluemoon.dao.ResidentNoticeRepository;
+import com.bluemoon.model.Domain.AppUser;
+import com.bluemoon.model.Domain.Role;
+import com.bluemoon.model.ResidentNotice;
+import com.bluemoon.model.ResidentNotice.EmailAttempt;
+import com.bluemoon.model.ResidentNotice.EmailQueueResult;
+import com.bluemoon.model.ResidentNotice.Kind;
+import com.bluemoon.model.ResidentNotice.Schedule;
+import com.bluemoon.model.ResidentNotice.Target;
+
+import java.sql.SQLException;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Set;
+
+public final class ResidentNoticeService {
+    private final ResidentNoticeRepository repository;
+    private final Clock clock;
+
+    public ResidentNoticeService(ResidentNoticeRepository repository) {
+        this(repository, Clock.system(ZoneId.of("Asia/Ho_Chi_Minh")));
+    }
+
+    public ResidentNoticeService(ResidentNoticeRepository repository, Clock clock) {
+        this.repository = repository;
+        this.clock = clock;
+    }
+
+    public List<ResidentNotice> list(AppUser user) throws SQLException {
+        AccessRules.requireSignedIn(user);
+        if (user.role() != Role.RESIDENT) return repository.list(null);
+        return user.apartmentId() == null ? List.of() : repository.list(user.apartmentId());
+    }
+
+    public List<Target> targets(AppUser user, long periodId, Kind kind) throws SQLException {
+        AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
+        validate(periodId, kind);
+        return repository.targets(periodId, kind, LocalDate.now(clock));
+    }
+
+    public int send(AppUser user, long periodId, Set<Long> apartmentIds, Kind kind) throws SQLException {
+        AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
+        validate(periodId, kind);
+        return repository.send(periodId, selectedApartments(apartmentIds), kind, LocalDate.now(clock), user.id());
+    }
+
+    public EmailQueueResult queueFeeEmails(AppUser user, long periodId, Set<Long> apartmentIds) throws SQLException {
+        AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
+        validate(periodId, Kind.FEE_NOTICE);
+        return repository.queueFeeEmails(periodId, selectedApartments(apartmentIds), LocalDate.now(clock), user.id(), false);
+    }
+
+    public EmailQueueResult simulateFeeEmails(AppUser user, long periodId, Set<Long> apartmentIds) throws SQLException {
+        AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
+        validate(periodId, Kind.FEE_NOTICE);
+        return repository.queueFeeEmails(periodId, selectedApartments(apartmentIds), LocalDate.now(clock), user.id(), true);
+    }
+
+    public List<EmailAttempt> emailHistory(AppUser user) throws SQLException {
+        AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
+        return repository.emailHistory();
+    }
+
+    private static Set<Long> selectedApartments(Set<Long> apartmentIds) {
+        if (apartmentIds == null || apartmentIds.isEmpty()) throw new IllegalArgumentException("Hãy chọn căn hộ nhận thông báo.");
+        return Set.copyOf(apartmentIds);
+    }
+
+    public Schedule schedule(AppUser user) throws SQLException {
+        AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
+        return repository.schedule();
+    }
+
+    public void configure(AppUser user, boolean enabled, int days) throws SQLException {
+        AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
+        if (days < 1 || days > 30) throw new IllegalArgumentException("Chu kỳ phải từ 1 đến 30 ngày.");
+        repository.configure(enabled, days);
+    }
+
+    public int runScheduledReminders() throws SQLException {
+        return repository.runSchedule(LocalDate.now(clock));
+    }
+
+    private static void validate(long periodId, Kind kind) {
+        if (periodId <= 0 || kind == null || kind == Kind.PAYMENT_RECEIVED) {
+            throw new IllegalArgumentException("Hãy chọn kỳ thu và loại thông báo có thể gửi.");
+        }
+    }
+}

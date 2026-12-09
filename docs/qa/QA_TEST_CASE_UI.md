@@ -12,7 +12,9 @@ Test case giao diện kiểm tra những gì người dùng thật nhìn thấy 
 | UI-07 | 1 | 1280x820 | Nhập sai mật khẩu | Báo lỗi ngắn gọn, không để lộ tài khoản có tồn tại hay không |
 | UI-08 | 2 | 1080x700 | Mở màn hình đăng nhập | Logo, ô nhập và nút đăng nhập không bị cắt, không tràn |
 | UI-09 | 2 | 1080x700 | Bấm Tab liên tục | Focus đi từ trên xuống, có viền rõ |
-| UI-10 | 3 | 1280x820 | Bấm Quên mật khẩu | Hộp thoại mở, nhãn và hướng dẫn đọc được |
+| UI-10 | 1 | 1280x820 | Mở **Quên mật khẩu?** khi chưa đặt `BLUEMOON_RECOVERY_URL` và dịch vụ cục bộ đã tắt. Nhập CCCD/CMND và số điện thoại giả lập hợp lệ rồi bấm **Gửi mã OTP**. | Biểu mẫu luôn hiện. Lỗi kết nối xuất hiện ngay trên biểu mẫu, người dùng vẫn có thể thử lại hoặc quay về đăng nhập. |
+| UI-26 | 1 | 1080x700 | Đăng nhập quản trị, mở Tài khoản → Thao tác → Cấp lại mật khẩu ở dòng tài khoản thử | Hộp thoại hiện đúng tên tài khoản và có ba trường mật khẩu. Mục cấp lại trên dòng tài khoản đang đăng nhập hoặc đã ngừng hoạt động bị vô hiệu hóa. |
+| UI-27 | 1 | 1080x700 | Xác minh số nhận OTP cho tài khoản cư dân thử nghiệm. Đăng xuất, mở **Quên mật khẩu?** và chạy luồng với dịch vụ SMS giả lập. | Có nhãn và focus cho từng trường. Gửi yêu cầu thì màn hình chuyển sang mã OTP và mật khẩu mới. Nhập sai mã hiện lỗi dưới ô OTP. **Yêu cầu mã mới** quay về bước nhập thông tin. Sau khi đặt lại, có thể đăng nhập bằng mật khẩu mới. |
 
 ## Màn hình tổng quan
 

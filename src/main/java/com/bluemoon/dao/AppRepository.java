@@ -1,8 +1,11 @@
 package com.bluemoon.dao;
 
 import com.bluemoon.config.Database;
+import com.bluemoon.model.AnnualFeeEntry;
 import com.bluemoon.model.Domain.*;
+import com.bluemoon.model.PaymentCorrection;
 import com.bluemoon.service.BillingRules;
+import com.bluemoon.service.HouseholdHeadExistsException;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -15,6 +18,7 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -71,7 +75,8 @@ public final class AppRepository {
                     state.executeUpdate();
                 }
                 connection.commit();
-                return new AppUser(userId, username, displayName, Role.ADMIN, null, email, phone);
+                return new AppUser(userId, username, displayName, Role.ADMIN, null, email, phone,
+                        new AccountSession(0, this::isCurrentSession));
             } catch (SQLException | RuntimeException exception) {
                 connection.rollback();
                 throw exception;
@@ -87,42 +92,47 @@ public final class AppRepository {
     }
 
     public LoginCredential findLoginCredential(String identifier) throws SQLException {
+        return findLoginCredential("u.username = ? OR LOWER(u.email) = LOWER(?) OR u.phone = ?",
+                identifier, identifier, identifier);
+    }
+
+    public LoginCredential findLoginCredential(long userId) throws SQLException {
+        return findLoginCredential("u.id = ?", userId);
+    }
+
+    private LoginCredential findLoginCredential(String predicate, Object... parameters) throws SQLException {
         String sql = """
                 SELECT u.id, u.username, u.display_name, u.email, u.phone, u.role, u.apartment_id, u.password_hash,
-                       COALESCE(s.locked_until > CURRENT_TIMESTAMP, FALSE) AS login_locked
+                       u.session_version, COALESCE(s.locked_until > CURRENT_TIMESTAMP, FALSE) AS login_locked
                 FROM app_users u LEFT JOIN account_login_state s ON s.user_id = u.id
-                WHERE (u.username = ? OR LOWER(u.email) = LOWER(?) OR u.phone = ?) AND u.active = TRUE
-                """;
+                WHERE (%s) AND u.active = TRUE
+                """.formatted(predicate);
         try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
-            query.setString(1, identifier);
-            query.setString(2, identifier);
-            query.setString(3, identifier);
+            for (int i = 0; i < parameters.length; i++) {
+                query.setObject(i + 1, parameters[i]);
+            }
             try (ResultSet result = query.executeQuery()) {
                 if (!result.next()) return null;
                 AppUser user = new AppUser(result.getLong("id"), result.getString("username"),
                         result.getString("display_name"), Role.valueOf(result.getString("role")),
-                        (Long) result.getObject("apartment_id"), result.getString("email"), result.getString("phone"));
+                        (Long) result.getObject("apartment_id"), result.getString("email"), result.getString("phone"),
+                        new AccountSession(result.getLong("session_version"), this::isCurrentSession));
                 return new LoginCredential(user, result.getString("password_hash"), result.getBoolean("login_locked"));
             }
         }
     }
 
-    public LoginCredential findLoginCredentialByContact(String contact) throws SQLException {
-        String sql = """
-                SELECT u.id, u.username, u.display_name, u.email, u.phone, u.role, u.apartment_id, u.password_hash,
-                       COALESCE(s.locked_until > CURRENT_TIMESTAMP, FALSE) AS login_locked
-                FROM app_users u LEFT JOIN account_login_state s ON s.user_id = u.id
-                WHERE (LOWER(u.email) = LOWER(?) OR u.phone = ?) AND u.active = TRUE
-                """;
-        try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
-            query.setString(1, contact);
-            query.setString(2, contact);
-            try (ResultSet result = query.executeQuery()) {
-                if (!result.next()) return null;
-                AppUser user = new AppUser(result.getLong("id"), result.getString("username"),
-                        result.getString("display_name"), Role.valueOf(result.getString("role")),
-                        (Long) result.getObject("apartment_id"), result.getString("email"), result.getString("phone"));
-                return new LoginCredential(user, result.getString("password_hash"), result.getBoolean("login_locked"));
+    private boolean isCurrentSession(AppUser user) throws SQLException {
+        try (var connection = database.openConnection(); var query = connection.prepareStatement("""
+                SELECT 1 FROM app_users WHERE id = ? AND active = TRUE AND session_version = ?
+                    AND role = ? AND apartment_id <=> ?
+                """)) {
+            query.setLong(1, user.id());
+            query.setLong(2, user.session().version());
+            query.setString(3, user.role().name());
+            query.setObject(4, user.apartmentId(), Types.BIGINT);
+            try (var result = query.executeQuery()) {
+                return result.next();
             }
         }
     }
@@ -130,8 +140,13 @@ public final class AppRepository {
     public List<UserAccount> listUserAccounts() throws SQLException {
         String sql = """
                 SELECT u.id, u.username, u.display_name, u.email, u.phone, u.role, u.active,
-                       COALESCE(s.locked_until > CURRENT_TIMESTAMP, FALSE) AS login_locked
+                       COALESCE(s.locked_until > CURRENT_TIMESTAMP, FALSE) AS login_locked,
+                       COALESCE(u.active AND u.role = 'RESIDENT' AND u.phone = r.verified_phone AND p.id IS NOT NULL,
+                           FALSE) AS recovery_verified
                 FROM app_users u LEFT JOIN account_login_state s ON s.user_id = u.id
+                LEFT JOIN account_recovery r ON r.user_id = u.id
+                LEFT JOIN residents p ON p.id = r.resident_id AND p.apartment_id = u.apartment_id
+                    AND p.active_national_id = r.verified_national_id
                 ORDER BY u.display_name, u.username
                 """;
         List<UserAccount> users = new ArrayList<>();
@@ -140,7 +155,7 @@ public final class AppRepository {
             while (result.next()) users.add(new UserAccount(result.getLong("id"), result.getString("username"),
                     result.getString("display_name"), Role.valueOf(result.getString("role")),
                     result.getBoolean("active"), result.getBoolean("login_locked"),
-                    result.getString("email"), result.getString("phone")));
+                    result.getString("email"), result.getString("phone"), result.getBoolean("recovery_verified")));
         }
         return users;
     }
@@ -186,25 +201,151 @@ public final class AppRepository {
         }
     }
 
-    public void updatePassword(long userId, String passwordHash) throws SQLException {
-        try (Connection connection = database.openConnection()) {
-            connection.setAutoCommit(false);
-            try (PreparedStatement update = connection.prepareStatement(
-                    "UPDATE app_users SET password_hash = ? WHERE id = ? AND active = TRUE")) {
-                update.setString(1, passwordHash);
-                update.setLong(2, userId);
-                if (update.executeUpdate() != 1) throw new SQLException("Tài khoản không còn hoạt động.");
-                try (PreparedStatement reset = connection.prepareStatement(
-                        "UPDATE account_login_state SET failed_attempts = 0, locked_until = NULL WHERE user_id = ?")) {
-                    reset.setLong(1, userId);
-                    reset.executeUpdate();
+    public void setUserActive(AppUser administrator, long userId, boolean active) throws SQLException {
+        manageAccount(administrator, userId, connection -> {
+            executeAccountUpdate(connection, """
+                    UPDATE app_users SET session_version = session_version + (active <> ?), active = ? WHERE id = ?
+                    """, active, active, userId);
+            if (active) {
+                executeAccountUpdate(connection, """
+                        UPDATE account_login_state SET failed_attempts = 0, locked_until = NULL WHERE user_id = ?
+                        """, userId);
+            } else {
+                executeAccountUpdate(connection, """
+                        UPDATE account_recovery SET challenge_id = NULL, otp_mac = NULL WHERE user_id = ?
+                        """, userId);
+            }
+        });
+    }
+
+    public void changeUserRole(AppUser administrator, long userId, Role role, Long apartmentId) throws SQLException {
+        manageAccount(administrator, userId, connection -> {
+            if (apartmentId != null) {
+                try (var query = connection.prepareStatement("SELECT id FROM apartments WHERE id = ? AND active FOR SHARE")) {
+                    query.setLong(1, apartmentId);
+                    try (var result = query.executeQuery()) {
+                        if (!result.next()) throw new IllegalArgumentException("Chọn một căn hộ đang hoạt động.");
+                    }
                 }
+            }
+            int changed = executeAccountUpdate(connection, """
+                    UPDATE app_users SET role = ?, apartment_id = ?, session_version = session_version + 1
+                    WHERE id = ? AND (role <> ? OR NOT (apartment_id <=> ?))
+                    """, role.name(), apartmentId, userId, role.name(), apartmentId);
+            if (changed > 0) executeAccountUpdate(connection, "DELETE FROM account_recovery WHERE user_id = ?", userId);
+        });
+    }
+
+    public void resetPassword(AppUser administrator, long userId, String passwordHash) throws SQLException {
+        manageAccount(administrator, userId, connection ->
+                recordPasswordReset(connection, userId, passwordHash, administrator.username()));
+    }
+
+    static void recordPasswordReset(Connection connection, long userId, String passwordHash,
+                                    String administrator) throws SQLException {
+        updatePassword(connection, userId, passwordHash);
+        executeAccountUpdate(connection, "UPDATE app_users SET session_version = session_version + 1 WHERE id = ?", userId);
+        executeAccountUpdate(connection, """
+                INSERT INTO password_reset_events (user_id, administrator_username) VALUES (?, ?)
+                """, userId, administrator);
+    }
+
+    public List<PasswordResetEvent> listPasswordResets(long userId) throws SQLException {
+        List<PasswordResetEvent> history = new ArrayList<>();
+        try (var connection = database.openConnection(); var query = connection.prepareStatement("""
+                SELECT reset_at, administrator_username FROM password_reset_events WHERE user_id = ? ORDER BY id DESC
+                """)) {
+            query.setLong(1, userId);
+            try (var result = query.executeQuery()) {
+                while (result.next()) {
+                    history.add(new PasswordResetEvent(result.getTimestamp(1).toLocalDateTime(), result.getString(2)));
+                }
+            }
+        }
+        return history;
+    }
+
+    private void manageAccount(AppUser administrator, long userId, AccountUpdate action) throws SQLException {
+        if (administrator.id() == userId) throw new IllegalArgumentException("Chọn một tài khoản khác.");
+        try (var connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                boolean authorized = false;
+                boolean targetExists = false;
+                try (var query = connection.prepareStatement("""
+                        SELECT id, role, active, session_version FROM app_users WHERE id IN (?, ?) ORDER BY id FOR UPDATE
+                        """)) {
+                    query.setLong(1, administrator.id());
+                    query.setLong(2, userId);
+                    try (var result = query.executeQuery()) {
+                        while (result.next()) {
+                            if (result.getLong("id") == userId) targetExists = true;
+                            else authorized = result.getBoolean("active") && "ADMIN".equals(result.getString("role"))
+                                    && administrator.session().version() == result.getLong("session_version");
+                        }
+                    }
+                }
+                if (!authorized) throw new SecurityException("Phiên quản trị đã hết hiệu lực. Vui lòng đăng nhập lại.");
+                if (!targetExists) throw new IllegalArgumentException("Tài khoản không tồn tại.");
+                action.run(connection);
                 connection.commit();
             } catch (SQLException | RuntimeException exception) {
                 connection.rollback();
                 throw exception;
             }
         }
+    }
+
+    @FunctionalInterface
+    private interface AccountUpdate {
+        void run(Connection connection) throws SQLException;
+    }
+
+    private static int executeAccountUpdate(Connection connection, String sql, Object... values) throws SQLException {
+        try (var statement = connection.prepareStatement(sql)) {
+            for (int i = 0; i < values.length; i++) statement.setObject(i + 1, values[i]);
+            return statement.executeUpdate();
+        }
+    }
+
+    public void updatePassword(long userId, String passwordHash) throws SQLException {
+        try (Connection connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                updatePassword(connection, userId, passwordHash);
+                connection.commit();
+            } catch (SQLException | RuntimeException exception) {
+                connection.rollback();
+                throw exception;
+            }
+        }
+    }
+
+    static void updatePassword(Connection connection, long userId, String passwordHash) throws SQLException {
+        try (PreparedStatement update = connection.prepareStatement(
+                "UPDATE app_users SET password_hash = ? WHERE id = ? AND active = TRUE")) {
+            update.setString(1, passwordHash);
+            update.setLong(2, userId);
+            if (update.executeUpdate() != 1) throw new SQLException("Tài khoản không còn hoạt động.");
+        }
+        try (PreparedStatement reset = connection.prepareStatement(
+                "UPDATE account_login_state SET failed_attempts = 0, locked_until = NULL WHERE user_id = ?")) {
+            reset.setLong(1, userId);
+            reset.executeUpdate();
+        }
+        try (PreparedStatement invalidate = connection.prepareStatement(
+                "UPDATE account_recovery SET challenge_id = NULL, otp_mac = NULL WHERE user_id = ?")) {
+            invalidate.setLong(1, userId);
+            invalidate.executeUpdate();
+        }
+    }
+
+    public void verifyRecoveryPhone(long userId, String nationalId, String phone) throws SQLException {
+        new RecoveryRepository(database).enroll(userId, nationalId, phone);
+    }
+
+    public void revokeRecoveryPhone(long userId) throws SQLException {
+        new RecoveryRepository(database).revoke(userId);
     }
 
     public boolean recordLoginFailure(long userId) throws SQLException {
@@ -271,7 +412,7 @@ public final class AppRepository {
 
     public List<Apartment> listApartments() throws SQLException {
         String sql = "SELECT id, code, household_code, area_m2, household_name, contact_phone, "
-                + "move_in_date, occupancy_status, active FROM apartments ORDER BY code";
+                + "move_in_date, occupancy_status, active, household_move_in_date FROM apartments ORDER BY code";
         List<Apartment> apartments = new ArrayList<>();
         try (Connection connection = database.openConnection(); Statement query = connection.createStatement();
              ResultSet result = query.executeQuery(sql)) {
@@ -283,7 +424,7 @@ public final class AppRepository {
     public void saveApartment(Apartment apartment) throws SQLException {
         if (apartment.id() == null) {
             String sql = "INSERT INTO apartments(code, household_code, area_m2, household_name, contact_phone, "
-                    + "move_in_date, occupancy_status, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+                    + "move_in_date, occupancy_status, active, household_move_in_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
             try (Connection connection = database.openConnection(); PreparedStatement insert = connection.prepareStatement(sql)) {
                 bindApartment(insert, apartment);
                 insert.executeUpdate();
@@ -291,10 +432,10 @@ public final class AppRepository {
             return;
         }
         String sql = "UPDATE apartments SET code = ?, household_code = ?, area_m2 = ?, household_name = ?, "
-                + "contact_phone = ?, move_in_date = ?, occupancy_status = ?, active = ? WHERE id = ?";
+                + "contact_phone = ?, move_in_date = ?, occupancy_status = ?, active = ?, household_move_in_date = ? WHERE id = ?";
         try (Connection connection = database.openConnection(); PreparedStatement update = connection.prepareStatement(sql)) {
             bindApartment(update, apartment);
-            update.setLong(9, apartment.id());
+            update.setLong(10, apartment.id());
             if (update.executeUpdate() != 1) throw new SQLException("Không tìm thấy căn hộ cần cập nhật.");
         }
     }
@@ -551,20 +692,31 @@ public final class AppRepository {
         statement.setDate(6, Date.valueOf(apartment.moveInDate()));
         statement.setString(7, apartment.occupancyStatus().name());
         statement.setBoolean(8, apartment.active());
+        statement.setObject(9, apartment.householdMoveInDate(), Types.DATE);
     }
 
     private static Apartment readApartment(ResultSet result) throws SQLException {
         return new Apartment(result.getLong("id"), result.getString("code"), result.getString("household_code"),
                 result.getBigDecimal("area_m2"), result.getString("household_name"), result.getString("contact_phone"),
                 result.getDate("move_in_date").toLocalDate(), OccupancyStatus.valueOf(result.getString("occupancy_status")),
-                result.getBoolean("active"));
+                result.getBoolean("active"), result.getObject("household_move_in_date", LocalDate.class));
     }
 
     public List<Resident> listResidents(long apartmentId) throws SQLException {
-        String sql = "SELECT id, apartment_id, full_name, date_of_birth, gender, national_id, relationship, move_in_date "
-                + "FROM residents WHERE apartment_id = ? ORDER BY relationship = 'HEAD' DESC, full_name";
+        try (Connection connection = database.openConnection()) {
+            return currentResidents(connection, apartmentId);
+        }
+    }
+
+    private static List<Resident> currentResidents(Connection connection, long apartmentId) throws SQLException {
+        String sql = """
+                SELECT id, apartment_id, full_name, date_of_birth, gender, national_id, relationship,
+                       move_in_date, move_out_date
+                FROM residents WHERE apartment_id = ? AND move_out_date IS NULL
+                ORDER BY relationship = 'HEAD' DESC, full_name
+                """;
         List<Resident> residents = new ArrayList<>();
-        try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
+        try (PreparedStatement query = connection.prepareStatement(sql)) {
             query.setLong(1, apartmentId);
             try (ResultSet result = query.executeQuery()) {
                 while (result.next()) residents.add(readResident(result));
@@ -573,31 +725,53 @@ public final class AppRepository {
         return residents;
     }
 
-    public List<ResidentDirectoryEntry> listResidentDirectory() throws SQLException {
+    public List<ResidentDirectoryEntry> listResidentDirectory(Long apartmentId, LocalDate asOf) throws SQLException {
+        return listResidentDirectory(apartmentId, asOf, false);
+    }
+
+    public List<ResidentDirectoryEntry> listResidentDirectory(Long apartmentId, LocalDate asOf,
+                                                              boolean includeDeparted) throws SQLException {
         String sql = """
                 SELECT a.id AS apartment_id, a.code, a.household_code, a.area_m2, a.household_name,
                        a.contact_phone, a.move_in_date AS apartment_move_in, a.occupancy_status, a.active,
+                       a.household_move_in_date,
                        r.id AS resident_id, r.full_name, r.date_of_birth, r.gender, r.national_id,
-                       r.relationship, r.move_in_date AS resident_move_in
+                       r.relationship, r.move_in_date AS resident_move_in, r.move_out_date,
+                       (SELECT c.status FROM residence_changes c
+                        WHERE c.resident_id = r.id AND c.start_date <= ?
+                          AND (c.end_date IS NULL OR c.end_date >= ?)
+                          AND (r.move_out_date IS NULL OR r.move_out_date > ?)
+                        ORDER BY c.start_date DESC, c.id DESC LIMIT 1) AS residence_status
                 FROM apartments a LEFT JOIN residents r ON r.apartment_id = a.id
-                ORDER BY a.code, r.relationship = 'HEAD' DESC, r.full_name
-                """;
+                    AND (? OR r.move_out_date IS NULL)
+                """ + (apartmentId == null ? "" : "WHERE a.id = ?\n")
+                + "ORDER BY a.code, r.move_out_date IS NOT NULL, r.relationship = 'HEAD' DESC, r.full_name";
         List<ResidentDirectoryEntry> entries = new ArrayList<>();
-        try (Connection connection = database.openConnection(); Statement query = connection.createStatement();
-             ResultSet result = query.executeQuery(sql)) {
-            while (result.next()) {
-                Apartment apartment = new Apartment(result.getLong("apartment_id"), result.getString("code"),
-                        result.getString("household_code"), result.getBigDecimal("area_m2"),
-                        result.getString("household_name"), result.getString("contact_phone"),
-                        result.getDate("apartment_move_in").toLocalDate(),
-                        OccupancyStatus.valueOf(result.getString("occupancy_status")), result.getBoolean("active"));
-                long residentId = result.getLong("resident_id");
-                Resident resident = result.wasNull() ? null : new Resident(residentId, apartment.id(),
-                        result.getString("full_name"), result.getDate("date_of_birth").toLocalDate(),
-                        Gender.valueOf(result.getString("gender")), result.getString("national_id"),
-                        HouseholdRelationship.valueOf(result.getString("relationship")),
-                        result.getDate("resident_move_in").toLocalDate());
-                entries.add(new ResidentDirectoryEntry(apartment, resident));
+        try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
+            query.setDate(1, Date.valueOf(asOf));
+            query.setDate(2, Date.valueOf(asOf));
+            query.setDate(3, Date.valueOf(asOf));
+            query.setBoolean(4, includeDeparted);
+            if (apartmentId != null) query.setLong(5, apartmentId);
+            try (ResultSet result = query.executeQuery()) {
+                while (result.next()) {
+                    Apartment apartment = new Apartment(result.getLong("apartment_id"), result.getString("code"),
+                            result.getString("household_code"), result.getBigDecimal("area_m2"),
+                            result.getString("household_name"), result.getString("contact_phone"),
+                            result.getDate("apartment_move_in").toLocalDate(),
+                            OccupancyStatus.valueOf(result.getString("occupancy_status")), result.getBoolean("active"),
+                            result.getObject("household_move_in_date", LocalDate.class));
+                    long residentId = result.getLong("resident_id");
+                    Resident resident = result.wasNull() ? null : new Resident(residentId, apartment.id(),
+                            result.getString("full_name"), result.getDate("date_of_birth").toLocalDate(),
+                            Gender.valueOf(result.getString("gender")), result.getString("national_id"),
+                            HouseholdRelationship.valueOf(result.getString("relationship")),
+                            result.getDate("resident_move_in").toLocalDate(),
+                            result.getObject("move_out_date", LocalDate.class));
+                    String status = result.getString("residence_status");
+                    entries.add(new ResidentDirectoryEntry(apartment, resident,
+                            status == null ? null : ResidenceStatus.valueOf(status)));
+                }
             }
         }
         return entries;
@@ -607,18 +781,20 @@ public final class AppRepository {
         try (Connection connection = database.openConnection()) {
             connection.setAutoCommit(false);
             try {
-                try (PreparedStatement lock = connection.prepareStatement("SELECT id FROM apartments WHERE id = ? FOR UPDATE")) {
-                    lock.setLong(1, resident.apartmentId());
-                    try (ResultSet result = lock.executeQuery()) {
-                        if (!result.next()) throw new SQLException("Không tìm thấy căn hộ cần cập nhật.");
-                    }
+                lockResidentApartment(connection, resident.apartmentId());
+                var household = currentResidents(connection, resident.apartmentId());
+                var otherHead = household.stream().filter(value -> value.relationship() == HouseholdRelationship.HEAD
+                        && !value.id().equals(resident.id())).findFirst().orElse(null);
+                if (resident.relationship() != HouseholdRelationship.HEAD && otherHead == null) {
+                    throw new IllegalArgumentException("Hộ đang có cư dân phải có đúng một chủ hộ.");
                 }
-                if (replaceHead && resident.relationship() == HouseholdRelationship.HEAD) {
+                if (resident.relationship() == HouseholdRelationship.HEAD && otherHead != null && !replaceHead) {
+                    throw new HouseholdHeadExistsException(otherHead.fullName());
+                }
+                if (otherHead != null && resident.relationship() == HouseholdRelationship.HEAD) {
                     try (PreparedStatement replace = connection.prepareStatement(
-                            "UPDATE residents SET relationship = 'OTHER' WHERE apartment_id = ? "
-                                    + "AND relationship = 'HEAD' AND id <> ?")) {
-                        replace.setLong(1, resident.apartmentId());
-                        replace.setLong(2, resident.id() == null ? -1 : resident.id());
+                            "UPDATE residents SET relationship = 'OTHER' WHERE id = ?")) {
+                        replace.setLong(1, otherHead.id());
                         replace.executeUpdate();
                     }
                 }
@@ -632,7 +808,7 @@ public final class AppRepository {
                 } else {
                     try (PreparedStatement update = connection.prepareStatement(
                             "UPDATE residents SET full_name = ?, date_of_birth = ?, gender = ?, national_id = ?, "
-                                    + "relationship = ?, move_in_date = ? WHERE id = ? AND apartment_id = ?")) {
+                                    + "relationship = ?, move_in_date = ? WHERE id = ? AND apartment_id = ? AND move_out_date IS NULL")) {
                         update.setString(1, resident.fullName());
                         update.setDate(2, Date.valueOf(resident.dateOfBirth()));
                         update.setString(3, resident.gender().name());
@@ -644,12 +820,44 @@ public final class AppRepository {
                         if (update.executeUpdate() != 1) throw new SQLException("Không tìm thấy nhân khẩu cần cập nhật.");
                     }
                 }
-                if (resident.relationship() == HouseholdRelationship.HEAD) {
-                    try (PreparedStatement updateHousehold = connection.prepareStatement(
-                            "UPDATE apartments SET household_name = ? WHERE id = ?")) {
-                        updateHousehold.setString(1, resident.fullName());
-                        updateHousehold.setLong(2, resident.apartmentId());
-                        updateHousehold.executeUpdate();
+                connection.commit();
+            } catch (SQLException | RuntimeException exception) {
+                connection.rollback();
+                throw exception;
+            }
+        }
+    }
+
+    public void recordResidentDeparture(long apartmentId, long residentId, LocalDate moveOutDate,
+                                        Long replacementHeadId) throws SQLException {
+        try (Connection connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                lockResidentApartment(connection, apartmentId);
+                var household = currentResidents(connection, apartmentId);
+                var resident = household.stream().filter(value -> value.id() == residentId).findFirst()
+                        .orElseThrow(() -> new IllegalArgumentException("Nhân khẩu đã chuyển đi hoặc không thuộc căn hộ này."));
+                if (moveOutDate.isBefore(resident.moveInDate())) {
+                    throw new IllegalArgumentException("Ngày chuyển đi phải từ ngày chuyển đến trở đi.");
+                }
+                if (resident.relationship() == HouseholdRelationship.HEAD && household.size() > 1) {
+                    boolean validReplacement = household.stream().anyMatch(value -> value.id() != residentId
+                            && value.id().equals(replacementHeadId));
+                    if (!validReplacement) {
+                        throw new IllegalArgumentException("Chọn chủ hộ mới trong số nhân khẩu còn lại của căn hộ.");
+                    }
+                } else if (replacementHeadId != null) {
+                    throw new IllegalArgumentException("Hồ sơ này không cần đổi chủ hộ.");
+                }
+                try (PreparedStatement update = connection.prepareStatement("UPDATE residents SET move_out_date = ? WHERE id = ?")) {
+                    update.setDate(1, Date.valueOf(moveOutDate));
+                    update.setLong(2, residentId);
+                    update.executeUpdate();
+                }
+                if (replacementHeadId != null) {
+                    try (PreparedStatement update = connection.prepareStatement("UPDATE residents SET relationship = 'HEAD' WHERE id = ?")) {
+                        update.setLong(1, replacementHeadId);
+                        update.executeUpdate();
                     }
                 }
                 connection.commit();
@@ -660,12 +868,22 @@ public final class AppRepository {
         }
     }
 
+    private static void lockResidentApartment(Connection connection, long apartmentId) throws SQLException {
+        try (PreparedStatement lock = connection.prepareStatement("SELECT id FROM apartments WHERE id = ? FOR UPDATE")) {
+            lock.setLong(1, apartmentId);
+            try (ResultSet result = lock.executeQuery()) {
+                if (!result.next()) throw new IllegalArgumentException("Không tìm thấy căn hộ cần cập nhật.");
+            }
+        }
+    }
+
     private static Resident readResident(ResultSet result) throws SQLException {
         Date birthDate = result.getDate("date_of_birth");
         Date moveInDate = result.getDate("move_in_date");
         return new Resident(result.getLong("id"), result.getLong("apartment_id"), result.getString("full_name"),
                 birthDate.toLocalDate(), Gender.valueOf(result.getString("gender")), result.getString("national_id"),
-                HouseholdRelationship.valueOf(result.getString("relationship")), moveInDate.toLocalDate());
+                HouseholdRelationship.valueOf(result.getString("relationship")), moveInDate.toLocalDate(),
+                result.getObject("move_out_date", LocalDate.class));
     }
 
     public List<ResidenceChange> listResidenceChanges() throws SQLException {
@@ -696,17 +914,18 @@ public final class AppRepository {
 
     public void saveResidenceChange(long residentId, ResidenceStatus status, LocalDate startDate,
                                     LocalDate endDate, String reason, long recordedBy) throws SQLException {
-        String sql = "INSERT INTO residence_changes(resident_id, status, start_date, end_date, reason, recorded_by) "
-                + "VALUES (?, ?, ?, ?, ?, ?)";
+        String sql = """
+                INSERT INTO residence_changes(resident_id, status, start_date, end_date, reason, recorded_by)
+                SELECT id, ?, ?, ?, ?, ? FROM residents WHERE id = ? AND move_out_date IS NULL
+                """;
         try (Connection connection = database.openConnection(); PreparedStatement insert = connection.prepareStatement(sql)) {
-            insert.setLong(1, residentId);
-            insert.setString(2, status.name());
-            insert.setDate(3, Date.valueOf(startDate));
-            if (endDate == null) insert.setNull(4, Types.DATE);
-            else insert.setDate(4, Date.valueOf(endDate));
-            insert.setString(5, reason);
-            insert.setLong(6, recordedBy);
-            insert.executeUpdate();
+            insert.setString(1, status.name());
+            insert.setDate(2, Date.valueOf(startDate));
+            insert.setObject(3, endDate, Types.DATE);
+            insert.setString(4, reason);
+            insert.setLong(5, recordedBy);
+            insert.setLong(6, residentId);
+            if (insert.executeUpdate() != 1) throw new IllegalArgumentException("Nhân khẩu đã chuyển đi hoặc không tồn tại.");
         }
     }
 
@@ -734,6 +953,7 @@ public final class AppRepository {
                     SELECT r2.id FROM fee_rates r2 WHERE r2.fee_type_id = f.id
                     ORDER BY r2.effective_from DESC LIMIT 1)
                 WHERE f.calculation_basis <> 'EXTERNAL_BILL'
+                  AND NOT EXISTS (SELECT 1 FROM contribution_campaigns c WHERE c.fee_type_id = f.id)
                 ORDER BY f.name
                 """;
         List<FeeType> fees = new ArrayList<>();
@@ -751,25 +971,72 @@ public final class AppRepository {
         return fees;
     }
 
-    public void createFeeType(String code, String name, boolean required, CalculationBasis basis,
-                              BigDecimal unitPrice, LocalDate effectiveFrom, long userId) throws SQLException {
-        String sql = "INSERT INTO fee_types(code, name, required, calculation_basis) VALUES (?, ?, ?, ?)";
+    public List<ContributionFund> listContributionFunds() throws SQLException {
+        String sql = """
+                SELECT f.id, f.code, f.name, f.active, c.start_date, c.end_date
+                FROM fee_types f LEFT JOIN contribution_campaigns c ON c.fee_type_id = f.id
+                WHERE NOT f.required AND f.calculation_basis = 'VOLUNTARY'
+                ORDER BY c.start_date DESC, f.name, f.id
+                """;
+        List<ContributionFund> funds = new ArrayList<>();
+        try (Connection connection = database.openConnection(); Statement query = connection.createStatement();
+             ResultSet result = query.executeQuery(sql)) {
+            while (result.next()) funds.add(new ContributionFund(result.getLong("id"),
+                    result.getString("code"), result.getString("name"), result.getBoolean("active"),
+                    result.getObject("start_date", LocalDate.class), result.getObject("end_date", LocalDate.class)));
+        }
+        return funds;
+    }
+
+    public void createContributionCampaign(String code, String name, LocalDate startDate,
+                                           LocalDate endDate, long userId) throws SQLException {
         try (Connection connection = database.openConnection()) {
             connection.setAutoCommit(false);
-            try (PreparedStatement insert = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-                insert.setString(1, code);
-                insert.setString(2, name);
-                insert.setBoolean(3, required);
-                insert.setString(4, basis.name());
-                insert.executeUpdate();
-                try (ResultSet keys = insert.getGeneratedKeys()) {
-                    if (!keys.next()) throw new SQLException("Không tạo được loại khoản thu.");
-                    if (required) insertRate(connection, keys.getLong(1), unitPrice, effectiveFrom, userId);
+            try {
+                long feeId = insertFeeType(connection, code, name, false, CalculationBasis.VOLUNTARY);
+                try (PreparedStatement campaign = connection.prepareStatement(
+                        "INSERT INTO contribution_campaigns(fee_type_id, start_date, end_date, created_by) VALUES (?, ?, ?, ?)")) {
+                    campaign.setLong(1, feeId);
+                    campaign.setDate(2, Date.valueOf(startDate));
+                    campaign.setDate(3, Date.valueOf(endDate));
+                    campaign.setLong(4, userId);
+                    campaign.executeUpdate();
                 }
                 connection.commit();
             } catch (SQLException | RuntimeException exception) {
                 connection.rollback();
                 throw exception;
+            }
+        }
+    }
+
+    public void createFeeType(String code, String name, boolean required, CalculationBasis basis,
+                              BigDecimal unitPrice, LocalDate effectiveFrom, long userId) throws SQLException {
+        try (Connection connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                long feeId = insertFeeType(connection, code, name, required, basis);
+                if (required) insertRate(connection, feeId, unitPrice, effectiveFrom, userId);
+                connection.commit();
+            } catch (SQLException | RuntimeException exception) {
+                connection.rollback();
+                throw exception;
+            }
+        }
+    }
+
+    private static long insertFeeType(Connection connection, String code, String name, boolean required,
+                                      CalculationBasis basis) throws SQLException {
+        String sql = "INSERT INTO fee_types(code, name, required, calculation_basis) VALUES (?, ?, ?, ?)";
+        try (PreparedStatement insert = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            insert.setString(1, code);
+            insert.setString(2, name);
+            insert.setBoolean(3, required);
+            insert.setString(4, basis.name());
+            insert.executeUpdate();
+            try (ResultSet keys = insert.getGeneratedKeys()) {
+                if (!keys.next()) throw new SQLException("Không tạo được loại khoản thu.");
+                return keys.getLong(1);
             }
         }
     }
@@ -820,14 +1087,15 @@ public final class AppRepository {
                                      LocalDate dueDate, long userId) throws SQLException {
         String addPeriod = "INSERT INTO billing_periods(period_year, period_month, issue_date, due_date, created_by) VALUES (?, ?, ?, ?, ?)";
         String loadInputs = """
-                SELECT a.id AS apartment_id, a.area_m2, COALESCE(rc.resident_count, 0) AS resident_count,
+                SELECT a.id AS apartment_id, a.code, a.household_name, a.area_m2, a.household_move_in_date,
+                       COALESCE(rc.resident_count, 0) AS resident_count,
                        COALESCE(vc.motorcycle_count, 0) AS motorcycle_count, COALESCE(vc.car_count, 0) AS car_count,
-                       f.id AS fee_id, f.calculation_basis, r.unit_price
+                       f.id AS fee_id, f.code AS fee_code, f.calculation_basis, r.unit_price
                 FROM apartments a CROSS JOIN fee_types f
                 JOIN fee_rates r ON r.fee_type_id = f.id
                   AND r.effective_from = (SELECT MAX(r2.effective_from) FROM fee_rates r2
                                           WHERE r2.fee_type_id = f.id AND r2.effective_from <= ?)
-                LEFT JOIN (SELECT apartment_id, COUNT(*) AS resident_count FROM residents GROUP BY apartment_id) rc
+                LEFT JOIN (SELECT apartment_id, COUNT(*) AS resident_count FROM residents WHERE move_out_date IS NULL GROUP BY apartment_id) rc
                   ON rc.apartment_id = a.id
                 LEFT JOIN (SELECT apartment_id,
                                   COUNT(CASE WHEN vehicle_type = 'MOTORCYCLE' THEN 1 END) AS motorcycle_count,
@@ -836,91 +1104,93 @@ public final class AppRepository {
                 WHERE a.active = TRUE AND f.active = TRUE AND f.required = TRUE
                 ORDER BY a.code, f.name
                 """;
-        try (Connection connection = database.openConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                long periodId;
-                try (PreparedStatement insert = connection.prepareStatement(addPeriod, Statement.RETURN_GENERATED_KEYS)) {
-                    insert.setInt(1, year);
-                    insert.setInt(2, month);
-                    insert.setDate(3, Date.valueOf(issueDate));
-                    insert.setDate(4, Date.valueOf(dueDate));
-                    insert.setLong(5, userId);
-                    insert.executeUpdate();
-                    try (ResultSet keys = insert.getGeneratedKeys()) {
-                        if (!keys.next()) throw new SQLException("Không tạo được kỳ thu.");
-                        periodId = keys.getLong(1);
-                    }
+        return inPaymentTransaction(database, Connection.TRANSACTION_REPEATABLE_READ, connection -> {
+            long periodId;
+            try (PreparedStatement insert = connection.prepareStatement(addPeriod, Statement.RETURN_GENERATED_KEYS)) {
+                insert.setInt(1, year);
+                insert.setInt(2, month);
+                insert.setDate(3, Date.valueOf(issueDate));
+                insert.setDate(4, Date.valueOf(dueDate));
+                insert.setLong(5, userId);
+                insert.executeUpdate();
+                try (ResultSet keys = insert.getGeneratedKeys()) {
+                    if (!keys.next()) throw new SQLException("Không tạo được kỳ thu.");
+                    periodId = keys.getLong(1);
                 }
-
-                int apartmentCount = countActive(connection, "apartments");
-                int feeCount = countRequiredFees(connection);
-                int expected = apartmentCount * feeCount;
-                if (expected == 0) throw new SQLException("Cần có ít nhất một căn hộ đang hoạt động và một khoản thu bắt buộc.");
-
-                List<ChargeInput> inputs = new ArrayList<>();
-                try (PreparedStatement query = connection.prepareStatement(loadInputs)) {
-                    query.setDate(1, Date.valueOf(BillingRules.rateDate(year, month)));
-                    try (ResultSet result = query.executeQuery()) {
-                        while (result.next()) {
-                            inputs.add(new ChargeInput(result.getLong("apartment_id"), result.getBigDecimal("area_m2"),
-                                    result.getInt("resident_count"), result.getInt("motorcycle_count"),
-                                    result.getInt("car_count"), result.getLong("fee_id"),
-                                    CalculationBasis.valueOf(result.getString("calculation_basis")),
-                                    result.getBigDecimal("unit_price")));
-                        }
-                    }
-                }
-                if (inputs.size() != expected) throw new SQLException("Thiếu đơn giá có hiệu lực cho một hoặc nhiều khoản thu.");
-
-                String addCharge = """
-                        INSERT INTO charges(billing_period_id, apartment_id, fee_type_id, calculation_basis_snapshot,
-                                            quantity_snapshot, unit_price_snapshot, amount)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)
-                        """;
-                BigDecimal total = BigDecimal.ZERO;
-                try (PreparedStatement insert = connection.prepareStatement(addCharge)) {
-                    for (ChargeInput input : inputs) {
-                        BigDecimal quantity = switch (input.basis()) {
-                            case PER_M2 -> input.areaM2();
-                            case PER_RESIDENT -> BigDecimal.valueOf(input.residentCount());
-                            case PER_MOTORCYCLE -> BigDecimal.valueOf(input.motorcycleCount());
-                            case PER_CAR -> BigDecimal.valueOf(input.carCount());
-                            case FIXED -> BigDecimal.ONE;
-                            case EXTERNAL_BILL -> BigDecimal.ONE;
-                            case VOLUNTARY -> throw new SQLException("Không thể lập phí bắt buộc từ khoản đóng góp.");
-                        };
-                        BigDecimal amount = BillingRules.calculate(input.basis(), input.areaM2(),
-                                input.unitPrice(), input.residentCount(), input.motorcycleCount(), input.carCount());
-                        insert.setLong(1, periodId);
-                        insert.setLong(2, input.apartmentId());
-                        insert.setLong(3, input.feeId());
-                        insert.setString(4, input.basis().name());
-                        insert.setBigDecimal(5, quantity);
-                        insert.setBigDecimal(6, input.unitPrice());
-                        insert.setBigDecimal(7, amount);
-                        insert.addBatch();
-                        total = total.add(amount);
-                    }
-                    insert.executeBatch();
-                }
-                UtilityChargeTotal utilities = issueUtilityBills(connection, periodId, year, month);
-                total = total.add(utilities.amount());
-                applyCredits(connection, periodId, year, month);
-                connection.commit();
-                return new BillingPeriod(periodId, year, month, issueDate, dueDate,
-                        inputs.size() + utilities.count(), total);
-            } catch (SQLException | RuntimeException exception) {
-                connection.rollback();
-                throw exception;
             }
-        }
+
+            int apartmentCount = countActive(connection, "apartments");
+            int feeCount = countRequiredFees(connection);
+            int expected = apartmentCount * feeCount;
+            if (expected == 0) throw new SQLException("Cần có ít nhất một căn hộ đang hoạt động và một khoản thu bắt buộc.");
+
+            LocalDate firstDay = BillingRules.rateDate(year, month);
+            List<ChargeInput> inputs = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(loadInputs)) {
+                query.setDate(1, Date.valueOf(firstDay));
+                try (ResultSet result = query.executeQuery()) {
+                    while (result.next()) {
+                        CalculationBasis basis = CalculationBasis.valueOf(result.getString("calculation_basis"));
+                        LocalDate prorationDate = BillingRules.serviceProrationDate(result.getString("fee_code"), basis,
+                                firstDay, result.getObject("household_move_in_date", LocalDate.class));
+                        inputs.add(new ChargeInput(result.getLong("apartment_id"), result.getString("code"),
+                                result.getString("household_name"), result.getBigDecimal("area_m2"),
+                                result.getInt("resident_count"), result.getInt("motorcycle_count"),
+                                result.getInt("car_count"), result.getLong("fee_id"),
+                                basis, result.getBigDecimal("unit_price"), prorationDate));
+                    }
+                }
+            }
+            if (inputs.size() != expected) throw new SQLException("Thiếu đơn giá có hiệu lực cho một hoặc nhiều khoản thu.");
+
+            String addCharge = """
+                    INSERT INTO charges(billing_period_id, apartment_id, fee_type_id, calculation_basis_snapshot,
+                                        quantity_snapshot, unit_price_snapshot, amount,
+                                        apartment_code_snapshot, household_name_snapshot, service_move_in_date_snapshot)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """;
+            BigDecimal total = BigDecimal.ZERO;
+            try (PreparedStatement insert = connection.prepareStatement(addCharge)) {
+                for (ChargeInput input : inputs) {
+                    BigDecimal quantity = switch (input.basis()) {
+                        case PER_M2 -> input.areaM2();
+                        case PER_RESIDENT -> BigDecimal.valueOf(input.residentCount());
+                        case PER_MOTORCYCLE -> BigDecimal.valueOf(input.motorcycleCount());
+                        case PER_CAR -> BigDecimal.valueOf(input.carCount());
+                        case FIXED -> BigDecimal.ONE;
+                        case EXTERNAL_BILL -> BigDecimal.ONE;
+                        case VOLUNTARY -> throw new SQLException("Không thể lập phí bắt buộc từ khoản đóng góp.");
+                    };
+                    BigDecimal amount = BillingRules.calculate(input.basis(), input.areaM2(),
+                            input.unitPrice(), input.residentCount(), input.motorcycleCount(), input.carCount(),
+                            input.prorationDate());
+                    insert.setLong(1, periodId);
+                    insert.setLong(2, input.apartmentId());
+                    insert.setLong(3, input.feeId());
+                    insert.setString(4, input.basis().name());
+                    insert.setBigDecimal(5, quantity);
+                    insert.setBigDecimal(6, input.unitPrice());
+                    insert.setBigDecimal(7, amount);
+                    insert.setString(8, input.apartmentCode());
+                    insert.setString(9, input.householdName());
+                    insert.setObject(10, input.prorationDate(), Types.DATE);
+                    insert.addBatch();
+                    total = total.add(amount);
+                }
+                insert.executeBatch();
+            }
+            UtilityChargeTotal utilities = issueUtilityBills(connection, periodId, year, month);
+            total = total.add(utilities.amount());
+            applyCredits(connection, periodId, year, month);
+            return new BillingPeriod(periodId, year, month, issueDate, dueDate,
+                    inputs.size() + utilities.count(), total);
+        });
     }
 
     private static UtilityChargeTotal issueUtilityBills(Connection connection, long periodId,
                                                          int year, int month) throws SQLException {
         String querySql = """
-                SELECT b.apartment_id, b.utility_type, b.amount, f.id AS fee_id
+                SELECT b.apartment_id, b.utility_type, b.amount, f.id AS fee_id, a.code, a.household_name
                 FROM utility_bills b
                 JOIN apartments a ON a.id = b.apartment_id
                 LEFT JOIN fee_types f ON f.code = CONCAT('UTILITY_', b.utility_type)
@@ -929,8 +1199,9 @@ public final class AppRepository {
                 """;
         String insertSql = """
                 INSERT INTO charges(billing_period_id, apartment_id, fee_type_id, calculation_basis_snapshot,
-                                    quantity_snapshot, unit_price_snapshot, amount)
-                VALUES (?, ?, ?, 'EXTERNAL_BILL', 1, ?, ?)
+                                    quantity_snapshot, unit_price_snapshot, amount,
+                                    apartment_code_snapshot, household_name_snapshot)
+                VALUES (?, ?, ?, 'EXTERNAL_BILL', 1, ?, ?, ?, ?)
                 """;
         BigDecimal total = BigDecimal.ZERO;
         int count = 0;
@@ -948,6 +1219,8 @@ public final class AppRepository {
                     insert.setLong(3, feeId);
                     insert.setBigDecimal(4, amount);
                     insert.setBigDecimal(5, amount);
+                    insert.setString(6, result.getString("code"));
+                    insert.setString(7, result.getString("household_name"));
                     insert.addBatch();
                     total = total.add(amount);
                     count++;
@@ -975,11 +1248,30 @@ public final class AppRepository {
         }
     }
 
+    static final String EFFECTIVE_ALLOCATION = """
+            (pm.applied_amount + COALESCE((SELECT SUM(pc.allocation_delta) FROM payment_corrections pc
+                                           WHERE pc.payment_id = pm.id), 0))
+            """.strip();
+
+    static String chargePaidSql(String chargeId) {
+        return """
+                ((SELECT COALESCE(SUM(%s), 0) FROM payments pm WHERE pm.charge_id = %s)
+                  + (SELECT COALESCE(SUM(ca.amount), 0) FROM credit_applications ca WHERE ca.charge_id = %s))
+                """.formatted(EFFECTIVE_ALLOCATION, chargeId, chargeId).strip();
+    }
+
+    private static BigDecimal appliedToCharge(Connection connection, long chargeId) throws SQLException {
+        try (PreparedStatement query = connection.prepareStatement("SELECT " + chargePaidSql("?"))) {
+            query.setLong(1, chargeId);
+            query.setLong(2, chargeId);
+            try (ResultSet result = query.executeQuery()) {
+                result.next();
+                return result.getBigDecimal(1);
+            }
+        }
+    }
+
     private static void applyCredits(Connection connection, long periodId, int year, int month) throws SQLException {
-        String paidSql = """
-                SELECT COALESCE((SELECT SUM(applied_amount) FROM payments WHERE charge_id = ?), 0)
-                     + COALESCE((SELECT SUM(amount) FROM credit_applications WHERE charge_id = ?), 0)
-                """;
         try (PreparedStatement charges = connection.prepareStatement(
                 "SELECT id, apartment_id, amount FROM charges WHERE billing_period_id = ? ORDER BY apartment_id, id FOR UPDATE")) {
             charges.setLong(1, periodId);
@@ -987,15 +1279,7 @@ public final class AppRepository {
                 while (chargeRows.next()) {
                     long chargeId = chargeRows.getLong("id");
                     long apartmentId = chargeRows.getLong("apartment_id");
-                    BigDecimal balance = chargeRows.getBigDecimal("amount");
-                    try (PreparedStatement paid = connection.prepareStatement(paidSql)) {
-                        paid.setLong(1, chargeId);
-                        paid.setLong(2, chargeId);
-                        try (ResultSet result = paid.executeQuery()) {
-                            result.next();
-                            balance = balance.subtract(result.getBigDecimal(1));
-                        }
-                    }
+                    BigDecimal balance = chargeRows.getBigDecimal("amount").subtract(appliedToCharge(connection, chargeId));
                     try (PreparedStatement credits = connection.prepareStatement(
                             "SELECT ac.id, ac.remaining_amount FROM apartment_credits ac"
                                     + " JOIN payments pm ON pm.id = ac.source_payment_id"
@@ -1037,21 +1321,27 @@ public final class AppRepository {
     }
 
     public List<ChargeSummary> listCharges(Long periodId, String search) throws SQLException {
+        return listCharges(periodId, search, null);
+    }
+
+    public List<ChargeSummary> listCharges(Long periodId, String search, Long apartmentId) throws SQLException {
         String sql = """
-                SELECT c.id, c.billing_period_id, a.code, a.household_name, f.name AS fee_name,
+                SELECT c.id, c.billing_period_id, c.apartment_id,
+                       COALESCE(c.apartment_code_snapshot, a.code) AS code,
+                       COALESCE(c.household_name_snapshot, a.household_name) AS household_name, f.name AS fee_name,
                        CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period_label,
                        c.calculation_basis_snapshot, c.quantity_snapshot, c.unit_price_snapshot,
-                       c.amount, p.due_date,
-                       (SELECT COALESCE(SUM(pm.applied_amount), 0) FROM payments pm WHERE pm.charge_id = c.id)
-                         + (SELECT COALESCE(SUM(ca.amount), 0) FROM credit_applications ca WHERE ca.charge_id = c.id) AS paid
+                       c.amount, c.service_move_in_date_snapshot, p.due_date, %s AS paid
                 FROM charges c
                 JOIN apartments a ON a.id = c.apartment_id
                 JOIN fee_types f ON f.id = c.fee_type_id
                 JOIN billing_periods p ON p.id = c.billing_period_id
                 WHERE (? IS NULL OR c.billing_period_id = ?)
-                  AND (? = '' OR a.code LIKE ? OR a.household_name LIKE ? OR f.name LIKE ?)
-                ORDER BY p.period_year DESC, p.period_month DESC, a.code, f.name
-                """;
+                  AND (? IS NULL OR c.apartment_id = ?)
+                  AND (? = '' OR a.code LIKE ? OR a.household_name LIKE ? OR f.name LIKE ?
+                             OR c.apartment_code_snapshot LIKE ? OR c.household_name_snapshot LIKE ?)
+                ORDER BY p.period_year DESC, p.period_month DESC, code, f.name
+                """.formatted(chargePaidSql("c.id"));
         List<ChargeSummary> charges = new ArrayList<>();
         String pattern = "%" + (search == null ? "" : search.trim()) + "%";
         try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
@@ -1062,20 +1352,21 @@ public final class AppRepository {
                 query.setLong(1, periodId);
                 query.setLong(2, periodId);
             }
-            query.setString(3, search == null ? "" : search.trim());
-            query.setString(4, pattern);
-            query.setString(5, pattern);
-            query.setString(6, pattern);
+            query.setObject(3, apartmentId, java.sql.Types.BIGINT);
+            query.setObject(4, apartmentId, java.sql.Types.BIGINT);
+            query.setString(5, search == null ? "" : search.trim());
+            for (int index = 6; index <= 10; index++) query.setString(index, pattern);
             try (ResultSet result = query.executeQuery()) {
                 while (result.next()) {
                     BigDecimal amount = result.getBigDecimal("amount");
                     BigDecimal paid = result.getBigDecimal("paid");
-                    charges.add(new ChargeSummary(result.getLong("id"), result.getLong("billing_period_id"), result.getString("code"),
-                            result.getString("household_name"), result.getString("fee_name"),
+                    charges.add(new ChargeSummary(result.getLong("id"), result.getLong("billing_period_id"),
+                            result.getLong("apartment_id"), result.getString("code"), result.getString("household_name"),
+                            result.getString("fee_name"),
                             result.getString("period_label"), CalculationBasis.valueOf(result.getString("calculation_basis_snapshot")),
                             result.getBigDecimal("quantity_snapshot"), result.getBigDecimal("unit_price_snapshot"),
                             amount, paid, amount.subtract(paid), BillingRules.status(amount, paid),
-                            result.getDate("due_date").toLocalDate()));
+                            result.getDate("due_date").toLocalDate(), result.getObject("service_move_in_date_snapshot", LocalDate.class)));
                 }
             }
         }
@@ -1083,41 +1374,50 @@ public final class AppRepository {
     }
 
     public List<HouseholdDebt> listHouseholdDebts(long periodId) throws SQLException {
+        return listHouseholdDebts(periodId, null);
+    }
+
+    public List<HouseholdDebt> listHouseholdDebts(Long periodId, Long apartmentId) throws SQLException {
         String sql = """
                 WITH charge_activity AS (
-                    SELECT charge_id, SUM(paid) AS paid, MAX(last_paid) AS last_paid
+                    SELECT charge_id, SUM(paid) AS paid, MAX(CASE WHEN paid > 0 THEN last_paid END) AS last_paid
                     FROM (
-                        SELECT charge_id, SUM(applied_amount) AS paid, MAX(paid_at) AS last_paid
-                        FROM payments GROUP BY charge_id
+                        SELECT pm.charge_id, %s AS paid, pm.paid_at AS last_paid FROM payments pm
                         UNION ALL
-                        SELECT charge_id, SUM(amount) AS paid, MAX(applied_at) AS last_paid
-                        FROM credit_applications GROUP BY charge_id
+                        SELECT charge_id, amount, applied_at FROM credit_applications
                     ) activity GROUP BY charge_id
                 ), credit_balances AS (
                     SELECT apartment_id, SUM(remaining_amount) AS credit_balance
                     FROM apartment_credits GROUP BY apartment_id
                 ), resident_counts AS (
-                    SELECT apartment_id, COUNT(*) AS resident_count FROM residents GROUP BY apartment_id
+                    SELECT apartment_id, COUNT(*) AS resident_count FROM residents WHERE move_out_date IS NULL GROUP BY apartment_id
+                ), debts AS (
+                    SELECT COALESCE(MAX(c.apartment_code_snapshot), MAX(a.code)) AS code,
+                           COALESCE(MAX(c.household_name_snapshot), MAX(a.household_name)) AS household_name,
+                           bp.period_year, bp.period_month, bp.due_date,
+                           MAX(a.area_m2) AS area_m2, MAX(COALESCE(r.resident_count, 0)) AS resident_count,
+                           SUM(c.amount) AS total_due, SUM(COALESCE(p.paid, 0)) AS paid,
+                           MAX(COALESCE(cr.credit_balance, 0)) AS credit_balance, MAX(p.last_paid) AS last_paid
+                    FROM charges c
+                    JOIN billing_periods bp ON bp.id = c.billing_period_id
+                    JOIN apartments a ON a.id = c.apartment_id
+                    LEFT JOIN charge_activity p ON p.charge_id = c.id
+                    LEFT JOIN credit_balances cr ON cr.apartment_id = a.id
+                    LEFT JOIN resident_counts r ON r.apartment_id = a.id
+                    WHERE (? IS NULL OR bp.id = ?) AND (? IS NULL OR a.id = ?)
+                    GROUP BY bp.id, bp.period_year, bp.period_month, bp.due_date, a.id
                 )
-                SELECT a.id, MAX(a.code) AS code, MAX(a.household_name) AS household_name,
-                       MAX(a.area_m2) AS area_m2,
-                       MAX(CASE WHEN a.code REGEXP '^[A-Z][0-9]{3,4}$'
-                                THEN CAST(SUBSTRING(a.code, 2, CHAR_LENGTH(a.code) - 3) AS UNSIGNED)
-                                ELSE 0 END) AS floor,
-                       MAX(COALESCE(r.resident_count, 0)) AS resident_count,
-                       SUM(c.amount) AS total_due, SUM(COALESCE(p.paid, 0)) AS paid,
-                       MAX(COALESCE(cr.credit_balance, 0)) AS credit_balance, MAX(p.last_paid) AS last_paid
-                FROM charges c
-                JOIN apartments a ON a.id = c.apartment_id
-                LEFT JOIN charge_activity p ON p.charge_id = c.id
-                LEFT JOIN credit_balances cr ON cr.apartment_id = a.id
-                LEFT JOIN resident_counts r ON r.apartment_id = a.id
-                WHERE c.billing_period_id = ?
-                GROUP BY a.id ORDER BY code
-                """;
+                SELECT debts.*, CASE WHEN code REGEXP '^[A-Z][0-9]{3,4}$'
+                                     THEN CAST(SUBSTRING(code, 2, CHAR_LENGTH(code) - 3) AS UNSIGNED)
+                                     ELSE 0 END AS floor
+                FROM debts ORDER BY period_year DESC, period_month DESC, code
+                """.formatted(EFFECTIVE_ALLOCATION);
         List<HouseholdDebt> debts = new ArrayList<>();
         try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
-            query.setLong(1, periodId);
+            query.setObject(1, periodId, java.sql.Types.BIGINT);
+            query.setObject(2, periodId, java.sql.Types.BIGINT);
+            query.setObject(3, apartmentId, java.sql.Types.BIGINT);
+            query.setObject(4, apartmentId, java.sql.Types.BIGINT);
             try (ResultSet result = query.executeQuery()) {
                 while (result.next()) {
                     BigDecimal totalDue = result.getBigDecimal("total_due");
@@ -1126,8 +1426,9 @@ public final class AppRepository {
                     debts.add(new HouseholdDebt(result.getString("code"), result.getString("household_name"),
                             result.getInt("floor"), result.getBigDecimal("area_m2"), result.getInt("resident_count"),
                             totalDue, paid, totalDue.subtract(paid), result.getBigDecimal("credit_balance"),
-                            BillingRules.status(totalDue, paid),
-                            lastPaid == null ? null : lastPaid.toLocalDateTime()));
+                            BillingRules.status(totalDue, paid), lastPaid == null ? null : lastPaid.toLocalDateTime(),
+                            "%02d/%d".formatted(result.getInt("period_month"), result.getInt("period_year")),
+                            result.getObject("due_date", LocalDate.class)));
                 }
             }
         }
@@ -1135,11 +1436,25 @@ public final class AppRepository {
     }
 
     public PaymentReceipt recordPayment(long chargeId, BigDecimal amount, String payerName, LocalDate paidOn,
-                                        PaymentMethod method, String reference, String note, long userId) throws SQLException {
+                                        PaymentMethod method, String reference, String note, long userId,
+                                        BigDecimal expectedBalance) throws SQLException {
         String paymentReference = reference == null ? "" : reference.strip();
         if (paymentReference.isEmpty() || paymentReference.length() > 120) {
             throw new IllegalArgumentException("Mã giao dịch phải có từ 1 đến 120 ký tự.");
         }
+        return inPaymentTransaction(database, connection -> {
+            BankTransactionRepository.requireOutsideStatement(connection, paymentReference);
+            return postPayment(connection, chargeId, amount, payerName, paidOn, method, paymentReference,
+                    note, userId, expectedBalance).receipt();
+        });
+    }
+
+    static <T> T inPaymentTransaction(Database database, PaymentTransaction<T> action) throws SQLException {
+        return inPaymentTransaction(database, Connection.TRANSACTION_READ_COMMITTED, action);
+    }
+
+    private static <T> T inPaymentTransaction(Database database, int isolation, PaymentTransaction<T> action)
+            throws SQLException {
         try (Connection connection = database.openConnection()) {
             try (Statement lock = connection.createStatement();
                  ResultSet result = lock.executeQuery("SELECT GET_LOCK('bluemoon-payment-reference', 10)")) {
@@ -1147,72 +1462,12 @@ public final class AppRepository {
                     throw new SQLException("Không thể khóa kiểm tra mã giao dịch; vui lòng thử lại.");
                 }
             }
+            connection.setTransactionIsolation(isolation);
             connection.setAutoCommit(false);
             try {
-                try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT 1 FROM payments WHERE TRIM(reference) = ? LIMIT 1")) {
-                    query.setString(1, paymentReference);
-                    try (ResultSet result = query.executeQuery()) {
-                        if (result.next()) throw new IllegalArgumentException("Mã giao dịch đã được ghi nhận.");
-                    }
-                }
-                long apartmentId;
-                BigDecimal chargeAmount;
-                try (PreparedStatement lock = connection.prepareStatement(
-                        "SELECT apartment_id, amount FROM charges WHERE id = ? FOR UPDATE")) {
-                    lock.setLong(1, chargeId);
-                    try (ResultSet result = lock.executeQuery()) {
-                        if (!result.next()) throw new SQLException("Kh\u00f4ng t\u00ecm th\u1ea5y kho\u1ea3n ph\u1ea3i thu.");
-                        apartmentId = result.getLong("apartment_id");
-                        chargeAmount = result.getBigDecimal("amount");
-                    }
-                }
-                BigDecimal paid;
-                try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT COALESCE((SELECT SUM(applied_amount) FROM payments WHERE charge_id = ?), 0)"
-                                + " + COALESCE((SELECT SUM(amount) FROM credit_applications WHERE charge_id = ?), 0)")) {
-                    query.setLong(1, chargeId);
-                    query.setLong(2, chargeId);
-                    try (ResultSet result = query.executeQuery()) {
-                        result.next();
-                        paid = result.getBigDecimal(1);
-                    }
-                }
-                BigDecimal balance = chargeAmount.subtract(paid);
-                BillingRules.validatePayment(amount, balance);
-                BigDecimal applied = amount.min(balance);
-                BigDecimal credit = amount.subtract(applied);
-                String sql = "INSERT INTO payments(charge_id, payer_name, paid_at, amount, applied_amount, method, reference, note, recorded_by)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-                long paymentId;
-                try (PreparedStatement insert = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-                    insert.setLong(1, chargeId);
-                    insert.setString(2, payerName);
-                    insert.setTimestamp(3, Timestamp.valueOf(paidOn.atStartOfDay()));
-                    insert.setBigDecimal(4, amount);
-                    insert.setBigDecimal(5, applied);
-                    insert.setString(6, method.name());
-                    insert.setString(7, paymentReference);
-                    insert.setString(8, blankToNull(note));
-                    insert.setLong(9, userId);
-                    insert.executeUpdate();
-                    try (ResultSet keys = insert.getGeneratedKeys()) {
-                        if (!keys.next()) throw new SQLException("Kh\u00f4ng t\u1ea1o \u0111\u01b0\u1ee3c phi\u1ebfu thu.");
-                        paymentId = keys.getLong(1);
-                    }
-                }
-                if (credit.signum() > 0) {
-                    try (PreparedStatement insert = connection.prepareStatement(
-                            "INSERT INTO apartment_credits(apartment_id, source_payment_id, amount, remaining_amount) VALUES (?, ?, ?, ?)")) {
-                        insert.setLong(1, apartmentId);
-                        insert.setLong(2, paymentId);
-                        insert.setBigDecimal(3, credit);
-                        insert.setBigDecimal(4, credit);
-                        insert.executeUpdate();
-                    }
-                }
+                T result = action.run(connection);
                 connection.commit();
-                return new PaymentReceipt(amount, applied, credit);
+                return result;
             } catch (SQLException | RuntimeException exception) {
                 connection.rollback();
                 throw exception;
@@ -1226,9 +1481,183 @@ public final class AppRepository {
         }
     }
 
-    public List<PaymentRecord> listPayments(String search) throws SQLException {
+    @FunctionalInterface
+    interface PaymentTransaction<T> {
+        T run(Connection connection) throws SQLException;
+    }
+
+    record PostedPayment(long id, PaymentReceipt receipt) {}
+
+    static void requireUnpostedReference(Connection connection, String paymentReference) throws SQLException {
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT 1 FROM payments WHERE TRIM(reference) = ? LIMIT 1")) {
+            query.setString(1, paymentReference);
+            try (ResultSet result = query.executeQuery()) {
+                if (result.next()) throw new IllegalArgumentException("Mã giao dịch đã được ghi nhận.");
+            }
+        }
+    }
+
+    static PostedPayment postPayment(Connection connection, long chargeId, BigDecimal amount, String payerName,
+                                     LocalDate paidOn, PaymentMethod method, String paymentReference,
+                                     String note, long userId, BigDecimal expectedBalance) throws SQLException {
+        requireUnpostedReference(connection, paymentReference);
+        ChargeLedger ledger = lockChargeLedger(connection, chargeId);
+        if (ledger == null) throw new IllegalArgumentException("Không tìm thấy khoản phải thu.");
+        BigDecimal balance = ledger.balance();
+        if (expectedBalance != null && balance.compareTo(expectedBalance) != 0) {
+            throw new IllegalStateException("Dư nợ đã thay đổi. Hãy mở lại phiếu thu để kiểm tra số tiền còn nợ.");
+        }
+        BillingRules.validatePayment(amount, balance);
+        BigDecimal applied = amount.min(balance);
+        BigDecimal credit = amount.subtract(applied);
+        long paymentId = insertPayment(connection, chargeId, amount, payerName, paidOn, method, paymentReference,
+                note, userId, applied);
+        if (credit.signum() > 0) {
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO apartment_credits(apartment_id, source_payment_id, amount, remaining_amount) VALUES (?, ?, ?, ?)")) {
+                insert.setLong(1, ledger.apartmentId());
+                insert.setLong(2, paymentId);
+                insert.setBigDecimal(3, credit);
+                insert.setBigDecimal(4, credit);
+                insert.executeUpdate();
+            }
+        }
+        return new PostedPayment(paymentId, new PaymentReceipt(amount, applied, credit));
+    }
+
+    record ChargeLedger(long apartmentId, BigDecimal balance) {}
+
+    static ChargeLedger lockChargeLedger(Connection connection, long chargeId) throws SQLException {
+        long apartmentId;
+        BigDecimal chargeAmount;
+        try (PreparedStatement lock = connection.prepareStatement(
+                "SELECT apartment_id, amount FROM charges WHERE id = ? FOR UPDATE")) {
+            lock.setLong(1, chargeId);
+            try (ResultSet result = lock.executeQuery()) {
+                if (!result.next()) return null;
+                apartmentId = result.getLong("apartment_id");
+                chargeAmount = result.getBigDecimal("amount");
+            }
+        }
+        return new ChargeLedger(apartmentId, chargeAmount.subtract(appliedToCharge(connection, chargeId)));
+    }
+
+    private static long insertPayment(Connection connection, long chargeId, BigDecimal amount, String payerName,
+                                      LocalDate paidOn, PaymentMethod method, String paymentReference,
+                                      String note, long userId, BigDecimal applied) throws SQLException {
+        String sql = "INSERT INTO payments(charge_id, payer_name, paid_at, amount, applied_amount, method, reference, note, recorded_by, recorded_at)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)";
+        try (PreparedStatement insert = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            insert.setLong(1, chargeId);
+            insert.setString(2, payerName);
+            insert.setTimestamp(3, Timestamp.valueOf(paidOn.atStartOfDay()));
+            insert.setBigDecimal(4, amount);
+            insert.setBigDecimal(5, applied);
+            insert.setString(6, method.name());
+            insert.setString(7, paymentReference);
+            insert.setString(8, blankToNull(note));
+            insert.setLong(9, userId);
+            insert.executeUpdate();
+            try (ResultSet keys = insert.getGeneratedKeys()) {
+                if (!keys.next()) throw new SQLException("Kh\u00f4ng t\u1ea1o \u0111\u01b0\u1ee3c phi\u1ebfu thu.");
+                return keys.getLong(1);
+            }
+        }
+    }
+
+    public PaymentCorrection correctPayment(long paymentId, PaymentCorrection.Request request, long userId,
+                                             LocalDate today) throws SQLException {
+        return inPaymentTransaction(database, connection -> PaymentCorrectionRepository.append(connection, paymentId,
+                request, userId, today));
+    }
+
+    public List<PaymentCorrection> listPaymentCorrections(long paymentId, long userId) throws SQLException {
+        try (Connection connection = database.openConnection()) {
+            return PaymentCorrectionRepository.list(connection, paymentId, userId);
+        }
+    }
+
+    public java.util.Map<String, BigDecimal> paymentCashByFeeForMonth(YearMonth month) throws SQLException {
         String sql = """
-                SELECT pm.id, a.code, a.household_name, f.name AS fee_name,
+                SELECT f.name, SUM(activity.amount) AS received
+                FROM (
+                    SELECT charge_id, amount FROM payments WHERE paid_at >= ? AND paid_at < ?
+                    UNION ALL
+                    SELECT p.charge_id, pc.cash_delta FROM payment_corrections pc
+                    JOIN payments p ON p.id = pc.payment_id
+                    WHERE pc.effective_date >= ? AND pc.effective_date < ? AND pc.cash_delta <> 0
+                ) activity
+                JOIN charges c ON c.id = activity.charge_id
+                JOIN fee_types f ON f.id = c.fee_type_id
+                GROUP BY f.name
+                ORDER BY f.name
+                """;
+        try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
+            LocalDate start = month.atDay(1);
+            LocalDate end = start.plusMonths(1);
+            query.setTimestamp(1, Timestamp.valueOf(start.atStartOfDay()));
+            query.setTimestamp(2, Timestamp.valueOf(end.atStartOfDay()));
+            query.setObject(3, start);
+            query.setObject(4, end);
+            try (ResultSet result = query.executeQuery()) {
+                var cashByFee = new java.util.LinkedHashMap<String, BigDecimal>();
+                while (result.next()) cashByFee.put(result.getString("name"), result.getBigDecimal("received"));
+                return cashByFee;
+            }
+        }
+    }
+
+    public List<AnnualFeeEntry> listAnnualFeeEntries(long residentUserId, LocalDate start,
+                                                     LocalDate end) throws SQLException {
+        String sql = """
+                WITH household_receipts AS (
+                    SELECT pm.id, pm.paid_at, pm.amount, COALESCE(c.apartment_code_snapshot, a.code) AS code,
+                           f.name AS fee_name, CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period_label
+                    FROM app_users u
+                    JOIN apartments a ON a.id = u.apartment_id
+                    JOIN charges c ON c.apartment_id = a.id
+                    JOIN payments pm ON pm.charge_id = c.id
+                    JOIN billing_periods p ON p.id = c.billing_period_id
+                    JOIN fee_types f ON f.id = c.fee_type_id
+                    WHERE u.id = ? AND u.active = TRUE AND u.role = 'RESIDENT'
+                ), activity AS (
+                    SELECT id, DATE(paid_at) AS activity_date, code, fee_name, period_label, amount,
+                           'RECEIPT' AS kind, 0 AS correction_id
+                    FROM household_receipts WHERE paid_at >= ? AND paid_at < ?
+                    UNION ALL
+                    SELECT r.id, pc.effective_date, r.code, r.fee_name, r.period_label, pc.cash_delta, pc.kind, pc.id
+                    FROM household_receipts r JOIN payment_corrections pc ON pc.payment_id = r.id
+                    WHERE pc.effective_date >= ? AND pc.effective_date < ? AND pc.cash_delta <> 0
+                )
+                SELECT id, activity_date, code, fee_name, period_label, amount, kind
+                FROM activity ORDER BY activity_date, id, correction_id
+                """;
+        List<AnnualFeeEntry> entries = new ArrayList<>();
+        try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
+            query.setLong(1, residentUserId);
+            query.setObject(2, start);
+            query.setObject(3, end);
+            query.setObject(4, start);
+            query.setObject(5, end);
+            try (ResultSet result = query.executeQuery()) {
+                while (result.next()) entries.add(new AnnualFeeEntry(
+                        result.getLong("id"), result.getObject("activity_date", LocalDate.class), result.getString("code"),
+                        result.getString("fee_name"), result.getString("period_label"), result.getBigDecimal("amount"),
+                        AnnualFeeEntry.Kind.valueOf(result.getString("kind"))));
+            }
+        }
+        return entries;
+    }
+
+    public List<PaymentRecord> listPayments(String search) throws SQLException {
+        return listPayments(search, null);
+    }
+
+    public List<PaymentRecord> listPayments(String search, Long apartmentId) throws SQLException {
+        String sql = """
+                SELECT pm.id, COALESCE(c.apartment_code_snapshot, a.code) AS code,
+                       COALESCE(c.household_name_snapshot, a.household_name) AS household_name, f.name AS fee_name,
                        CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period_label,
                        pm.paid_at, pm.payer_name, pm.amount, pm.applied_amount,
                        pm.method, pm.reference, pm.note, u.display_name
@@ -1238,20 +1667,22 @@ public final class AppRepository {
                 JOIN fee_types f ON f.id = c.fee_type_id
                 JOIN billing_periods p ON p.id = c.billing_period_id
                 JOIN app_users u ON u.id = pm.recorded_by
-                WHERE (? = '' OR a.code LIKE ? OR a.household_name LIKE ? OR f.name LIKE ? OR pm.payer_name LIKE ? OR pm.reference LIKE ? OR pm.note LIKE ?)
+                WHERE (? IS NULL OR c.apartment_id = ?)
+                  AND (? = '' OR a.code LIKE ? OR a.household_name LIKE ? OR f.name LIKE ?
+                             OR pm.payer_name LIKE ? OR pm.reference LIKE ? OR pm.note LIKE ?
+                             OR c.apartment_code_snapshot LIKE ? OR c.household_name_snapshot LIKE ?
+                             OR CONCAT('PT-', pm.id) = UPPER(?))
                 ORDER BY pm.paid_at DESC, pm.id DESC
                 """;
         List<PaymentRecord> payments = new ArrayList<>();
         String term = search == null ? "" : search.trim();
         String pattern = "%" + term + "%";
         try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
-            query.setString(1, term);
-            query.setString(2, pattern);
-            query.setString(3, pattern);
-            query.setString(4, pattern);
-            query.setString(5, pattern);
-            query.setString(6, pattern);
-            query.setString(7, pattern);
+            query.setObject(1, apartmentId, java.sql.Types.BIGINT);
+            query.setObject(2, apartmentId, java.sql.Types.BIGINT);
+            query.setString(3, term);
+            for (int index = 4; index <= 11; index++) query.setString(index, pattern);
+            query.setString(12, term);
             try (ResultSet result = query.executeQuery()) {
                 while (result.next()) {
                     Timestamp paidAt = result.getTimestamp("paid_at");
@@ -1267,7 +1698,40 @@ public final class AppRepository {
         return payments;
     }
 
+    public List<PaymentApplication> listPaymentApplications(long chargeId, long apartmentId) throws SQLException {
+        String sql = """
+                WITH selected_charge AS (SELECT id, apartment_id FROM charges WHERE id = ? AND apartment_id = ?)
+                SELECT pm.id AS receipt_id, pm.reference, pm.method, pm.paid_at AS applied_at,
+                       %s AS applied_amount, FALSE AS from_credit
+                FROM selected_charge c JOIN payments pm ON pm.charge_id = c.id
+                UNION ALL
+                SELECT pm.id, pm.reference, pm.method, ca.applied_at, ca.amount, TRUE
+                FROM selected_charge c
+                JOIN credit_applications ca ON ca.charge_id = c.id
+                JOIN apartment_credits ac ON ac.id = ca.credit_id AND ac.apartment_id = c.apartment_id
+                JOIN payments pm ON pm.id = ac.source_payment_id
+                ORDER BY applied_at DESC, receipt_id DESC
+                """.formatted(EFFECTIVE_ALLOCATION);
+        List<PaymentApplication> applications = new ArrayList<>();
+        try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
+            query.setLong(1, chargeId);
+            query.setLong(2, apartmentId);
+            try (ResultSet result = query.executeQuery()) {
+                while (result.next()) {
+                    applications.add(new PaymentApplication(result.getLong("receipt_id"), result.getString("reference"),
+                            PaymentMethod.valueOf(result.getString("method")), result.getTimestamp("applied_at").toLocalDateTime(),
+                            result.getBigDecimal("applied_amount"), result.getBoolean("from_credit")));
+                }
+            }
+        }
+        return applications;
+    }
+
     public List<ContributionRecord> listContributions() throws SQLException {
+        return listContributions(null, null);
+    }
+
+    public List<ContributionRecord> listContributions(Long feeTypeId, Long apartmentId) throws SQLException {
         String sql = """
                 SELECT c.id, a.code, a.household_name, f.name AS fee_name, c.received_on,
                        c.amount, c.method, c.reference, c.note, u.display_name
@@ -1275,16 +1739,22 @@ public final class AppRepository {
                 JOIN apartments a ON a.id = c.apartment_id
                 JOIN fee_types f ON f.id = c.fee_type_id
                 JOIN app_users u ON u.id = c.recorded_by
+                WHERE (? IS NULL OR c.fee_type_id = ?) AND (? IS NULL OR c.apartment_id = ?)
                 ORDER BY c.received_on DESC, c.id DESC
                 """;
         List<ContributionRecord> records = new ArrayList<>();
-        try (Connection connection = database.openConnection(); Statement query = connection.createStatement();
-             ResultSet result = query.executeQuery(sql)) {
-            while (result.next()) records.add(new ContributionRecord(result.getLong("id"),
-                    result.getString("code"), result.getString("household_name"), result.getString("fee_name"),
-                    result.getDate("received_on").toLocalDate(), result.getBigDecimal("amount"),
-                    PaymentMethod.valueOf(result.getString("method")), result.getString("reference"),
-                    result.getString("note"), result.getString("display_name")));
+        try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
+            query.setObject(1, feeTypeId, Types.BIGINT);
+            query.setObject(2, feeTypeId, Types.BIGINT);
+            query.setObject(3, apartmentId, Types.BIGINT);
+            query.setObject(4, apartmentId, Types.BIGINT);
+            try (ResultSet result = query.executeQuery()) {
+                while (result.next()) records.add(new ContributionRecord(result.getLong("id"),
+                        result.getString("code"), result.getString("household_name"), result.getString("fee_name"),
+                        result.getDate("received_on").toLocalDate(), result.getBigDecimal("amount"),
+                        PaymentMethod.valueOf(result.getString("method")), result.getString("reference"),
+                        result.getString("note"), result.getString("display_name")));
+            }
         }
         return records;
     }
@@ -1293,8 +1763,12 @@ public final class AppRepository {
         String sql = """
                 INSERT INTO contributions(fee_type_id, apartment_id, received_on, amount, method, reference, note, recorded_by)
                 SELECT f.id, a.id, ?, ?, ?, ?, ?, ?
-                FROM fee_types f JOIN apartments a ON a.id = ?
-                WHERE f.id = ? AND f.required = FALSE AND f.active = TRUE AND a.active = TRUE
+                FROM fee_types f
+                JOIN apartments a ON a.id = ?
+                LEFT JOIN contribution_campaigns c ON c.fee_type_id = f.id
+                WHERE f.id = ? AND f.required = FALSE AND f.active = TRUE
+                  AND f.calculation_basis = 'VOLUNTARY' AND a.active = TRUE
+                  AND (c.fee_type_id IS NULL OR ? BETWEEN c.start_date AND c.end_date)
                 """;
         try (Connection connection = database.openConnection(); PreparedStatement insert = connection.prepareStatement(sql)) {
             insert.setDate(1, Date.valueOf(contribution.receivedOn()));
@@ -1305,7 +1779,10 @@ public final class AppRepository {
             insert.setLong(6, userId);
             insert.setLong(7, contribution.apartmentId());
             insert.setLong(8, contribution.feeTypeId());
-            if (insert.executeUpdate() != 1) throw new SQLException("Khoản đóng góp hoặc căn hộ không còn hiệu lực.");
+            insert.setDate(9, Date.valueOf(contribution.receivedOn()));
+            if (insert.executeUpdate() != 1) {
+                throw new IllegalArgumentException("Chọn quỹ và căn hộ đang áp dụng; ngày nhận phải nằm trong thời gian của quỹ.");
+            }
         }
     }
 
@@ -1318,23 +1795,14 @@ public final class AppRepository {
         if (periods.isEmpty()) return new DashboardSummary("Chưa phát hành", BigDecimal.ZERO,
                 BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0);
         BillingPeriod current = periods.getFirst();
-        List<ChargeSummary> charges = listCharges(current.id(), "");
-        if (user != null && user.role() == Role.RESIDENT) {
-            if (user.apartmentId() == null) {
-                charges = List.of();
-            }
-        }
-        if (user != null && user.role() == Role.RESIDENT && user.apartmentId() != null) {
-            String apartmentCode = listApartments().stream()
-                    .filter(apartment -> apartment.id().equals(user.apartmentId()))
-                    .map(Apartment::code).findFirst().orElse("");
-            charges = charges.stream().filter(charge -> apartmentCode.equals(charge.apartmentCode())).toList();
-        }
+        boolean resident = user != null && user.role() == Role.RESIDENT;
+        List<ChargeSummary> charges = resident && user.apartmentId() == null
+                ? List.of() : listCharges(current.id(), "", resident ? user.apartmentId() : null);
         BigDecimal total = charges.stream().map(ChargeSummary::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal paid = charges.stream().map(ChargeSummary::paid).reduce(BigDecimal.ZERO, BigDecimal::add);
         long paidCount = charges.stream().filter(c -> c.status() == ChargeStatus.PAID).count();
-        long openCount = charges.size() - paidCount;
-        int apartments = (int) charges.stream().map(ChargeSummary::apartmentCode).distinct().count();
+        long openCount = charges.stream().filter(c -> c.balance().signum() > 0).count();
+        int apartments = (int) charges.stream().mapToLong(ChargeSummary::apartmentId).distinct().count();
         return new DashboardSummary(current.label(), total, paid, total.subtract(paid), apartments,
                 Math.toIntExact(paidCount), Math.toIntExact(openCount));
     }
@@ -1350,9 +1818,10 @@ public final class AppRepository {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-    private record ChargeInput(long apartmentId, BigDecimal areaM2, int residentCount, int motorcycleCount,
+    private record ChargeInput(long apartmentId, String apartmentCode, String householdName,
+                               BigDecimal areaM2, int residentCount, int motorcycleCount,
                                int carCount, long feeId,
-                               CalculationBasis basis, BigDecimal unitPrice) {}
+                               CalculationBasis basis, BigDecimal unitPrice, LocalDate prorationDate) {}
 
     private record UtilityChargeTotal(int count, BigDecimal amount) {}
 }

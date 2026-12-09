@@ -9,7 +9,7 @@ Tài liệu giải thích mục đích các bảng trong database. Tên cột, k
 | `app_users` | Tài khoản, thông tin đăng nhập, vai trò và trạng thái. | Tài khoản cư dân có thể gắn với căn hộ; các bảng nghiệp vụ tham chiếu tới người ghi nhận. |
 | `account_login_state` | Số lần đăng nhập sai và thời điểm hết khóa tạm. | Một dòng cho mỗi tài khoản; xóa cùng tài khoản. |
 | `apartments` | Mã căn, hộ khẩu, diện tích, liên hệ, ngày nhận nhà và tình trạng căn. | Hồ sơ gốc cho cư dân, phương tiện, hóa đơn và các khoản theo căn. |
-| `residents` | Nhân khẩu, giấy tờ, quan hệ với chủ hộ và ngày chuyển đến. | Mỗi người thuộc một căn hộ; một căn hộ có tối đa một chủ hộ. |
+| `residents` | Hồ sơ theo từng lần cư trú tại một căn hộ, với giấy tờ, quan hệ, ngày đến và ngày đi. | Giữ hồ sơ đã chuyển đi. Mỗi số giấy tờ chỉ có một hồ sơ hiện hành và mỗi căn hộ tối đa một chủ hộ hiện hành. |
 | `residence_changes` | Lịch sử thường trú, tạm trú hoặc tạm vắng và người ghi nhận. | Gắn với cư dân và tài khoản ghi nhận; hiện chưa dùng để tính số nhân khẩu. |
 | `vehicles` | Loại xe, biển số và trạng thái đăng ký. | Thuộc một căn hộ; biển số đang hoạt động phải duy nhất. |
 
@@ -29,10 +29,20 @@ Các trường `_snapshot` trong `charges` lưu dữ liệu dùng để tính ti
 
 | Bảng | Lưu gì | Liên hệ chính |
 |---|---|---|
-| `payments` | Phiếu thu, người nộp, số tiền nhận, số tiền đã cấn, hình thức và người ghi nhận. | Mỗi phiếu gắn với một khoản phải thu. `amount` là tiền nhận; `applied_amount` là phần cấn vào khoản đó. |
+| `payments` | Phiếu thu, người nộp, số tiền nhận, số tiền đã cấn, hình thức và người ghi nhận. | Mỗi phiếu gắn với một khoản phải thu. `amount` là tiền nhận; `applied_amount` là phần cấn vào khoản đó. `recorded_at` là thời điểm ghi phiếu và dùng để hiện thông báo đã nhận tiền. Phiếu cũ có thể để trống trường này. |
+| `bank_transactions` | Dòng tiền vào từ sao kê, mã ngân hàng, ngày, số tiền, người chuyển, nội dung và dấu vết đối chiếu. | Mã giao dịch duy nhất. Một dòng có thể gắn với một phiếu thu; khi chưa ghép, chưa có liên kết phiếu thu. |
+| `transfer_submissions` | Báo chuyển khoản tiện ích của cư dân và kết quả xử lý. | Gắn với khoản phải thu và người gửi. Khi xác nhận, mỗi báo cáo gắn với một phiếu thu duy nhất. |
 | `apartment_credits` | Phần tiền nộp dư còn lại của căn hộ. | Sinh ra từ một phiếu thu; số dư giảm dần khi được dùng cho kỳ sau. |
 | `credit_applications` | Lần dùng số dư để thanh toán khoản phải thu. | Nối một khoản dư với một khoản phải thu và lưu số tiền đã dùng. |
+| `contribution_campaigns` | Ngày bắt đầu, ngày kết thúc và người tạo đợt đóng góp tự nguyện. | Một đợt gắn với một loại thu tự nguyện; các loại thu tự nguyện cũ không cần bản ghi tại đây. |
 | `contributions` | Tiền đóng góp tự nguyện đã nhận. | Gắn với căn hộ, loại đóng góp và người ghi nhận; không tạo công nợ bắt buộc. |
+
+## Thông báo cư dân
+
+| Bảng | Lưu gì | Liên hệ chính |
+|---|---|---|
+| `resident_notices` | Loại thông báo trong ứng dụng, mã căn và số tiền lúc gửi, người gửi và thời điểm gửi. | Gắn với căn hộ và kỳ thu. Khóa gửi phân biệt thông báo kỳ thu (`ISSUED`) và nhắc nợ theo ngày (`YYYY-MM-DD`). |
+| `reminder_schedule` | Trạng thái bật, số ngày giữa các lần nhắc và ngày chạy gần nhất. | Một dòng cấu hình chung cho toàn bộ căn hộ. |
 
 ## Yêu cầu cư dân
 

@@ -82,17 +82,17 @@ Thiếu biến môi trường thì lớp `MySqlBillingFlowTest` tự bỏ qua. T
 | Tiền điều kiện | Schema cũ có ba căn, chưa có cư dân và tài khoản |
 | Thao tác | Chạy bootstrap trên schema cũ hai lần |
 | Kiểm tra | Số bảng, số căn, số tài khoản sau mỗi lần |
-| Kết quả mong đợi | Giữ nguyên ba căn, tạo được tài khoản quản trị đầu tiên, lần hai không nhân đôi dữ liệu |
+| Kết quả mong đợi | Giữ nguyên ba căn, tạo được tài khoản quản trị đầu tiên, lần hai không nhân đôi dữ liệu; ràng buộc đơn giá cũ được thay bằng ràng buộc cho phép 0 nhưng không âm |
 | Bằng chứng | Báo cáo Surefire và ảnh chụp bảng |
 
 ## INT-08: Kiểm tra phân quyền ở lớp service
 
 | Mục | Nội dung |
 |---|---|
-| Tiền điều kiện | Có tài khoản kế toán và tài khoản ban quản trị |
-| Thao tác | Gọi các hàm quản lý bằng tài khoản kế toán, gọi hàm thu tiền bằng tài khoản ban quản trị |
-| Kiểm tra | Ngoại lệ bảo mật và dữ liệu không đổi |
-| Kết quả mong đợi | Mọi thao tác trái quyền bị chặn trước khi ghi dữ liệu |
+| Tiền điều kiện | Có tài khoản kế toán, ban quản trị và cư dân |
+| Thao tác | Chạy `AuthorizationTest`: thử quản lý khoản thu, phát hành kỳ, quản lý hóa đơn và ghi phiếu thu dưới các vai trò khác nhau |
+| Kiểm tra | Tầng nghiệp vụ từ chối sai vai trò trước khi ghi dữ liệu. Vai trò hợp lệ đi tiếp đến kiểm tra dữ liệu đầu vào. |
+| Kết quả mong đợi | Cả ban quản trị và kế toán quản lý khoản thu; chỉ kế toán phát hành kỳ, quản lý hóa đơn và ghi phiếu thu; kế toán không sửa hồ sơ căn hộ. |
 | Bằng chứng | Báo cáo Surefire |
 
 ## Bảng tổng hợp

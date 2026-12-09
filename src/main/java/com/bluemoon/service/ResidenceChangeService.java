@@ -18,7 +18,7 @@ public final class ResidenceChangeService {
     }
 
     public List<ResidenceChange> list(AppUser user) throws SQLException {
-        AccessRules.requireSignedIn(user);
+        AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
         return repository.listResidenceChanges();
     }
 

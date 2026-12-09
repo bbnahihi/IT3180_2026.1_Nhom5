@@ -2,6 +2,7 @@ package com.bluemoon.service;
 
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.model.Domain.AppUser;
+import com.bluemoon.model.Domain.PasswordResetEvent;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.model.Domain.UserAccount;
 import org.mindrot.jbcrypt.BCrypt;
@@ -120,17 +121,66 @@ public final class AccountService {
         repository.updatePassword(user.id(), BCrypt.hashpw(newPassword, BCrypt.gensalt(10)));
     }
 
-    public void resetPassword(String contact, String newPassword, String confirmation) throws SQLException {
-        String normalizedContact = ContactInfo.normalizeRecoveryIdentifier(contact);
-        var credential = repository.findLoginCredentialByContact(normalizedContact);
-        if (credential == null) {
-            throw new IllegalArgumentException("Không tìm thấy tài khoản với email hoặc số điện thoại này.");
+    public void resetPassword(AppUser user, long targetUserId, String currentPassword,
+                              String newPassword, String confirmation) throws SQLException {
+        AccessRules.requireRole(user, Role.ADMIN);
+        if (targetUserId == user.id()) {
+            throw new IllegalArgumentException("Dùng Đổi mật khẩu cho tài khoản của bạn.");
         }
         validatePassword(newPassword, confirmation);
-        repository.updatePassword(credential.user().id(), BCrypt.hashpw(newPassword, BCrypt.gensalt(10)));
+        AppUser administrator = requireAdministratorPassword(user, currentPassword);
+        repository.resetPassword(administrator, targetUserId, BCrypt.hashpw(newPassword, BCrypt.gensalt(10)));
     }
 
-    private static void validatePassword(String password, String confirmation) {
+    public void setActive(AppUser user, long targetUserId, boolean active, String currentPassword) throws SQLException {
+        AppUser administrator = requireAdministratorPassword(user, currentPassword);
+        repository.setUserActive(administrator, targetUserId, active);
+    }
+
+    public void changeRole(AppUser user, long targetUserId, Role role, Long apartmentId,
+                           String currentPassword) throws SQLException {
+        AppUser administrator = requireAdministratorPassword(user, currentPassword);
+        if (role == null) throw new IllegalArgumentException("Chọn vai trò cho tài khoản.");
+        if (role == Role.RESIDENT && apartmentId == null) {
+            throw new IllegalArgumentException("Tài khoản cư dân phải gắn với một căn hộ.");
+        }
+        repository.changeUserRole(administrator, targetUserId, role, role == Role.RESIDENT ? apartmentId : null);
+    }
+
+    public List<PasswordResetEvent> resetHistory(AppUser user, long targetUserId) throws SQLException {
+        AccessRules.requireRole(user, Role.ADMIN);
+        return repository.listPasswordResets(targetUserId);
+    }
+
+    public void verifyRecoveryPhone(AppUser user, long targetUserId, String nationalId, String phone,
+                                    String currentPassword) throws SQLException {
+        requireAdministratorPassword(user, currentPassword);
+        String normalizedId = nationalId == null ? "" : nationalId.strip();
+        if (!normalizedId.matches("[0-9]{9}|[0-9]{12}")) {
+            throw new IllegalArgumentException("CCCD/CMND phải gồm 9 hoặc 12 chữ số.");
+        }
+        repository.verifyRecoveryPhone(targetUserId, normalizedId, ContactInfo.normalizePhone(phone));
+    }
+
+    public void revokeRecoveryPhone(AppUser user, long targetUserId, String currentPassword) throws SQLException {
+        requireAdministratorPassword(user, currentPassword);
+        repository.revokeRecoveryPhone(targetUserId);
+    }
+
+    private AppUser requireAdministratorPassword(AppUser user, String currentPassword) throws SQLException {
+        AccessRules.requireRole(user, Role.ADMIN);
+        AppUser verified = new AuthService(repository).reauthenticate(user.id(), currentPassword);
+        if (verified == null) {
+            throw new IllegalArgumentException("Mật khẩu quản trị chưa đúng.");
+        }
+        AccessRules.requireRole(verified, Role.ADMIN);
+        if (user.session() != null && user.session().version() != verified.session().version()) {
+            throw new SecurityException("Phiên quản trị đã hết hiệu lực. Vui lòng đăng nhập lại.");
+        }
+        return verified;
+    }
+
+    public static void validatePassword(String password, String confirmation) {
         if (password == null || password.length() < 8) {
             throw new IllegalArgumentException("Mật khẩu quá ngắn. Vui lòng chọn mật khẩu dài hơn.");
         }

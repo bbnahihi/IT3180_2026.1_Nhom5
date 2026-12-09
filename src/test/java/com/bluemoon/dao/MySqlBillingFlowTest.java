@@ -142,10 +142,42 @@ class MySqlBillingFlowTest {
     }
 
     @Test
-    void migratesPaymentReceiptsAndAppliesHouseholdCredits() throws Exception {
+    void existingDatabaseAdministratorAssistedPasswordReset() throws Exception {
         String url = System.getenv("BLUEMOON_IT_DB_URL");
-        Assumptions.assumeTrue(url != null && !url.isBlank(), "Set BLUEMOON_IT_DB_URL to run MySQL integration checks.");
+        Assumptions.assumeTrue("true".equals(System.getenv("BLUEMOON_IT_EXISTING_DB")) && url != null,
+                "Explicit opt-in required for the existing database regression.");
         Database database = new Database(url, System.getenv("BLUEMOON_IT_DB_USER"), System.getenv("BLUEMOON_IT_DB_PASSWORD"));
+        AppRepository repository = new AppRepository(database);
+        AuthService auth = new AuthService(repository);
+        String username = "reset-admin-check-" + java.util.UUID.randomUUID();
+        String password = "TestAdmin123";
+        repository.createUser(username, org.mindrot.jbcrypt.BCrypt.hashpw(password, org.mindrot.jbcrypt.BCrypt.gensalt(10)),
+                "Quản trị kiểm thử", Role.ADMIN);
+        try {
+            AppUser admin = auth.login(username, password);
+            assertNotNull(admin);
+            verifyAccountManagement(database, repository, auth, admin, password);
+        } finally {
+            try (Connection connection = database.openConnection();
+                 PreparedStatement delete = connection.prepareStatement("DELETE FROM app_users WHERE username = ?")) {
+                delete.setString(1, username);
+                delete.executeUpdate();
+            }
+        }
+    }
+
+    @Test
+    void migratesPaymentReceiptsAndAppliesHouseholdCredits() throws Exception {
+        String url = System.getenv("BLUEMOON_IT_BILLING_DB_URL");
+        if (url == null && !Boolean.parseBoolean(System.getenv("BLUEMOON_IT_EXISTING_DB"))) {
+            url = System.getenv("BLUEMOON_IT_DB_URL");
+        }
+        Assumptions.assumeTrue(url != null && !url.isBlank(), "Set BLUEMOON_IT_BILLING_DB_URL to a disposable, empty schema.");
+        Database database = new Database(url, System.getenv("BLUEMOON_IT_DB_USER"), System.getenv("BLUEMOON_IT_DB_PASSWORD"));
+        try (var connection = database.openConnection(); var statement = connection.createStatement();
+             var tables = statement.executeQuery("SHOW TABLES")) {
+            assertTrue(!tables.next(), "Billing migration requires an empty schema.");
+        }
         boolean legacy = Boolean.parseBoolean(System.getenv("BLUEMOON_IT_DB_LEGACY"));
         if (legacy) createLegacyApartments(database);
         new DatabaseBootstrap(database).initialize();
@@ -188,7 +220,9 @@ class MySqlBillingFlowTest {
         long accountantId = userId(database, "le.thu.ngan");
         long serviceFeeId = feeId(database, "SERVICE");
         String contributionCode = "FUND_IT_CHECK";
+        String campaignCode = "CAMPAIGN_IT_CHECK";
         removeFee(database, contributionCode);
+        removeFee(database, campaignCode);
         LocalDate laterRateDate = LocalDate.of(2098, 1, 15);
         String plateSuffix = "%05d".formatted(System.currentTimeMillis() % 100_000);
         String motorcyclePlate = "30A-" + plateSuffix;
@@ -206,7 +240,7 @@ class MySqlBillingFlowTest {
             AppUser admin = auth.login("admin", "admin123");
             assertEquals("ADMIN", admin.role().name());
             assertNull(auth.login("admin", "wrong-password"));
-            verifyAccountManagement(database, repository, auth, admin);
+            verifyAccountManagement(database, repository, auth, admin, "admin123");
             verifyApartmentManagement(database, repository, admin);
             verifyResidentManagement(database, repository, admin);
             verifyResidentRequestManagement(database, repository, admin);
@@ -214,23 +248,51 @@ class MySqlBillingFlowTest {
             assertEquals(2, fees.list(admin).stream().filter(fee -> fee.required() && fee.active()).count());
             assertTrue(fees.list(admin).stream().filter(fee -> fee.required() && fee.active())
                     .allMatch(fee -> fee.code().equals("SERVICE") || fee.code().equals("MANAGEMENT")));
-            fees.create(admin, contributionCode, "Quỹ kiểm tra", false,
+            AppUser accountant = new AppUser(accountantId, "le.thu.ngan", "Kế toán", Role.ACCOUNTANT);
+            fees.create(accountant, contributionCode, "Quỹ kiểm tra", false,
                     CalculationBasis.VOLUNTARY, null, null);
             long contributionFeeId = feeId(database, contributionCode);
             var apartment = repository.listApartments().getFirst();
             ContributionService contributions = new ContributionService(repository);
             Contribution contribution = new Contribution(contributionFeeId, apartment.id(),
                     new BigDecimal("50000"), LocalDate.now(), PaymentMethod.CASH, "FUND-001", null);
-            fees.setActive(admin, contributionFeeId, false);
-            assertThrows(IllegalArgumentException.class, () -> contributions.record(admin, contribution));
-            fees.setActive(admin, contributionFeeId, true);
-            contributions.record(admin, contribution);
-            assertTrue(repository.listContributions().stream().anyMatch(row -> row.feeName().equals("Quỹ kiểm tra")
-                    && row.amount().compareTo(new BigDecimal("50000")) == 0));
+            fees.setActive(accountant, contributionFeeId, false);
+            assertThrows(IllegalArgumentException.class, () -> contributions.record(accountant, contribution));
+            fees.setActive(accountant, contributionFeeId, true);
+            contributions.record(accountant, contribution);
+            var legacyFund = fees.listContributionFunds(admin).stream()
+                    .filter(fund -> fund.feeTypeId() == contributionFeeId).findFirst().orElseThrow();
+            assertTrue(legacyFund.legacy());
+            assertEquals(new BigDecimal("50000"), contributions.list(admin, legacyFund.feeTypeId()).getFirst().amount());
+
+            LocalDate closing = LocalDate.now().minusDays(1);
+            LocalDate opening = closing.minusDays(1);
+            fees.createContributionCampaign(accountant, campaignCode, "Quỹ kiểm tra", opening, closing);
+            var campaign = fees.listContributionFunds(admin).stream()
+                    .filter(fund -> fund.code().equals(campaignCode)).findFirst().orElseThrow();
+            assertEquals(opening, campaign.startDate());
+            assertEquals(closing, campaign.endDate());
+            assertTrue(contributions.list(admin, campaign.feeTypeId()).isEmpty());
+            assertThrows(IllegalArgumentException.class, () -> fees.setActive(admin, campaign.feeTypeId(), false));
+            for (LocalDate outside : List.of(opening.minusDays(1), closing.plusDays(1))) {
+                assertThrows(IllegalArgumentException.class, () -> contributions.record(accountant,
+                        new Contribution(campaign.feeTypeId(), apartment.id(), BigDecimal.ONE,
+                                outside, PaymentMethod.CASH, null, null)));
+            }
+            contributions.record(accountant, new Contribution(campaign.feeTypeId(), apartment.id(),
+                    new BigDecimal("17500"), opening, PaymentMethod.CASH, null, null));
+            contributions.record(accountant, new Contribution(campaign.feeTypeId(), repository.listApartments().get(1).id(),
+                    new BigDecimal("9500"), closing, PaymentMethod.CASH, null, null));
+            var receiptsForCampaign = contributions.list(admin, campaign.feeTypeId());
+            assertEquals(List.of(new BigDecimal("9500"), new BigDecimal("17500")),
+                    receiptsForCampaign.stream().map(row -> row.amount()).toList());
+            var residentReader = new AppUser(100, "resident-check", "Cư dân", Role.RESIDENT, apartment.id());
+            assertEquals(List.of(new BigDecimal("17500")), contributions.list(residentReader, campaign.feeTypeId())
+                    .stream().map(row -> row.amount()).toList());
             UtilityService utilities = new UtilityService(repository);
-            utilities.save(admin, new UtilityBillInput(null, 2098, 1, apartment.id(), UtilityType.ELECTRICITY,
+            utilities.save(accountant, new UtilityBillInput(null, 2098, 1, apartment.id(), UtilityType.ELECTRICITY,
                     new BigDecimal("350000"), "EVN", "EVN-2098-A101"));
-            UtilityBillInput savedBill = utilities.list(admin).stream()
+            UtilityBillInput savedBill = utilities.list(accountant).stream()
                     .filter(bill -> bill.year() == 2098 && bill.month() == 1 && bill.apartmentId() == apartment.id())
                     .map(bill -> new UtilityBillInput(bill.id(), bill.year(), bill.month(), bill.apartmentId(),
                             bill.type(), bill.amount(), bill.provider(), bill.reference()))
@@ -255,8 +317,8 @@ class MySqlBillingFlowTest {
                     LocalDate.of(2098, 1, 31), adminId);
             assertEquals(41, period.chargeCount());
             assertEquals(new BigDecimal("11889750"), period.totalAmount());
-            assertTrue(utilities.list(admin).stream().anyMatch(bill -> bill.id() == savedBill.id() && bill.issued()));
-            assertThrows(SQLException.class, () -> utilities.save(admin, new UtilityBillInput(savedBill.id(),
+            assertTrue(utilities.list(accountant).stream().anyMatch(bill -> bill.id() == savedBill.id() && bill.issued()));
+            assertThrows(SQLException.class, () -> utilities.save(accountant, new UtilityBillInput(savedBill.id(),
                     savedBill.year(), savedBill.month(), savedBill.apartmentId(), savedBill.type(),
                     new BigDecimal("360000"), savedBill.provider(), savedBill.reference())));
             var initialDebts = repository.listHouseholdDebts(period.id());
@@ -301,7 +363,6 @@ class MySqlBillingFlowTest {
             assertEquals("01/2098", dashboard.period());
             assertEquals(new BigDecimal("11889750"), dashboard.totalAmount());
             assertEquals(8, dashboard.apartmentCount());
-            AppUser accountant = new AppUser(accountantId, "le.thu.ngan", "Kế toán", Role.ACCOUNTANT);
             simulateLegacyPayment(database, serviceCharge.id(), LocalDate.now().minusDays(1),
                     new BigDecimal("100000"), accountantId);
             assertTrue(hasCheckConstraint(database, "payments", "chk_payment_applied"));
@@ -343,6 +404,16 @@ class MySqlBillingFlowTest {
             assertEquals(new BigDecimal("380000"), receipts.getFirst().appliedAmount());
             assertEquals(LocalDate.now(), receipts.getFirst().paidAt().toLocalDate());
             assertEquals("Chưa ghi nhận", receipts.getLast().payerName());
+            var resident = new AppUser(100, "resident-a101", "Cư dân A101", Role.RESIDENT, serviceCharge.apartmentId());
+            var outsideResident = new AppUser(101, "resident-a102", "Cư dân A102", Role.RESIDENT, sanitationCharge.apartmentId());
+            var activity = collections.paymentsForCharge(resident, serviceCharge.id());
+            assertEquals(List.of(receipts.getFirst().id(), receipts.getLast().id()),
+                    activity.stream().map(payment -> payment.receiptId()).toList());
+            assertEquals("BM-2098-A101", activity.getFirst().reference());
+            assertEquals(new BigDecimal("380000"), activity.getFirst().appliedAmount());
+            assertTrue(collections.paymentsForCharge(resident, motorcycleCharge.id()).isEmpty());
+            assertTrue(collections.paymentsForCharge(resident, electricityCharge.id()).isEmpty());
+            assertTrue(collections.paymentsForCharge(outsideResident, serviceCharge.id()).isEmpty());
             var paidDashboard = new DashboardService(repository).summary(admin);
             assertEquals(new BigDecimal("480000"), paidDashboard.paidAmount());
             assertEquals(new BigDecimal("11409750"), paidDashboard.balance());
@@ -362,6 +433,15 @@ class MySqlBillingFlowTest {
             assertEquals(new BigDecimal("220000"), followingDebt.paid());
             assertEquals(followingDebt.totalDue().subtract(new BigDecimal("220000")), followingDebt.balance());
             assertEquals(BigDecimal.ZERO, followingDebt.creditBalance());
+            var creditedCharges = collections.charges(resident, followingPeriod.id(), "").stream()
+                    .filter(item -> item.paid().signum() > 0).toList();
+            assertTrue(!creditedCharges.isEmpty());
+            for (ChargeSummary credited : creditedCharges) {
+                var credit = collections.paymentsForCharge(resident, credited.id()).getFirst();
+                assertTrue(credit.fromCredit());
+                assertEquals(receipts.getFirst().id(), credit.receiptId());
+                assertEquals(credited.paid(), credit.appliedAmount());
+            }
         } finally {
             removePeriod(database, 2097, 12);
             removePeriod(database, 2098, 2);
@@ -373,6 +453,7 @@ class MySqlBillingFlowTest {
             setFeeActive(database, "CAR_PARKING", false);
             removeRate(database, serviceFeeId, laterRateDate);
             removeFee(database, contributionCode);
+            removeFee(database, campaignCode);
         }
     }
 
@@ -559,25 +640,43 @@ class MySqlBillingFlowTest {
 
     private static void verifyResidentRequestManagement(Database database, AppRepository repository,
                                                         AppUser admin) throws Exception {
-        var apartment = repository.listApartments().getFirst();
+        var apartments = repository.listApartments();
+        var apartment = apartments.getFirst();
+        var outsideResident = new AppUser(101, "outside-check", "Cư dân khác", Role.RESIDENT, apartments.get(1).id());
         ResidentRequestService requests = new ResidentRequestService(repository);
         String subject = "Yêu cầu bảo trì " + System.currentTimeMillis();
+        String username = "request-" + java.util.UUID.randomUUID();
         try {
-            requests.save(admin, new ResidentRequestInput(null, apartment.id(), "Nguyễn Minh An",
-                    RequestCategory.MAINTENANCE, subject, "Vòi bếp nhỏ nước liên tục.", RequestStatus.RECEIVED, null));
+            repository.createUser(username, "unused", "Nguyễn Minh An", Role.RESIDENT, apartment.id());
+            var resident = repository.findLoginCredential(username).user();
+            var submission = new ResidentRequestInput(null, apartment.id(), "Nguyễn Minh An",
+                    RequestCategory.MAINTENANCE, subject, "Vòi bếp nhỏ nước liên tục.", RequestStatus.RECEIVED, null);
+            assertThrows(SecurityException.class, () -> requests.save(outsideResident, submission));
+            requests.save(resident, submission);
             ResidentRequest created = requests.list(admin).stream()
                     .filter(request -> request.subject().equals(subject)).findFirst().orElseThrow();
             assertEquals(apartment.code(), created.apartmentCode());
             assertEquals(RequestStatus.RECEIVED, created.status());
             assertNotNull(created.createdAt());
+            try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(
+                         "SELECT created_by FROM resident_requests WHERE id = ?")) {
+                query.setLong(1, created.id());
+                try (ResultSet result = query.executeQuery()) {
+                    assertTrue(result.next());
+                    assertEquals(resident.id(), result.getLong(1));
+                }
+            }
             assertThrows(IllegalArgumentException.class, () -> requests.save(admin,
                     new ResidentRequestInput(null, apartment.id(), "Nguyễn Minh An", RequestCategory.MAINTENANCE,
                             subject + " mới", "Yêu cầu mới không thể được đánh dấu đang xử lý.",
                             RequestStatus.IN_PROGRESS, null)));
-            requests.save(admin, new ResidentRequestInput(created.id(), apartment.id(), created.reporterName(),
+            var response = new ResidentRequestInput(created.id(), apartment.id(), created.reporterName(),
                     created.category(), created.subject(), created.description(), RequestStatus.IN_PROGRESS,
-                    "Đã phân công kỹ thuật viên."));
-            ResidentRequest updated = requests.list(admin).stream()
+                    "Đã phân công kỹ thuật viên.");
+            assertThrows(SecurityException.class, () -> requests.save(resident, response));
+            requests.save(admin, response);
+            assertTrue(requests.list(outsideResident).stream().noneMatch(request -> request.id() == created.id()));
+            ResidentRequest updated = requests.list(resident).stream()
                     .filter(request -> request.id() == created.id()).findFirst().orElseThrow();
             assertEquals(RequestStatus.IN_PROGRESS, updated.status());
             assertEquals("Đã phân công kỹ thuật viên.", updated.handlingNote());
@@ -585,16 +684,19 @@ class MySqlBillingFlowTest {
         } finally {
             try (Connection connection = database.openConnection();
                  PreparedStatement delete = connection.prepareStatement(
-                         "DELETE FROM resident_requests WHERE apartment_id = ? AND subject = ?")) {
+                         "DELETE FROM resident_requests WHERE apartment_id = ? AND subject = ?");
+                 PreparedStatement deleteUser = connection.prepareStatement("DELETE FROM app_users WHERE username = ?")) {
                 delete.setLong(1, apartment.id());
                 delete.setString(2, subject);
                 delete.executeUpdate();
+                deleteUser.setString(1, username);
+                deleteUser.executeUpdate();
             }
         }
     }
 
     private static void verifyAccountManagement(Database database, AppRepository repository,
-                                                AuthService auth, AppUser admin) throws Exception {
+                                                AuthService auth, AppUser admin, String adminPassword) throws Exception {
         String username = "account-check-" + System.currentTimeMillis();
         String email = username + "@gmail.com";
         String phone = "090" + String.valueOf(System.currentTimeMillis()).substring(7) + "1";
@@ -613,8 +715,9 @@ class MySqlBillingFlowTest {
             assertNotNull(auth.login(username.toUpperCase(java.util.Locale.ROOT), "BlueMoon123"));
             accounts.changePassword(account, "BlueMoon123", "NewMoon123", "NewMoon123");
             assertNotNull(auth.login(email, "NewMoon123"));
-            accounts.resetPassword(phone, "Recovered123", "Recovered123");
-            assertNotNull(auth.login(email, "Recovered123"));
+            assertThrows(IllegalArgumentException.class, () -> accounts.resetPassword(admin, account.id(),
+                    "wrong-password", "Recovered123", "Recovered123"));
+            assertNotNull(auth.login(email, "NewMoon123"));
             accounts.create(admin, residentUsername, "Người dùng kiểm tra", Role.RESIDENT,
                     repository.listApartments().getFirst().id(), residentEmail, residentPhone,
                     "Resident123", "Resident123");
@@ -625,6 +728,9 @@ class MySqlBillingFlowTest {
             for (int attempt = 0; attempt < 4; attempt++) assertNull(auth.login(username, "wrong-password"));
             assertThrows(AccountLockedException.class, () -> auth.login(username, "wrong-password"));
             assertThrows(AccountLockedException.class, () -> auth.login(username, "NewMoon123"));
+            accounts.resetPassword(admin, account.id(), adminPassword, "Recovered123", "Recovered123");
+            assertNull(auth.login(email, "NewMoon123"));
+            assertEquals(account.id(), auth.login(phone, "Recovered123").id());
         } finally {
             try (Connection connection = database.openConnection();
                  PreparedStatement delete = connection.prepareStatement("DELETE FROM app_users WHERE username IN (?, ?)")) {
@@ -661,6 +767,11 @@ class MySqlBillingFlowTest {
                     "DELETE c FROM contributions c JOIN fee_types f ON f.id = c.fee_type_id WHERE f.code = ?")) {
                 deleteContributions.setString(1, code);
                 deleteContributions.executeUpdate();
+            }
+            try (PreparedStatement deleteCampaign = connection.prepareStatement(
+                    "DELETE c FROM contribution_campaigns c JOIN fee_types f ON f.id = c.fee_type_id WHERE f.code = ?")) {
+                deleteCampaign.setString(1, code);
+                deleteCampaign.executeUpdate();
             }
             try (PreparedStatement deleteFee = connection.prepareStatement(
                     "DELETE FROM fee_types WHERE code = ? AND id NOT IN (SELECT fee_type_id FROM charges)")) {

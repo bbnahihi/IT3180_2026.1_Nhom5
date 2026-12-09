@@ -106,17 +106,17 @@ WHERE a.active = TRUE
         AND existing.relationship = d.relationship
   );
 
--- Mandatory Sprint 1 fees plus inactive extension fees.
+-- Sprint 2 fees are active; sanitation stays an inactive extension. Utility fees need no rate.
 INSERT INTO fee_types (code, name, required, calculation_basis, active)
 VALUES
     ('SERVICE',              'Phí dịch vụ',          TRUE,  'PER_M2',           TRUE),
     ('MANAGEMENT',           'Phí quản lý',          TRUE,  'PER_M2',           TRUE),
     ('SANITATION',           'Phí vệ sinh',          TRUE,  'PER_M2',           FALSE),
-    ('MOTORCYCLE_PARKING',   'Phí gửi xe máy',       TRUE,  'PER_MOTORCYCLE',   FALSE),
-    ('CAR_PARKING',          'Phí gửi ô tô',         TRUE,  'PER_CAR',          FALSE),
-    ('UTILITY_ELECTRICITY',  'Tiền điện',            TRUE,  'EXTERNAL_BILL',    FALSE),
-    ('UTILITY_WATER',        'Tiền nước',            TRUE,  'EXTERNAL_BILL',    FALSE),
-    ('UTILITY_INTERNET',     'Tiền internet',        TRUE,  'EXTERNAL_BILL',    FALSE),
+    ('MOTORCYCLE_PARKING',   'Phí gửi xe máy',       TRUE,  'PER_MOTORCYCLE',   TRUE),
+    ('CAR_PARKING',          'Phí gửi ô tô',         TRUE,  'PER_CAR',          TRUE),
+    ('UTILITY_ELECTRICITY',  'Tiền điện',            FALSE, 'EXTERNAL_BILL',    TRUE),
+    ('UTILITY_WATER',        'Tiền nước',            FALSE, 'EXTERNAL_BILL',    TRUE),
+    ('UTILITY_INTERNET',     'Tiền internet',        FALSE, 'EXTERNAL_BILL',    TRUE),
     ('COMMUNITY_FUND',       'Quỹ vì cộng đồng',     FALSE, 'VOLUNTARY',        TRUE)
 ON DUPLICATE KEY UPDATE
     name = VALUES(name),
@@ -139,16 +139,17 @@ WHERE NOT EXISTS (
     SELECT 1 FROM fee_rates r WHERE r.fee_type_id = f.id AND r.effective_from = x.effective_from
 );
 
--- A current period with mandatory service and management charges only.
+-- Keep the published 11/2026 demo at its original service and management amounts.
+-- Parking and utility charges are demonstrated by publishing 12/2026 in the app.
 INSERT INTO billing_periods (period_year, period_month, issue_date, due_date, created_by)
 SELECT 2026, 11, '2026-11-01', '2026-11-15', id
 FROM app_users WHERE username = 'admin'
 ON DUPLICATE KEY UPDATE issue_date = VALUES(issue_date), due_date = VALUES(due_date);
 
 INSERT INTO charges
-    (billing_period_id, apartment_id, fee_type_id, calculation_basis_snapshot,
-     quantity_snapshot, unit_price_snapshot, amount)
-SELECT p.id, a.id, f.id, 'PER_M2', a.area_m2, r.unit_price,
+    (billing_period_id, apartment_id, fee_type_id, apartment_code_snapshot, household_name_snapshot,
+     calculation_basis_snapshot, quantity_snapshot, unit_price_snapshot, amount)
+SELECT p.id, a.id, f.id, a.code, a.household_name, 'PER_M2', a.area_m2, r.unit_price,
        ROUND(a.area_m2 * r.unit_price)
 FROM billing_periods p
 JOIN apartments a ON a.active = TRUE
@@ -271,39 +272,40 @@ FROM fee_types f JOIN apartments a ON a.code = 'B703' JOIN app_users u ON u.user
 WHERE f.code = 'COMMUNITY_FUND'
   AND NOT EXISTS (SELECT 1 FROM contributions c WHERE c.reference = 'BM-SEED-FUND-B703');
 
--- Vehicles include both types and one historical inactive registration.
+-- Vehicles are stored in the same normalized plate form that VehicleService accepts and compares.
 INSERT INTO vehicles (apartment_id, vehicle_type, license_plate, active, registered_by)
-SELECT a.id, 'MOTORCYCLE', '29A1-123.45', TRUE, u.id FROM apartments a JOIN app_users u ON u.username = 'admin'
-WHERE a.code = 'A101' AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.license_plate = '29A1-123.45');
+SELECT a.id, 'MOTORCYCLE', '29A-12345', TRUE, u.id FROM apartments a JOIN app_users u ON u.username = 'admin'
+WHERE a.code = 'A101' AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.license_plate = '29A-12345');
 INSERT INTO vehicles (apartment_id, vehicle_type, license_plate, active, registered_by)
-SELECT a.id, 'CAR', '30K-456.78', TRUE, u.id FROM apartments a JOIN app_users u ON u.username = 'admin'
-WHERE a.code = 'A305' AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.license_plate = '30K-456.78');
+SELECT a.id, 'CAR', '30K-45678', TRUE, u.id FROM apartments a JOIN app_users u ON u.username = 'admin'
+WHERE a.code = 'A305' AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.license_plate = '30K-45678');
 INSERT INTO vehicles (apartment_id, vehicle_type, license_plate, active, registered_by)
-SELECT a.id, 'MOTORCYCLE', '36B2-789.01', TRUE, u.id FROM apartments a JOIN app_users u ON u.username = 'admin'
-WHERE a.code = 'A407' AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.license_plate = '36B2-789.01');
+SELECT a.id, 'MOTORCYCLE', '36B-78901', TRUE, u.id FROM apartments a JOIN app_users u ON u.username = 'admin'
+WHERE a.code = 'A407' AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.license_plate = '36B-78901');
 INSERT INTO vehicles (apartment_id, vehicle_type, license_plate, active, registered_by)
-SELECT a.id, 'CAR', '51H-222.33', TRUE, u.id FROM apartments a JOIN app_users u ON u.username = 'admin'
-WHERE a.code = 'B809' AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.license_plate = '51H-222.33');
+SELECT a.id, 'CAR', '51H-22233', TRUE, u.id FROM apartments a JOIN app_users u ON u.username = 'admin'
+WHERE a.code = 'B809' AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.license_plate = '51H-22233');
 INSERT INTO vehicles (apartment_id, vehicle_type, license_plate, active, registered_by)
-SELECT a.id, 'MOTORCYCLE', '29C1-999.88', FALSE, u.id FROM apartments a JOIN app_users u ON u.username = 'admin'
-WHERE a.code = 'C1002' AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.license_plate = '29C1-999.88');
+SELECT a.id, 'MOTORCYCLE', '29C-99988', FALSE, u.id FROM apartments a JOIN app_users u ON u.username = 'admin'
+WHERE a.code = 'C1002' AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.license_plate = '29C-99988');
 
--- Utility bills are inputs for later billing; they do not alter Sprint 1 mandatory charges.
+-- Utility bills for 12/2026 become EXTERNAL_BILL charges only when that period is issued.
 INSERT INTO utility_bills
     (period_year, period_month, apartment_id, utility_type, amount, provider, reference, recorded_by)
-SELECT 2026, 11, a.id, x.utility_type, x.amount, x.provider, x.reference, u.id
+SELECT 2026, 12, a.id, x.utility_type, x.amount, x.provider, x.reference, u.id
 FROM apartments a JOIN app_users u ON u.username = 'le.thu.ngan'
-JOIN (SELECT 'A101' AS code, 'ELECTRICITY' AS utility_type, 356000 AS amount, 'EVN Hanoi' AS provider, 'EVN-2611-A101' AS reference
-      UNION ALL SELECT 'A101', 'WATER', 182000, 'BlueMoon Water', 'WATER-2611-A101'
-      UNION ALL SELECT 'A204', 'ELECTRICITY', 428000, 'EVN Hanoi', 'EVN-2611-A204'
-      UNION ALL SELECT 'A204', 'INTERNET', 220000, 'VNPT', 'NET-2611-A204'
-      UNION ALL SELECT 'A612', 'WATER', 315000, 'BlueMoon Water', 'WATER-2611-A612'
-      UNION ALL SELECT 'B809', 'ELECTRICITY', 690000, 'EVN Hanoi', 'EVN-2611-B809'
-      UNION ALL SELECT 'B809', 'INTERNET', 260000, 'FPT Telecom', 'NET-2611-B809'
-      UNION ALL SELECT 'C1002', 'WATER', 146000, 'BlueMoon Water', 'WATER-2611-C1002') x ON x.code = a.code
-WHERE NOT EXISTS (
+JOIN (SELECT 'A101' AS code, 'ELECTRICITY' AS utility_type, 356000 AS amount, 'EVN Hanoi' AS provider, 'EVN-2612-A101' AS reference
+      UNION ALL SELECT 'A101', 'WATER', 182000, 'BlueMoon Water', 'WATER-2612-A101'
+      UNION ALL SELECT 'A204', 'ELECTRICITY', 428000, 'EVN Hanoi', 'EVN-2612-A204'
+      UNION ALL SELECT 'A204', 'INTERNET', 220000, 'VNPT', 'NET-2612-A204'
+      UNION ALL SELECT 'A612', 'WATER', 315000, 'BlueMoon Water', 'WATER-2612-A612'
+      UNION ALL SELECT 'B809', 'ELECTRICITY', 690000, 'EVN Hanoi', 'EVN-2612-B809'
+      UNION ALL SELECT 'B809', 'INTERNET', 260000, 'FPT Telecom', 'NET-2612-B809'
+      UNION ALL SELECT 'C1002', 'WATER', 146000, 'BlueMoon Water', 'WATER-2612-C1002') x ON x.code = a.code
+WHERE NOT EXISTS (SELECT 1 FROM billing_periods p WHERE p.period_year = 2026 AND p.period_month = 12)
+  AND NOT EXISTS (
     SELECT 1 FROM utility_bills b
-    WHERE b.period_year = 2026 AND b.period_month = 11 AND b.apartment_id = a.id AND b.utility_type = x.utility_type
+    WHERE b.period_year = 2026 AND b.period_month = 12 AND b.apartment_id = a.id AND b.utility_type = x.utility_type
 );
 
 -- Residence changes show permanent, temporary residence and temporary absence.

@@ -10,8 +10,8 @@ Quy tắc tính phí chi tiết nằm trong [hướng dẫn nghiệp vụ](../gu
 
 | Vai trò | Việc chính |
 |---|---|
-| Ban quản trị (`ADMIN`) | Quản lý hồ sơ, khoản thu, kỳ thu, tiện ích, phương tiện, yêu cầu cư dân, đóng góp và tài khoản. |
-| Kế toán (`ACCOUNTANT`) | Tra cứu bảng kê và công nợ, ghi nhận thanh toán, xem lịch sử thu, ghi nhận đóng góp. |
+| Ban quản trị (`ADMIN`) | Quản lý hồ sơ, danh mục khoản thu, phương tiện, yêu cầu cư dân và tài khoản. |
+| Kế toán (`ACCOUNTANT`) | Quản lý danh mục khoản thu và hóa đơn tiện ích, phát hành kỳ thu, tra cứu bảng kê và công nợ, ghi nhận thanh toán và đóng góp, xem lịch sử thu. |
 | Cư dân (`RESIDENT`) | Xem thông tin căn hộ và cư dân trong hộ, theo dõi khoản phải thu và lịch sử, gửi yêu cầu cho ban quản trị. |
 
 Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục trên giao diện không thay được việc kiểm tra quyền.
@@ -22,6 +22,9 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 
 - Đăng nhập bằng email hoặc số điện thoại đã đăng ký; tạo tài khoản quản trị đầu tiên khi hệ thống chưa có tài khoản.
 - Phân quyền theo ba vai trò trên, cho người dùng tự đổi mật khẩu và khóa đăng nhập tạm thời sau nhiều lần nhập sai.
+- Quản trị viên có thể khóa, mở khóa và đổi vai trò tài khoản khác sau khi nhập lại mật khẩu. Vai trò cư dân cần liên kết với căn hộ đang hoạt động.
+- Quản trị viên xác minh danh tính người yêu cầu và xác nhận lại mật khẩu quản trị trước khi cấp lại mật khẩu cho tài khoản khác đang hoạt động. Cư dân đã xác minh có thể đặt lại mật khẩu bằng CCCD/CMND, số điện thoại và mã OTP qua SMS khi dịch vụ khôi phục được cấu hình.
+- Khóa thủ công, đổi vai trò và cấp lại mật khẩu thu hồi phiên cũ. Quản trị viên xem được thời điểm và người thực hiện mỗi lần cấp lại mật khẩu thành công.
 - Cư dân chỉ xem được thông tin thuộc căn hộ của mình.
 
 ### Hồ sơ chung cư
@@ -32,9 +35,9 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 
 ### Khoản thu và kỳ thu
 
-- Ban quản trị tạo khoản thu, bật/tắt khoản thu và đặt đơn giá theo ngày hiệu lực.
+- Ban quản trị và kế toán tạo khoản thu, bật/tắt khoản thu và đặt đơn giá theo ngày hiệu lực.
 - Hệ thống tính được theo diện tích, nhân khẩu, phương tiện, mức cố định hoặc hóa đơn tiện ích.
-- Phát hành kỳ tháng thì hệ thống tạo bảng kê cho các căn hộ và khoản thu đủ điều kiện. Mỗi tháng chỉ có một kỳ.
+- Khi kế toán phát hành kỳ tháng, hệ thống tạo bảng kê cho các căn hộ và khoản thu đủ điều kiện. Mỗi tháng chỉ có một kỳ.
 - Bảng kê lưu cách tính, số lượng, đơn giá và số tiền tại lúc phát hành. Sửa hồ sơ sau đó không tính lại kỳ đã phát hành.
 
 ### Thanh toán và đối soát
@@ -46,7 +49,7 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 
 ### Tiện ích, đóng góp và yêu cầu cư dân
 
-- Ban quản trị nhập hóa đơn điện, nước hoặc internet trước khi phát hành kỳ.
+- Kế toán nhập hóa đơn điện, nước hoặc internet trước khi phát hành kỳ.
 - Đóng góp tự nguyện ghi nhận riêng, không cộng vào công nợ bắt buộc.
 - Cư dân gửi yêu cầu; ban quản trị phân loại, cập nhật trạng thái và ghi chú xử lý.
 
@@ -55,7 +58,7 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 - Đơn giá của kỳ chọn theo ngày đầu tháng: lấy mức giá gần nhất có hiệu lực vào ngày đó.
 - Tiền làm tròn đến đồng theo quy tắc `HALF_UP`.
 - Phát hành kỳ và ghi nhận thanh toán phải xong cả hoặc không ghi gì.
-- Bản hiện tại chưa chụp đầy đủ thông tin căn hộ lên chứng từ cũ; xem điểm R-04 trong hướng dẫn nghiệp vụ.
+- Bảng kê và lịch sử thu dùng mã căn và tên hộ tại thời điểm phát hành khoản thu. Chứng từ đã phát hành trước khi lưu hai trường này dùng dữ liệu hồ sơ hiện tại.
 
 ## Yêu cầu chất lượng
 
@@ -74,7 +77,5 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 
 ## Những việc bản hiện tại chưa làm
 
-- Không gửi mã xác minh qua email hay SMS khi đặt lại mật khẩu.
 - Biến động cư trú chưa dùng trong phép tính số nhân khẩu.
-- Quản trị viên chưa có thao tác chủ động khóa tài khoản hay đổi vai trò sau khi tạo.
 - Đây là bản desktop phục vụ đồ án và demo; cấu hình mẫu trong repo không dành cho dữ liệu thật.

@@ -1,8 +1,8 @@
 # BlueMoon
 
-Ứng dụng desktop quản lý căn hộ, cư dân và thu phí chung cư cho ban quản trị và kế toán.
+Ứng dụng desktop cho ban quản trị và kế toán quản lý chung cư, thu phí và theo dõi công nợ. Cư dân có thể xem hồ sơ hộ, tra cứu các khoản phải nộp, báo chuyển khoản và gửi yêu cầu hỗ trợ.
 
-![Tổng quan BlueMoon trên database mới](docs/images/tong-quan.png)
+![Bảng điều khiển Ban quản trị BlueMoon với dữ liệu minh họa](docs/images/tong-quan.png)
 
 ## Chức năng
 
@@ -40,7 +40,40 @@ Khi tạo volume mới, Docker nạp cấu trúc bảng từ `src/main/resources
 | Kế toán | `ngan@bluemoon.vn` | `0901000002` | `accountant123` |
 | Cư dân | `minhan@gmail.com` | `0901000003` | `resident123` |
 
-Màn hình đăng nhập nhận email hoặc số điện thoại. Tên tài khoản nội bộ `admin` được giữ cho Ban quản trị; tài khoản kế toán và cư dân dùng username gắn với tên người, nhưng người dùng thông thường không cần nhập username. Người dùng có thể chọn **Quên mật khẩu?** ở màn hình đăng nhập để đặt mật khẩu mới bằng email hoặc số điện thoại đã đăng ký; khi đã vào ứng dụng, thao tác **Đổi mật khẩu** yêu cầu mật khẩu hiện tại. Bản desktop không gửi OTP qua email hoặc SMS, nên bước xác minh dựa trên thông tin liên hệ lưu trong hệ thống.
+Màn hình đăng nhập nhận email hoặc số điện thoại. Tên tài khoản nội bộ `admin` được giữ cho Ban quản trị. Cư dân đã được xác minh số điện thoại có thể chọn **Lấy lại mật khẩu**, nhập CCCD/CMND và số điện thoại, rồi nhập mã OTP để đặt lại mật khẩu. Nếu cần hỗ trợ trực tiếp, quản trị viên mở **Tài khoản & phân quyền → Thao tác → Cấp lại mật khẩu**, xác minh danh tính và nhập lại mật khẩu quản trị.
+
+## Khôi phục mật khẩu trong bản demo
+
+Chạy JavaFX với chế độ OTP demo trên cơ sở dữ liệu thử nghiệm.
+
+```powershell
+$env:BLUEMOON_DESKTOP_DEMO_OTP = 'true'
+.\mvnw.cmd javafx:run
+```
+
+Quản trị viên dùng **Tài khoản & phân quyền → Thao tác → Xác minh số nhận OTP** để đối chiếu hồ sơ và số điện thoại của tài khoản cư dân. Sau đó, cư dân có thể tự đặt lại mật khẩu bằng mã `111111`. Mã có hiệu lực trong 5 phút và dùng một lần. Toàn bộ luồng chạy trong ứng dụng và không gửi SMS. Chỉ bật biến này với dữ liệu thử nghiệm.
+
+## Bật khôi phục mật khẩu qua SMS
+
+Mở **Tài khoản & phân quyền → Thao tác → Xác minh số nhận OTP** ở dòng tài khoản cư dân. Đối chiếu giấy tờ và xác nhận cư dân sở hữu số điện thoại hiển thị. Tài khoản và hồ sơ cư dân phải thuộc cùng căn hộ.
+
+Trên máy chủ, đặt `BLUEMOON_DB_URL`, `BLUEMOON_DB_USER` và `BLUEMOON_DB_PASSWORD` của cùng database, cùng các biến `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` và `BLUEMOON_RECOVERY_HMAC_KEY`. Khóa HMAC cần là ít nhất 32 byte ngẫu nhiên được mã hóa Base64. Chạy dịch vụ bằng JDK 25:
+
+```powershell
+.\mvnw.cmd '-Dbluemoon.mainClass=com.bluemoon.recovery.RecoveryServer' javafx:run
+```
+
+Dịch vụ nghe trên `127.0.0.1:8091`. Có thể đổi cổng qua `BLUEMOON_RECOVERY_PORT`. Khi máy cư dân kết nối từ xa, cấu hình reverse proxy HTTPS chuyển hai tuyến `POST /request` và `POST /complete` tới dịch vụ, giới hạn body ở 4 KB và đặt timeout đọc yêu cầu. Tránh ghi body chứa CCCD, OTP và mật khẩu vào log. Đặt `BLUEMOON_RECOVERY_URL` trên máy cư dân thành URL HTTPS của proxy, gồm tiền tố tuyến nếu có. Khi kiểm thử cùng máy, có thể dùng `http://127.0.0.1:8091`. Cấu hình Twilio và khóa HMAC chỉ đặt trên máy chủ.
+
+OTP có hiệu lực 5 phút, dùng một lần và bị khóa sau 5 lần nhập sai. Sau 5 phút có thể chọn **Yêu cầu mã mới**. Màn hình **Lấy lại mật khẩu** luôn có ô nhập CCCD/CMND và số điện thoại. Nếu bỏ trống `BLUEMOON_RECOVERY_URL`, ứng dụng thử kết nối `http://127.0.0.1:8091` và báo lỗi ngay trên biểu mẫu nếu dịch vụ chưa chạy. Chạy `MySqlRecoveryTest` để kiểm tra luồng bằng số tổng hợp và bộ gửi SMS giả lập.
+
+## Mô phỏng email thông báo kỳ thu
+
+Trong **Thu phí → Thông báo thu phí**, quản trị viên và kế toán có thể chọn **Mô phỏng email** khi gửi thông báo kỳ thu. BlueMoon gửi thông báo trong ứng dụng và ghi địa chỉ người nhận cùng trạng thái **Gửi giả lập** vào **Lịch sử email**. Luồng này không cần SMTP.
+
+## Xem báo cáo thu - chi trên điện thoại
+
+Quản trị viên và kế toán có thể mở trang báo cáo BlueMoon trên trình duyệt điện thoại, chọn tháng và xem biểu đồ thu - chi cùng tỷ lệ thu hồi công nợ. Cư dân dùng cùng địa chỉ để tải sao kê phí cả năm của hộ mình khi máy chủ đã cấu hình ký số. Trang dùng cùng dữ liệu và tài khoản với BlueMoon desktop. Xem [cấu hình HTTPS](docs/operations/SETUP_AND_OPERATIONS.md#báo-cáo-thu--chi-trên-điện-thoại) và [cấu hình ký số](docs/operations/SETUP_AND_OPERATIONS.md#ký-số-báo-cáo-pdf-năm).
 
 ## Khởi tạo lại dữ liệu
 
@@ -64,6 +97,14 @@ $env:BLUEMOON_DB_PASSWORD = 'mat-khau-cua-ban'
 ```
 
 Để dùng MySQL riêng, tạo database và cấp quyền cho user trước, sau đó đặt các biến trên trong cùng cửa sổ PowerShell chạy ứng dụng. Thay biến kết nối không đổi mật khẩu của MySQL trong Docker.
+
+### VietQR chuyển khoản tiện ích
+
+Đặt `BLUEMOON_BANK_NAME`, `BLUEMOON_BANK_HOLDER`, `BLUEMOON_BANK_ACCOUNT` và `BLUEMOON_BANK_BIN` trong môi trường chạy ứng dụng. Dùng tài khoản nhận tiền của ban quản trị và BIN sáu chữ số do ngân hàng công bố. BlueMoon tạo QR trên máy và điền mã khoản thu `BM` kèm ID để đối chiếu. Khi chưa cấu hình đủ, cư dân vẫn có thể báo một giao dịch đã chuyển qua ngân hàng.
+
+Kế toán có thể nhập giao dịch tiền vào và xử lý giao dịch chưa tự khớp tại **Công nợ & thu tiền → Sao kê ngân hàng**. Xem [định dạng CSV và cách kiểm tra kết quả](docs/user-guide/USER_GUIDE.md#nhập-và-đối-chiếu-sao-kê).
+
+Quản trị viên và kế toán có thể gửi thông báo kỳ thu, nhắc nợ quá hạn và đặt lịch gửi trong BlueMoon. Cư dân bấm biểu tượng chuông để xem thông báo của căn mình và mở **Lịch sử nộp tiền** để tải PDF hoặc in biên lai. Xem [hướng dẫn sử dụng](docs/user-guide/USER_GUIDE.md#thông-báo-thu-phí-và-nhắc-nợ).
 
 ## Kiểm tra và tài liệu
 
@@ -90,4 +131,4 @@ Các tài liệu hay dùng:
 
 Chi tiết từng file nằm trong [mục lục tài liệu](docs/README.md).
 
-Các điểm còn mở gồm thông tin hộ trên chứng từ cũ (R-04), đồng bộ tên chủ hộ (R-05) và độ trễ khi truy cập MySQL (R-06). Chống gửi trùng (R-02) dựa vào mã giao dịch; thử lại thì giữ nguyên mã. Chi tiết tại [đối chiếu yêu cầu](docs/qa/SPRINT1_COVERAGE_REVIEW.md).
+Chứng từ mới dùng mã căn và tên người liên hệ đã lưu lúc phát hành (R-04, R-05). Chứng từ cũ thiếu dữ liệu này dùng hồ sơ hiện tại. Độ trễ khi truy cập MySQL vẫn là mục theo dõi R-06. Chống gửi trùng (R-02) dựa vào mã giao dịch ngân hàng. Chi tiết tại [đối chiếu yêu cầu](docs/qa/SPRINT1_COVERAGE_REVIEW.md).

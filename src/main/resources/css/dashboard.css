@@ -1,0 +1,67 @@
+/* Dashboard only — loaded by DashboardView. Values come from bluemoon.css tokens. */
+
+.bm-dashboard { -fx-background-color: transparent; -fx-spacing: 0; }
+.bm-dashboard .dashboard-scroll { -fx-background-color: transparent; -fx-padding: 0; }
+.bm-dashboard .dashboard-scroll > .viewport { -fx-background-color: transparent; }
+.bm-dashboard .bm-pagehead { -fx-padding: 2 0 4 0; -fx-spacing: 16; }
+.bm-dashboard .bm-display { -fx-font-size: 26px; }
+.bm-dashboard .bm-card { -fx-padding: 16; -fx-spacing: 10; }
+.bm-dashboard .bm-kpi { -fx-padding: 12 16; -fx-spacing: 6; }
+.bm-dashboard .bm-kpi-value { -fx-font-size: 26px; }
+.bm-dashboard .bm-kpi .bm-caption { -fx-min-height: 20; }
+.bm-dashboard .dashboard-panel { -fx-padding: 14 16; -fx-spacing: 8; }
+.bm-dashboard .bm-feed-row { -fx-padding: 6 0 6 0; }
+.bm-dashboard .bm-feed-row.dashboard-last-row { -fx-border-color: transparent; }
+.bm-dashboard .bm-bill { -fx-padding: 16; -fx-spacing: 6; }
+.bm-dashboard .bm-bill .bm-bill-amount { -fx-font-size: 36px; }
+.bm-dashboard .bm-bill .bm-alert { -fx-padding: 10 12 10 12; }
+.bm-dashboard .bm-alert-text { -fx-font-size: 12px; }
+
+.bm-dashboard .dashboard-toolbar { -fx-spacing: 8; -fx-alignment: center-left; }
+.bm-dashboard .dashboard-toolbar .bm-h3 { -fx-font-family: "Be Vietnam Pro SemiBold"; }
+.bm-dashboard .dashboard-debt-search { -fx-pref-width: 148; -fx-min-width: 104; -fx-pref-height: 32; }
+.bm-dashboard .dashboard-debt-search:focused {
+    -fx-background-color: -bm-blue-100, -bm-blue-600, -bm-surface;
+    -fx-background-insets: -3, 0, 1; -fx-background-radius: 13, 10, 9;
+}
+.bm-dashboard .dashboard-table.bm-table-embedded {
+    -fx-background-color: transparent; -fx-background-radius: 0; -fx-padding: 0;
+}
+.bm-dashboard .dashboard-table.bm-table-embedded:focused {
+    -fx-background-color: -bm-blue-600, -bm-surface;
+    -fx-background-insets: -2, 0;
+    -fx-background-radius: 4, 0;
+}
+.bm-dashboard .bm-link:focused, .bm-dashboard .bm-page:focused {
+    -fx-border-color: -bm-blue-600; -fx-border-insets: -2; -fx-border-radius: 4;
+}
+.bm-dashboard .dashboard-table .column-header-background {
+    -fx-background-color: -bm-border, -bm-surface-sunken; -fx-background-insets: 0, 0 0 1 0;
+}
+.bm-dashboard .dashboard-table .column-header { -fx-pref-height: 34; }
+.bm-dashboard .dashboard-table .table-row-cell { -fx-cell-size: 44; }
+.bm-dashboard .dashboard-table .table-cell { -fx-padding: 0 10 0 10; }
+.bm-dashboard .dashboard-table .table-row-cell:empty { -fx-background-color: transparent; }
+.bm-dashboard .dashboard-table .placeholder { -fx-padding: 0; }
+
+.bm-dashboard .dashboard-bill-details .bm-empty { -fx-padding: 18 16; }
+.bm-dashboard .dashboard-total {
+    -fx-padding: 10 0 0 0; -fx-border-color: -bm-border transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+.bm-dashboard .dashboard-resident-profile { -fx-font-size: 13px; }
+
+/* Quiet period selector: matches the period chip rather than a form field. */
+.bm-dashboard .combo-box-base.dashboard-period {
+    -fx-background-color: -bm-border, -bm-surface; -fx-background-insets: 0, 1;
+    -fx-background-radius: 999; -fx-pref-height: 30; -fx-min-height: 30;
+    -fx-padding: 0 4 0 10;
+}
+.bm-dashboard .combo-box-base.dashboard-period:focused {
+    -fx-background-color: -bm-blue-100, -bm-blue-600, -bm-surface;
+    -fx-background-insets: -3, 0, 1;
+}
+.bm-dashboard .combo-box-base.dashboard-period > .list-cell {
+    -fx-font-family: "Be Vietnam Pro SemiBold"; -fx-font-size: 13px; -fx-text-fill: -bm-ink;
+}
+.bm-dashboard .combo-box-base.dashboard-period > .arrow-button { -fx-padding: 0 6 0 4; }

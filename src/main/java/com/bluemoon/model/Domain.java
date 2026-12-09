@@ -18,21 +18,36 @@ public final class Domain {
     public enum Gender { MALE, FEMALE }
     public enum HouseholdRelationship { HEAD, WIFE, HUSBAND, CHILD, PARENT, TENANT, OTHER }
     public enum PaymentMethod { CASH, BANK_TRANSFER }
-    public enum ChargeStatus { UNPAID, PARTIALLY_PAID, PAID }
+    public enum ChargeStatus { NO_CHARGE, UNPAID, PARTIALLY_PAID, PAID }
 
     public record AppUser(long id, String username, String displayName, Role role, Long apartmentId,
-                          String email, String phone) {
+                          String email, String phone, AccountSession session) {
         public AppUser(long id, String username, String displayName, Role role) {
-            this(id, username, displayName, role, null, null, null);
+            this(id, username, displayName, role, null, null, null, null);
         }
 
         public AppUser(long id, String username, String displayName, Role role, Long apartmentId) {
-            this(id, username, displayName, role, apartmentId, null, null);
+            this(id, username, displayName, role, apartmentId, null, null, null);
         }
     }
 
+    public record AccountSession(long version, SessionValidator validator) {}
+
+    @FunctionalInterface
+    public interface SessionValidator {
+        boolean isCurrent(AppUser user) throws java.sql.SQLException;
+    }
+
+    public record PasswordResetEvent(LocalDateTime resetAt, String administrator) {}
+
     public record UserAccount(long id, String username, String displayName, Role role,
-                              boolean active, boolean loginLocked, String email, String phone) {
+                              boolean active, boolean loginLocked, String email, String phone,
+                              boolean recoveryVerified) {
+        public UserAccount(long id, String username, String displayName, Role role,
+                           boolean active, boolean loginLocked, String email, String phone) {
+            this(id, username, displayName, role, active, loginLocked, email, phone, false);
+        }
+
         public UserAccount(long id, String username, String displayName, Role role,
                            boolean active, boolean loginLocked) {
             this(id, username, displayName, role, active, loginLocked, null, null);
@@ -43,7 +58,12 @@ public final class Domain {
 
     public record Apartment(Long id, String code, String householdCode, BigDecimal areaM2,
                             String householdName, String contactPhone, LocalDate moveInDate,
-                            OccupancyStatus occupancyStatus, boolean active) {
+                            OccupancyStatus occupancyStatus, boolean active, LocalDate householdMoveInDate) {
+        public Apartment(Long id, String code, String householdCode, BigDecimal areaM2, String householdName,
+                         String contactPhone, LocalDate moveInDate, OccupancyStatus occupancyStatus, boolean active) {
+            this(id, code, householdCode, areaM2, householdName, contactPhone, moveInDate, occupancyStatus, active, null);
+        }
+
         public int floor() {
             if (code == null || !code.matches("[A-Z][0-9]{3,4}")) return 0;
             String digits = code.substring(1);
@@ -53,9 +73,14 @@ public final class Domain {
 
     public record Resident(Long id, long apartmentId, String fullName, LocalDate dateOfBirth,
                            Gender gender, String nationalId, HouseholdRelationship relationship,
-                           LocalDate moveInDate) {}
+                           LocalDate moveInDate, LocalDate moveOutDate) {
+        public Resident(Long id, long apartmentId, String fullName, LocalDate dateOfBirth,
+                        Gender gender, String nationalId, HouseholdRelationship relationship, LocalDate moveInDate) {
+            this(id, apartmentId, fullName, dateOfBirth, gender, nationalId, relationship, moveInDate, null);
+        }
+    }
 
-    public record ResidentDirectoryEntry(Apartment apartment, Resident resident) {}
+    public record ResidentDirectoryEntry(Apartment apartment, Resident resident, ResidenceStatus residenceStatus) {}
 
     public record ResidenceChange(long id, long residentId, String residentName, String apartmentCode,
                                   ResidenceStatus status, LocalDate startDate, LocalDate endDate,
@@ -91,11 +116,11 @@ public final class Domain {
         }
     }
 
-    public record ChargeSummary(long id, long periodId, String apartmentCode, String householdName,
+    public record ChargeSummary(long id, long periodId, long apartmentId, String apartmentCode, String householdName,
                                 String feeName, String period, CalculationBasis basis,
                                 BigDecimal quantity, BigDecimal unitPrice, BigDecimal amount,
                                 BigDecimal paid, BigDecimal balance, ChargeStatus status,
-                                LocalDate dueDate) {}
+                                LocalDate dueDate, LocalDate prorationDate) {}
 
     public record PaymentRecord(long id, String apartmentCode, String householdName,
                                 String feeName, String period, LocalDateTime paidAt,
@@ -105,6 +130,9 @@ public final class Domain {
 
     public record PaymentReceipt(BigDecimal received, BigDecimal applied, BigDecimal credit) {}
 
+    public record PaymentApplication(long receiptId, String reference, PaymentMethod method, LocalDateTime appliedAt,
+                                     BigDecimal appliedAmount, boolean fromCredit) {}
+
     public record ContributionRecord(long id, String apartmentCode, String householdName,
                                     String feeName, LocalDate receivedOn, BigDecimal amount,
                                     PaymentMethod method, String reference, String note,
@@ -113,10 +141,21 @@ public final class Domain {
     public record Contribution(long feeTypeId, long apartmentId, BigDecimal amount,
                                LocalDate receivedOn, PaymentMethod method, String reference, String note) {}
 
+    public record ContributionFund(long feeTypeId, String code, String name, boolean active,
+                                   LocalDate startDate, LocalDate endDate) {
+        public boolean legacy() {
+            return startDate == null;
+        }
+    }
+
     public record HouseholdDebt(String apartmentCode, String householdName, int floor, BigDecimal areaM2,
                                 int residentCount, BigDecimal totalDue, BigDecimal paid, BigDecimal balance,
                                 BigDecimal creditBalance,
-                                ChargeStatus status, LocalDateTime lastPaidAt) {}
+                                ChargeStatus status, LocalDateTime lastPaidAt, String period, LocalDate dueDate) {
+        public boolean isOverdue(LocalDate date, int months) {
+            return balance.signum() > 0 && dueDate.plusMonths(months).isBefore(date);
+        }
+    }
 
     public record DashboardSummary(String period, BigDecimal totalAmount, BigDecimal paidAmount,
                                    BigDecimal balance, int apartmentCount, int paidCharges,

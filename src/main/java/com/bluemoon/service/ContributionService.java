@@ -2,11 +2,8 @@ package com.bluemoon.service;
 
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.model.Domain.AppUser;
-import com.bluemoon.model.Domain.CalculationBasis;
 import com.bluemoon.model.Domain.Contribution;
 import com.bluemoon.model.Domain.ContributionRecord;
-import com.bluemoon.model.Domain.FeeType;
-import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.Role;
 
 import java.math.BigDecimal;
@@ -22,15 +19,18 @@ public final class ContributionService {
     }
 
     public List<ContributionRecord> list(AppUser user) throws SQLException {
+        return list(user, null);
+    }
+
+    public List<ContributionRecord> list(AppUser user, Long feeTypeId) throws SQLException {
         AccessRules.requireSignedIn(user);
-        String apartmentCode = residentApartmentCode(user);
-        return repository.listContributions().stream()
-                .filter(record -> apartmentCode == null || apartmentCode.equals(record.apartmentCode()))
-                .toList();
+        Long apartmentId = user.role() == Role.RESIDENT ? user.apartmentId() : null;
+        if (user.role() == Role.RESIDENT && apartmentId == null) return List.of();
+        return repository.listContributions(feeTypeId, apartmentId);
     }
 
     public void record(AppUser user, Contribution contribution) throws SQLException {
-        AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
         if (contribution == null || contribution.amount() == null || contribution.amount().signum() <= 0
                 || contribution.amount().stripTrailingZeros().scale() > 0) {
             throw new IllegalArgumentException("Số tiền đóng góp phải là số nguyên VND dương.");
@@ -45,24 +45,6 @@ public final class ContributionService {
         if (contribution.note() != null && contribution.note().length() > 500) {
             throw new IllegalArgumentException("Ghi chú tối đa 500 ký tự.");
         }
-        FeeType fee = repository.listFeeTypes().stream().filter(item -> item.id() == contribution.feeTypeId())
-                .findFirst().orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khoản đóng góp."));
-        if (fee.required() || !fee.active() || fee.basis() != CalculationBasis.VOLUNTARY) {
-            throw new IllegalArgumentException("Chọn khoản đóng góp đang áp dụng.");
-        }
-        if (repository.listApartments().stream().noneMatch(apartment -> apartment.id() == contribution.apartmentId()
-                && apartment.active())) {
-            throw new IllegalArgumentException("Chọn căn hộ đang hoạt động.");
-        }
         repository.recordContribution(contribution, user.id());
-    }
-
-    private String residentApartmentCode(AppUser user) throws SQLException {
-        if (user.role() != Role.RESIDENT) return null;
-        if (user.apartmentId() == null) return "";
-        return repository.listApartments().stream()
-                .filter(apartment -> apartment.id().equals(user.apartmentId()))
-                .map(apartment -> apartment.code())
-                .findFirst().orElse("");
     }
 }

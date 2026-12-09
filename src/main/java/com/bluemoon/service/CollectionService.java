@@ -1,14 +1,17 @@
 package com.bluemoon.service;
 
 import com.bluemoon.dao.AppRepository;
+import com.bluemoon.model.AnnualFeeEntry;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.ChargeSummary;
 import com.bluemoon.model.Domain.ChargeStatus;
 import com.bluemoon.model.Domain.HouseholdDebt;
+import com.bluemoon.model.Domain.PaymentApplication;
 import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.PaymentReceipt;
 import com.bluemoon.model.Domain.PaymentRecord;
 import com.bluemoon.model.Domain.Role;
+import com.bluemoon.model.PaymentCorrection;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
@@ -24,24 +27,36 @@ public final class CollectionService {
 
     public List<ChargeSummary> charges(AppUser user, Long periodId, String search) throws SQLException {
         AccessRules.requireSignedIn(user);
-        String apartmentCode = residentApartmentCode(user);
-        return repository.listCharges(periodId, search).stream()
-                .filter(charge -> apartmentCode == null || apartmentCode.equals(charge.apartmentCode()))
-                .toList();
+        if (user.role() != Role.RESIDENT) return repository.listCharges(periodId, search);
+        if (user.apartmentId() == null) return List.of();
+        return repository.listCharges(periodId, search, user.apartmentId());
+    }
+
+    public List<ChargeSummary> chargesForApartment(AppUser user, long periodId, long apartmentId) throws SQLException {
+        AccessRules.requireSignedIn(user);
+        if (user.role() == Role.RESIDENT && !Long.valueOf(apartmentId).equals(user.apartmentId())) return List.of();
+        return repository.listCharges(periodId, "", apartmentId);
     }
 
     public List<HouseholdDebt> debts(AppUser user, long periodId, Integer floorFrom, Integer floorTo,
                                      ChargeStatus status) throws SQLException {
+        return debts(user, periodId, floorFrom, floorTo, status, "");
+    }
+
+    public List<HouseholdDebt> debts(AppUser user, Long periodId, Integer floorFrom, Integer floorTo,
+                                     ChargeStatus status, String apartmentSearch) throws SQLException {
         AccessRules.requireSignedIn(user);
-        if (periodId <= 0) throw new IllegalArgumentException("Chọn kỳ thu cần xem.");
+        if (periodId != null && periodId <= 0) throw new IllegalArgumentException("Chọn kỳ thu cần xem.");
         if ((floorFrom != null && (floorFrom < 1 || floorFrom > 30))
                 || (floorTo != null && (floorTo < 1 || floorTo > 30))
                 || (floorFrom != null && floorTo != null && floorFrom > floorTo)) {
             throw new IllegalArgumentException("Khoảng tầng phải nằm trong tầng 1 đến 30 và có thứ tự hợp lệ.");
         }
-        String apartmentCode = residentApartmentCode(user);
-        return repository.listHouseholdDebts(periodId).stream()
-                .filter(debt -> apartmentCode == null || apartmentCode.equals(debt.apartmentCode()))
+        Long apartmentId = user.role() == Role.RESIDENT ? user.apartmentId() : null;
+        if (user.role() == Role.RESIDENT && apartmentId == null) return List.of();
+        String search = apartmentSearch == null ? "" : apartmentSearch.strip().toUpperCase(java.util.Locale.ROOT);
+        return repository.listHouseholdDebts(periodId, apartmentId).stream()
+                .filter(debt -> debt.apartmentCode().toUpperCase(java.util.Locale.ROOT).contains(search))
                 .filter(debt -> floorFrom == null || debt.floor() >= floorFrom)
                 .filter(debt -> floorTo == null || debt.floor() <= floorTo)
                 .filter(debt -> status == null || debt.status() == status)
@@ -51,6 +66,12 @@ public final class CollectionService {
     public PaymentReceipt recordPayment(AppUser user, long chargeId, BigDecimal amount, String payerName,
                                         LocalDate paidOn, PaymentMethod method, String reference, String note)
             throws SQLException {
+        return recordPayment(user, chargeId, amount, payerName, paidOn, method, reference, note, null);
+    }
+
+    public PaymentReceipt recordPayment(AppUser user, long chargeId, BigDecimal amount, String payerName,
+                                        LocalDate paidOn, PaymentMethod method, String reference, String note,
+                                        BigDecimal expectedBalance) throws SQLException {
         AccessRules.requireRole(user, Role.ACCOUNTANT);
         String payer = payerName == null ? "" : payerName.strip().replaceAll("\\s+", " ");
         if (payer.isEmpty() || payer.length() > 50) {
@@ -67,23 +88,70 @@ public final class CollectionService {
         if (note != null && note.length() > 500) {
             throw new IllegalArgumentException("Ghi chú không được quá 500 ký tự.");
         }
-        return repository.recordPayment(chargeId, amount, payer, paidOn, method, paymentReference, note, user.id());
+        return repository.recordPayment(chargeId, amount, payer, paidOn, method, paymentReference, note,
+                user.id(), expectedBalance);
+    }
+
+    public PaymentCorrection correctPayment(AppUser user, long paymentId, PaymentCorrection.Request request)
+            throws SQLException {
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
+        if (paymentId <= 0 || request == null || request.kind() == null) {
+            throw new IllegalArgumentException("Cần chọn phiếu thu và loại xử lý.");
+        }
+        String reason = request.reason() == null ? "" : request.reason().strip();
+        if (reason.isEmpty() || reason.length() > 500) {
+            throw new IllegalArgumentException("Lý do phải có từ 1 đến 500 ký tự.");
+        }
+        String key = request.idempotencyKey() == null ? "" : request.idempotencyKey().strip();
+        if (key.isEmpty() || key.length() > 120) throw new IllegalArgumentException("Mã yêu cầu không hợp lệ.");
+        LocalDate today = LocalDate.now();
+        switch (request.kind()) {
+            case REFUND -> {
+                BillingRules.validatePaymentAmount(request.amount());
+                if (request.refundDate() == null || request.refundDate().isAfter(today)) {
+                    throw new IllegalArgumentException("Ngày hoàn tiền phải được chọn và không được ở tương lai.");
+                }
+            }
+            case VOID -> {
+                if (request.amount() != null || request.refundDate() != null) {
+                    throw new IllegalArgumentException("Hủy phiếu thu không nhận số tiền hoặc ngày hoàn.");
+                }
+            }
+            case ADJUSTMENT -> {
+                BillingRules.validatePaymentAmount(request.amount() == null ? null : request.amount().abs());
+                if (request.refundDate() != null) throw new IllegalArgumentException("Điều chỉnh không nhận ngày hoàn.");
+            }
+        }
+        return repository.correctPayment(paymentId, new PaymentCorrection.Request(request.kind(), request.amount(),
+                request.refundDate(), reason, key), user.id(), today);
+    }
+
+    public List<PaymentCorrection> paymentCorrections(AppUser user, long paymentId) throws SQLException {
+        AccessRules.requireSignedIn(user);
+        if (paymentId <= 0) return List.of();
+        return repository.listPaymentCorrections(paymentId, user.id());
+    }
+
+    public List<AnnualFeeEntry> annualStatement(AppUser user, int year) throws SQLException {
+        AccessRules.requireRole(user, Role.RESIDENT);
+        if (year < 1000 || year > LocalDate.now().getYear()) {
+            throw new IllegalArgumentException("Chọn năm sao kê hợp lệ.");
+        }
+        LocalDate start = LocalDate.of(year, 1, 1);
+        return repository.listAnnualFeeEntries(user.id(), start, start.plusYears(1));
     }
 
     public List<PaymentRecord> payments(AppUser user, String search) throws SQLException {
         AccessRules.requireSignedIn(user);
-        String apartmentCode = residentApartmentCode(user);
-        return repository.listPayments(search).stream()
-                .filter(payment -> apartmentCode == null || apartmentCode.equals(payment.apartmentCode()))
-                .toList();
+        if (user.role() != Role.RESIDENT) return repository.listPayments(search);
+        if (user.apartmentId() == null) return List.of();
+        return repository.listPayments(search, user.apartmentId());
     }
 
-    private String residentApartmentCode(AppUser user) throws SQLException {
-        if (user.role() != Role.RESIDENT) return null;
-        if (user.apartmentId() == null) return "";
-        return repository.listApartments().stream()
-                .filter(apartment -> apartment.id().equals(user.apartmentId()))
-                .map(apartment -> apartment.code())
-                .findFirst().orElse("");
+    public List<PaymentApplication> paymentsForCharge(AppUser user, long chargeId) throws SQLException {
+        AccessRules.requireRole(user, Role.RESIDENT);
+        if (chargeId <= 0) throw new IllegalArgumentException("Chọn khoản thu cần xem giao dịch.");
+        if (user.apartmentId() == null) return List.of();
+        return repository.listPaymentApplications(chargeId, user.apartmentId());
     }
 }

@@ -6,19 +6,19 @@ Mỗi kịch bản là một chuỗi thao tác có đầu có cuối, giống m�
 
 | Mã | Tên | Mục tiêu | Test case liên quan |
 |---|---|---|---|
-| SC-01 | Chốt kỳ thu tháng đầu tiên | Ban quản trị lập kỳ thu 10/2026 cho toàn bộ căn hộ và kiểm tra bảng kê | FUN-05, FUN-07, FUN-13, UI-02 |
+| SC-01 | Chốt kỳ thu tháng đầu tiên | Kế toán lập kỳ thu 10/2026 cho toàn bộ căn hộ và kiểm tra bảng kê | FUN-05, FUN-07, FUN-13, UI-02 |
 | SC-02 | Thu tiền tại quầy | Kế toán thu tiền của hai hộ, một hộ trả thiếu một hộ trả dư | FUN-08, FUN-09, FUN-10, UI-03 |
 | SC-03 | Xử lý nộp dư sang kỳ sau | Kỳ sau tự động trừ số dư còn lại của hộ | FUN-11, FUN-12, INT-03 |
 | SC-04 | Xem và in thông báo | In thông báo từng hộ và in cả kỳ, kiểm tra nội dung khớp bảng kê | FUN-13, FUN-27, UI-04, UI-05 |
-| SC-05 | Kiểm tra phân quyền | Kế toán không sửa được hồ sơ hay phát hành kỳ, ban quản trị không thu được tiền | INT-08, UI-06 |
+| SC-05 | Kiểm tra phân quyền | Cả hai vai trò nội bộ quản lý khoản thu; chỉ kế toán quản lý hóa đơn, phát hành kỳ và thu tiền; chỉ ban quản trị sửa hồ sơ | INT-08, UI-06 |
 | SC-06 | Tiếp nhận hồ sơ mới | Thêm một căn hộ và một hộ mới, phát hành kỳ tiếp theo | FUN-01, FUN-02, FUN-03, FUN-04 |
 | SC-07 | Chạy lại sau khi sửa lỗi | Chạy lại SC-01 đến SC-03 trên dữ liệu sạch | INT-01, INT-02, INT-04 |
 
 ## SC-01: Chốt kỳ thu tháng đầu tiên
 
-**Người thực hiện:** ban quản trị. **Thời gian dự kiến:** 20 phút.
+**Người thực hiện:** kế toán. **Thời gian dự kiến:** 20 phút.
 
-1. Đăng nhập bằng tài khoản ban quản trị.
+1. Đăng nhập bằng tài khoản kế toán.
 2. Mở Khoản thu, kiểm tra có hai khoản bắt buộc đang bật là Phí dịch vụ và Phí quản lý.
 3. Mở Kỳ thu, chọn tháng 10/2026, ngày phát hành 01/10/2026, hạn nộp 15/11/2026.
 4. Bấm phát hành, chờ thông báo thành công.
@@ -32,7 +32,7 @@ Mỗi kịch bản là một chuỗi thao tác có đầu có cuối, giống m�
 
 **Người thực hiện:** kế toán. **Thời gian dự kiến:** 15 phút.
 
-1. Đăng xuất khỏi tài khoản ban quản trị, đăng nhập bằng tài khoản kế toán.
+1. Tiếp tục bằng tài khoản kế toán.
 2. Mở bảng kê, chọn khoản phí dịch vụ của căn A101, ghi nhận 100.000 đồng tiền mặt.
 3. Kiểm tra khoản đó còn nợ 380.000 đồng và trạng thái là thu một phần.
 4. Thu tiếp 380.000 đồng bằng chuyển khoản, kiểm tra khoản đã đủ.
@@ -44,9 +44,9 @@ Mỗi kịch bản là một chuỗi thao tác có đầu có cuối, giống m�
 
 ## SC-03: Xử lý nộp dư sang kỳ sau
 
-**Người thực hiện:** ban quản trị. **Thời gian dự kiến:** 10 phút.
+**Người thực hiện:** kế toán. **Thời gian dự kiến:** 10 phút.
 
-1. Đăng nhập lại bằng tài khoản ban quản trị.
+1. Tiếp tục bằng tài khoản kế toán.
 2. Phát hành kỳ 11/2026 với ngày phát hành 01/11/2026.
 3. Mở bảng kê tháng 11 của căn A102.
 4. Kiểm tra hệ thống đã trừ 75.000 đồng số dư, số phải thu giảm tương ứng.
@@ -59,7 +59,7 @@ Mỗi kịch bản là một chuỗi thao tác có đầu có cuối, giống m�
 
 **Người thực hiện:** ban quản trị. **Thời gian dự kiến:** 15 phút.
 
-1. Mở kỳ thu 10/2026, chọn xem trước thông báo của căn A101.
+1. Mở **Bảng kê phải thu**, lọc kỳ 10/2026, chọn xem thông báo của căn A101.
 2. Kiểm tra tên hộ, mã căn, danh sách khoản, tổng tiền và hạn nộp.
 3. In ra tệp PDF, lưu lại làm bằng chứng.
 4. Chọn in cả kỳ, chờ in xong.
@@ -72,11 +72,10 @@ Mỗi kịch bản là một chuỗi thao tác có đầu có cuối, giống m�
 
 **Người thực hiện:** kiểm thử. **Thời gian dự kiến:** 10 phút.
 
-1. Đăng nhập bằng tài khoản kế toán.
-2. Thử mở màn hình tài khoản và màn hình phát hành kỳ.
-3. Xác nhận menu bị ẩn, và nếu vào được bằng đường khác thì bị chặn lúc lưu.
-4. Đăng nhập bằng tài khoản ban quản trị, thử ghi một phiếu thu.
-5. Xác nhận thao tác thu tiền bị chặn ở lớp nghiệp vụ.
+1. Đăng nhập bằng tài khoản kế toán. Kiểm tra thấy **Khoản thu**, **Kỳ thu** và **Điện, nước, internet**, nhưng không thấy **Tài khoản** và không sửa được hồ sơ cư dân.
+2. Đăng nhập bằng tài khoản ban quản trị. Kiểm tra thấy **Khoản thu**, nhưng không thấy **Kỳ thu** và **Điện, nước, internet** và không có thao tác thu tiền.
+3. Đăng nhập bằng tài khoản cư dân. Kiểm tra cả ba mục nghiệp vụ trên đều không xuất hiện.
+4. Chạy `AuthorizationTest` để kiểm tra các thao tác sai vai trò bị từ chối ở lớp nghiệp vụ.
 
 **Kết quả mong đợi:** quyền được kiểm tra ở lớp xử lý, không chỉ ẩn nút trên giao diện.
 
@@ -87,7 +86,7 @@ Mỗi kịch bản là một chuỗi thao tác có đầu có cuối, giống m�
 1. Tạo căn hộ mới mã P0508, tầng 5, diện tích 80,25 m².
 2. Thêm cư dân đầu tiên làm chủ hộ, sau đó thêm một người con.
 3. Thử thêm chủ hộ thứ hai, xác nhận bị từ chối.
-4. Phát hành kỳ thu mới, kiểm tra căn P0508 có trong bảng kê.
+4. Chuyển sang tài khoản kế toán, phát hành kỳ thu mới và kiểm tra căn P0508 có trong bảng kê.
 5. Đối chiếu số tiền của P0508 với cách tính theo diện tích.
 
 **Kết quả mong đợi:** hồ sơ mới tham gia kỳ thu tiếp theo, ràng buộc một chủ hộ vẫn giữ.

@@ -11,6 +11,10 @@ Cột ưu tiên: 1 là buộc phải đạt trước nghiệm thu, 2 là nên đ
 | FUN-14 | 1 | Tài khoản kế toán đang hoạt động | Nhập sai mật khẩu 5 lần, sau đó nhập đúng | Khóa ở lần sai thứ 5, nhập đúng vẫn bị chặn, sau 5 phút đăng nhập được |
 | FUN-15 | 1 | Tài khoản ban quản trị | Đổi mật khẩu với mật khẩu cũ sai, xác nhận lệch, mật khẩu quá ngắn | Báo lỗi rõ ràng, không đổi mật khẩu, hộp thoại giữ nguyên để sửa |
 | FUN-16 | 2 | Tài khoản có email và số điện thoại | Đăng nhập bằng email viết hoa, bằng số điện thoại có khoảng trắng | Vẫn vào đúng tài khoản |
+| FUN-33 | 1 | Quản trị viên và tài khoản thử đang hoạt động nhưng bị khóa đăng nhập tạm thời | Cấp lại mật khẩu với mật khẩu quản trị sai, sau đó thử lại với mật khẩu quản trị đúng và xác nhận khớp | Lần đầu bị từ chối. Lần sau xóa trạng thái khóa tạm thời. Mật khẩu cũ không đăng nhập được và mật khẩu mới đăng nhập đúng tài khoản. |
+| FUN-34 | 1 | Cư dân thử, điện thoại tổng hợp, dịch vụ recovery dùng bộ gửi SMS giả lập | Thử CCCD sai và chưa xác minh, sau đó xác minh, yêu cầu mã, nhập sai 5 lần, thử mã hết hạn, rồi gửi đồng thời hai yêu cầu dùng cùng mã mới và thu hồi xác minh | Chỉ gửi mã khi thông tin đã xác minh. Mã quá lượt/hết hạn hoặc đã bị thu hồi bị từ chối. Chỉ một yêu cầu đồng thời thành công, mật khẩu cũ mất hiệu lực. |
+| FUN-35 | 1 | Quản trị viên, tài khoản kế toán đang đăng nhập và một căn hộ đang hoạt động | Khóa rồi mở lại tài khoản kế toán, đổi sang cư dân và chọn căn hộ. Thử lại thao tác từ các phiên cũ. | Khi khóa, đăng nhập mới bị từ chối. Mở khóa cho phép đăng nhập lại. Sau khi đổi vai trò, phiên mới chỉ xem được hồ sơ căn hộ được chọn. Các phiên cũ bị từ chối. |
+| FUN-36 | 1 | Quản trị viên và tài khoản có xác minh OTP | Cấp lại mật khẩu sai xác thực, sau đó cấp lại qua quản trị và qua OTP. Mở lịch sử cấp lại mật khẩu. | Có đúng hai lần thành công, kèm thời điểm và người thực hiện. Các phiên trước khi cấp lại bị từ chối. |
 
 ## Căn hộ và nhân khẩu
 
@@ -28,7 +32,7 @@ Cột ưu tiên: 1 là buộc phải đạt trước nghiệm thu, 2 là nên đ
 | Mã | Ưu tiên | Dữ liệu đầu vào | Thao tác | Kết quả mong đợi |
 |---|---|---|---|---|
 | FUN-05 | 1 | Mã QA_SERVICE, tính theo m², đơn giá 10.000 đồng, hiệu lực 01/01/2026 | Tạo khoản thu mới | Lưu đúng cách tính và đơn giá khởi tạo |
-| FUN-06 | 1 | Đơn giá âm, đơn giá 0, thiếu ngày hiệu lực, trùng ngày hiệu lực | Lưu đơn giá | Trường hợp nào sai cũng bị từ chối |
+| FUN-06 | 1 | Đơn giá âm, thiếu ngày hiệu lực, trùng ngày hiệu lực; đơn giá 0 với ngày hiệu lực hợp lệ | Lưu đơn giá | Đơn giá âm và dữ liệu thiếu/trùng bị từ chối; đơn giá 0 được lưu và kỳ phát hành sau đó tạo khoản 0 đồng |
 | FUN-19 | 2 | Khoản thu đang tắt | Phát hành kỳ thu | Khoản đang tắt không xuất hiện trong bảng kê |
 
 ## Phát hành kỳ thu
@@ -69,7 +73,7 @@ Kết quả test tương đương và phạm vi kiểm tra nằm trong biên b�
 |---|---|---|---|---|
 | FUN-13 | 1 | Kỳ thu 10/2026 đã phát hành | Xem trước thông báo căn A101 | Tên hộ, mã căn, danh sách khoản, tổng tiền và hạn nộp khớp bảng kê |
 | FUN-27 | 2 | Kỳ thu có nhiều hộ | In cả kỳ ra PDF | Đủ số trang theo số hộ, giao diện không treo |
-| FUN-28 | 3 | Kỳ thu đã phát hành | Đổi tên hộ rồi in lại thông báo cũ | Ghi lại kết quả thực tế; chưa kết luận đạt cho tới khi chốt yêu cầu về thông tin lịch sử (R-04) |
+| FUN-28 | 3 | Kỳ thu phát hành sau khi thêm lưu mã căn và tên hộ | Đổi tên hộ và mã căn, cấp mã cũ cho một căn khác, rồi mở bảng kê, lịch sử thu và in lại thông báo | Chứng từ hiện mã căn và tên hộ đã lưu lúc phát hành. Tài khoản của căn được cấp lại mã cũ chỉ thấy dữ liệu của căn mình. |
 
 ## Quy ước ghi kết quả
 

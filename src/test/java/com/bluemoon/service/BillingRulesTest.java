@@ -9,6 +9,7 @@ import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class BillingRulesTest {
@@ -36,7 +37,7 @@ class BillingRulesTest {
                 CalculationBasis.PER_RESIDENT, new BigDecimal("80"), new BigDecimal("6000"), 4));
         assertEquals(BigDecimal.ZERO, BillingRules.calculate(
                 CalculationBasis.PER_RESIDENT, new BigDecimal("80"), new BigDecimal("6000"), 0));
-        assertEquals(ChargeStatus.PAID, BillingRules.status(BigDecimal.ZERO, BigDecimal.ZERO));
+        assertEquals(ChargeStatus.NO_CHARGE, BillingRules.status(BigDecimal.ZERO, BigDecimal.ZERO));
         assertThrows(IllegalArgumentException.class, () -> BillingRules.calculate(
                 CalculationBasis.VOLUNTARY, BigDecimal.ONE, BigDecimal.ONE, 1));
     }
@@ -45,13 +46,53 @@ class BillingRulesTest {
     void acceptsOverpaymentForCreditAndRejectsInvalidAmounts() {
         assertThrows(IllegalArgumentException.class, () -> BillingRules.calculate(
                 CalculationBasis.PER_M2, BigDecimal.ZERO, BigDecimal.ONE));
-        assertThrows(IllegalArgumentException.class, () -> BillingRules.calculate(
-                CalculationBasis.PER_M2, BigDecimal.ONE, new BigDecimal("0.01")));
+        assertEquals(BigDecimal.ZERO, BillingRules.calculate(
+                CalculationBasis.PER_M2, BigDecimal.ONE, new BigDecimal("0.01")),
+                "Đơn giá dưới 1 đồng được phép và làm tròn thành 0 đồng");
         assertDoesNotThrow(() -> BillingRules.validatePayment(new BigDecimal("101"), new BigDecimal("100")));
         assertThrows(IllegalArgumentException.class, () -> BillingRules.validatePayment(
                 BigDecimal.ONE, BigDecimal.ZERO));
         assertThrows(IllegalArgumentException.class, () -> BillingRules.validatePayment(
                 new BigDecimal("1.5"), new BigDecimal("100")));
+    }
+
+    @Test
+    void proratesServiceFeeFromHouseholdMoveInDayThroughMonthEnd() {
+        LocalDate firstDay = LocalDate.of(2026, 10, 1);
+        LocalDate moveIn = firstDay.withDayOfMonth(16);
+        assertEquals(moveIn, BillingRules.serviceProrationDate("SERVICE", CalculationBasis.PER_M2, firstDay, moveIn));
+        assertEquals(new BigDecimal("247742"), areaFee("48", "10000", moveIn));  // 16/31
+        assertEquals(new BigDecimal("15484"), areaFee("48", "10000", firstDay.withDayOfMonth(31)));
+        assertEquals(new BigDecimal("16552"), areaFee("48", "10000", LocalDate.of(2028, 2, 29)));
+        assertEquals(new BigDecimal("5"), areaFee("1", "10.50", LocalDate.of(2026, 4, 16))); // Round only after 15/30.
+    }
+
+    @Test
+    void keepsFullFeeUnlessTheServiceFeeHasADocumentedMidMonthHouseholdMoveIn() {
+        LocalDate firstDay = LocalDate.of(2026, 10, 1);
+        LocalDate moveIn = firstDay.withDayOfMonth(16);
+        assertNull(BillingRules.serviceProrationDate("SERVICE", CalculationBasis.PER_M2, firstDay, null));
+        assertNull(BillingRules.serviceProrationDate("SERVICE", CalculationBasis.PER_M2, firstDay, firstDay));
+        assertNull(BillingRules.serviceProrationDate("SERVICE", CalculationBasis.PER_M2, firstDay, firstDay.minusDays(1)));
+        assertNull(BillingRules.serviceProrationDate("SERVICE", CalculationBasis.PER_M2, firstDay, firstDay.plusMonths(1)));
+        assertNull(BillingRules.serviceProrationDate("MANAGEMENT", CalculationBasis.PER_M2, firstDay, moveIn));
+        assertNull(BillingRules.serviceProrationDate("SERVICE", CalculationBasis.FIXED, firstDay, moveIn));
+        assertEquals(new BigDecimal("480000"), areaFee("48", "10000", null));
+    }
+
+    private static BigDecimal areaFee(String area, String rate, LocalDate prorationDate) {
+        return BillingRules.calculate(CalculationBasis.PER_M2, new BigDecimal(area), new BigDecimal(rate),
+                0, 0, 0, prorationDate);
+    }
+
+    @Test
+    void zeroUnitPriceIsAllowedButNegativeIsNot() {
+        assertEquals(BigDecimal.ZERO, BillingRules.calculate(
+                CalculationBasis.PER_M2, new BigDecimal("48"), BigDecimal.ZERO));
+        assertEquals(BigDecimal.ZERO, BillingRules.calculate(
+                CalculationBasis.FIXED, new BigDecimal("48"), BigDecimal.ZERO));
+        assertThrows(IllegalArgumentException.class, () -> BillingRules.calculate(
+                CalculationBasis.PER_M2, new BigDecimal("48"), new BigDecimal("-1")));
     }
 
     @Test

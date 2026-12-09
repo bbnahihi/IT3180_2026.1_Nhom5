@@ -28,15 +28,39 @@ public final class DatabaseBootstrap {
                 if (!sql.isBlank()) statement.execute(sql);
             }
             ensureApartmentProfile(connection);
+            ensureResidentProfile(connection);
             ensureUserProfile(connection);
             ensureFeeCalculationBasis(connection);
             ensureFeeProfile(connection);
+            ensureFeeRateProfile(connection);
+            ensureChargeIdentity(connection);
             ensurePaymentProfile(connection);
+            if (!columnType(connection, "resident_notice_emails", "status").contains("SIMULATED")) {
+                statement.executeUpdate("ALTER TABLE resident_notice_emails MODIFY status "
+                        + "ENUM('QUEUED', 'SENDING', 'ACCEPTED', 'FAILED', 'UNKNOWN', 'SIMULATED') NOT NULL DEFAULT 'QUEUED'");
+            }
+        }
+    }
+
+    private static void ensureChargeIdentity(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            if (!hasColumn(connection, "charges", "apartment_code_snapshot")) {
+                statement.executeUpdate("ALTER TABLE charges ADD COLUMN apartment_code_snapshot VARCHAR(20) NULL");
+            }
+            if (!hasColumn(connection, "charges", "household_name_snapshot")) {
+                statement.executeUpdate("ALTER TABLE charges ADD COLUMN household_name_snapshot VARCHAR(120) NULL");
+            }
+            if (!hasColumn(connection, "charges", "service_move_in_date_snapshot")) {
+                statement.executeUpdate("ALTER TABLE charges ADD COLUMN service_move_in_date_snapshot DATE NULL");
+            }
         }
     }
 
     private static void ensurePaymentProfile(Connection connection) throws SQLException {
         try (Statement statement = connection.createStatement()) {
+            if (!hasColumn(connection, "payments", "recorded_at")) {
+                statement.executeUpdate("ALTER TABLE payments ADD COLUMN recorded_at TIMESTAMP NULL DEFAULT NULL");
+            }
             if (!hasColumn(connection, "payments", "payer_name")) {
                 statement.executeUpdate("ALTER TABLE payments ADD COLUMN payer_name VARCHAR(50) NULL");
             }
@@ -85,7 +109,43 @@ public final class DatabaseBootstrap {
         }
     }
 
+    private static void ensureResidentProfile(Connection connection) throws SQLException {
+        if (hasColumn(connection, "residents", "move_out_date")) return;
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    ALTER TABLE residents
+                        ADD COLUMN move_out_date DATE NULL,
+                        MODIFY COLUMN head_apartment_id BIGINT GENERATED ALWAYS AS (
+                            IF(move_out_date IS NULL AND relationship = 'HEAD', apartment_id, NULL)
+                        ) STORED,
+                        ADD COLUMN active_national_id VARCHAR(12) GENERATED ALWAYS AS (
+                            IF(move_out_date IS NULL, national_id, NULL)
+                        ) STORED,
+                        ADD UNIQUE KEY uq_resident_active_national_id (active_national_id),
+                        DROP INDEX national_id,
+                        ADD CONSTRAINT chk_resident_dates CHECK (move_out_date IS NULL OR move_out_date >= move_in_date)
+                    """);
+        }
+    }
+
+    private static void ensureFeeRateProfile(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            if (hasConstraint(connection, "fee_rates", "chk_fee_rate_positive")) {
+                statement.executeUpdate("ALTER TABLE fee_rates DROP CHECK chk_fee_rate_positive");
+            }
+            if (!hasConstraint(connection, "fee_rates", "chk_fee_rate_nonnegative")) {
+                statement.executeUpdate("ALTER TABLE fee_rates ADD CONSTRAINT chk_fee_rate_nonnegative "
+                        + "CHECK (unit_price >= 0)");
+            }
+        }
+    }
+
     private static void ensureUserProfile(Connection connection) throws SQLException {
+        if (!hasColumn(connection, "app_users", "session_version")) {
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("ALTER TABLE app_users ADD COLUMN session_version BIGINT NOT NULL DEFAULT 0");
+            }
+        }
         String roleType = columnType(connection, "app_users", "role");
         if (!roleType.contains("RESIDENT")) {
             try (Statement statement = connection.createStatement()) {
@@ -137,6 +197,9 @@ public final class DatabaseBootstrap {
             }
             if (!hasColumn(connection, "apartments", "move_in_date")) {
                 statement.executeUpdate("ALTER TABLE apartments ADD COLUMN move_in_date DATE NULL");
+            }
+            if (!hasColumn(connection, "apartments", "household_move_in_date")) {
+                statement.executeUpdate("ALTER TABLE apartments ADD COLUMN household_move_in_date DATE NULL");
             }
             if (!hasColumn(connection, "apartments", "occupancy_status")) {
                 statement.executeUpdate("ALTER TABLE apartments ADD COLUMN occupancy_status "
