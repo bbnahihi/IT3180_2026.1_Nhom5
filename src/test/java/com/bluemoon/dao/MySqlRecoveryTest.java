@@ -101,6 +101,18 @@ class MySqlRecoveryTest {
             assertFalse(client.complete(revoked, revokedOtp, original, original).get(4, TimeUnit.SECONDS));
 
             accounts.verifyRecoveryPhone(admin, userId, nationalId, phone, original);
+            try (var demo = RecoveryService.localDemo(database)) {
+                var local = RecoveryClient.localDemo(demo);
+                UUID unknown = local.request(nationalId, "0990000000").get(4, TimeUnit.SECONDS);
+                assertFalse(local.complete(unknown, "111111", original, original).get(4, TimeUnit.SECONDS));
+                UUID challenge = local.request(nationalId, phone).get(4, TimeUnit.SECONDS);
+                assertFalse(local.complete(challenge, "000000", original, original).get(4, TimeUnit.SECONDS));
+                assertTrue(local.complete(challenge, "111111", original, original).get(4, TimeUnit.SECONDS));
+                assertFalse(local.complete(challenge, "111111", next, next).get(4, TimeUnit.SECONDS));
+                assertEquals(userId, auth.login(residentName, original).id());
+                assertNull(deliveries.poll(200, TimeUnit.MILLISECONDS));
+            }
+            expire(database, userId);
             UUID beforeDeparture = recovery.request(nationalId, phone);
             String beforeDepartureOtp = receiveCode(deliveries, phone);
             long residentId = repository.listResidents(apartmentId).stream()

@@ -146,8 +146,15 @@ class MySqlResidentNoticeTest {
                 assertEquals("new-" + recipientEmail, retry.address());
                 outbox.finishEmail(retry.id(), com.bluemoon.model.ResidentNotice.EmailStatus.ACCEPTED);
                 assertEquals(0, afterDue.queueFeeEmails(admin, periodId, households).queued());
+                assertThrows(SecurityException.class, () -> afterDue.simulateFeeEmails(resident, periodId, households));
+                var simulated = afterDue.simulateFeeEmails(accountant, periodId, households);
+                assertEquals(0, simulated.inApp());
+                assertEquals(1, simulated.queued());
+                assertEquals(1, simulated.missingContact());
+                assertEquals(0, afterDue.simulateFeeEmails(admin, periodId, households).queued());
+                assertTrue(outbox.claimEmail().isEmpty());
                 var attempts = afterDue.emailHistory(accountant);
-                assertEquals(Set.of("FAILED", "ACCEPTED"), attempts.stream()
+                assertEquals(Set.of("FAILED", "ACCEPTED", "SIMULATED"), attempts.stream()
                         .filter(attempt -> attempt.apartmentCode().equals(tag))
                         .map(attempt -> attempt.status().name()).collect(java.util.stream.Collectors.toSet()));
                 assertTrue(attempts.stream().filter(attempt -> attempt.apartmentCode().equals(tag))

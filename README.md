@@ -40,7 +40,18 @@ Khi tạo volume mới, Docker nạp cấu trúc bảng từ `src/main/resources
 | Kế toán | `ngan@bluemoon.vn` | `0901000002` | `accountant123` |
 | Cư dân | `minhan@gmail.com` | `0901000003` | `resident123` |
 
-Màn hình đăng nhập nhận email hoặc số điện thoại. Tên tài khoản nội bộ `admin` được giữ cho Ban quản trị. Cư dân đã được xác minh số điện thoại có thể chọn **Quên mật khẩu?**, nhập CCCD/CMND và số điện thoại, sau đó dùng mã OTP nhận qua SMS. Nếu cần hỗ trợ trực tiếp, quản trị viên mở **Tài khoản & phân quyền → Thao tác → Cấp lại mật khẩu**, xác minh danh tính và nhập lại mật khẩu quản trị.
+Màn hình đăng nhập nhận email hoặc số điện thoại. Tên tài khoản nội bộ `admin` được giữ cho Ban quản trị. Cư dân đã được xác minh số điện thoại có thể chọn **Lấy lại mật khẩu**, nhập CCCD/CMND và số điện thoại, rồi nhập mã OTP để đặt lại mật khẩu. Nếu cần hỗ trợ trực tiếp, quản trị viên mở **Tài khoản & phân quyền → Thao tác → Cấp lại mật khẩu**, xác minh danh tính và nhập lại mật khẩu quản trị.
+
+## Khôi phục mật khẩu trong bản demo
+
+Chạy JavaFX với chế độ OTP demo trên cơ sở dữ liệu thử nghiệm.
+
+```powershell
+$env:BLUEMOON_DESKTOP_DEMO_OTP = 'true'
+.\mvnw.cmd javafx:run
+```
+
+Quản trị viên dùng **Tài khoản & phân quyền → Thao tác → Xác minh số nhận OTP** để đối chiếu hồ sơ và số điện thoại của tài khoản cư dân. Sau đó, cư dân có thể tự đặt lại mật khẩu bằng mã `111111`. Mã có hiệu lực trong 5 phút và dùng một lần. Toàn bộ luồng chạy trong ứng dụng và không gửi SMS. Chỉ bật biến này với dữ liệu thử nghiệm.
 
 ## Bật khôi phục mật khẩu qua SMS
 
@@ -54,11 +65,11 @@ Trên máy chủ, đặt `BLUEMOON_DB_URL`, `BLUEMOON_DB_USER` và `BLUEMOON_DB_
 
 Dịch vụ nghe trên `127.0.0.1:8091`. Có thể đổi cổng qua `BLUEMOON_RECOVERY_PORT`. Khi máy cư dân kết nối từ xa, cấu hình reverse proxy HTTPS chuyển hai tuyến `POST /request` và `POST /complete` tới dịch vụ, giới hạn body ở 4 KB và đặt timeout đọc yêu cầu. Tránh ghi body chứa CCCD, OTP và mật khẩu vào log. Đặt `BLUEMOON_RECOVERY_URL` trên máy cư dân thành URL HTTPS của proxy, gồm tiền tố tuyến nếu có. Khi kiểm thử cùng máy, có thể dùng `http://127.0.0.1:8091`. Cấu hình Twilio và khóa HMAC chỉ đặt trên máy chủ.
 
-OTP có hiệu lực 5 phút, dùng một lần và bị khóa sau 5 lần nhập sai. Sau 5 phút có thể chọn **Yêu cầu mã mới**. Màn hình **Quên mật khẩu?** luôn có ô nhập CCCD/CMND và số điện thoại. Nếu bỏ trống `BLUEMOON_RECOVERY_URL`, ứng dụng thử kết nối `http://127.0.0.1:8091` và báo lỗi ngay trên biểu mẫu nếu dịch vụ chưa chạy. Chạy `MySqlRecoveryTest` để kiểm tra luồng bằng số tổng hợp và bộ gửi SMS giả lập.
+OTP có hiệu lực 5 phút, dùng một lần và bị khóa sau 5 lần nhập sai. Sau 5 phút có thể chọn **Yêu cầu mã mới**. Màn hình **Lấy lại mật khẩu** luôn có ô nhập CCCD/CMND và số điện thoại. Nếu bỏ trống `BLUEMOON_RECOVERY_URL`, ứng dụng thử kết nối `http://127.0.0.1:8091` và báo lỗi ngay trên biểu mẫu nếu dịch vụ chưa chạy. Chạy `MySqlRecoveryTest` để kiểm tra luồng bằng số tổng hợp và bộ gửi SMS giả lập.
 
-## Gửi thông báo kỳ thu qua email
+## Mô phỏng email thông báo kỳ thu
 
-Trong **Thu phí → Thông báo thu phí**, quản trị viên và kế toán có thể chọn **Gửi kèm email** khi phát hành thông báo kỳ thu. Email dùng địa chỉ trên tài khoản cư dân của căn hộ. Xem trạng thái từng lần gửi trong **Lịch sử email**. Cài dịch vụ SMTP trên máy chủ theo [hướng dẫn vận hành](docs/operations/SETUP_AND_OPERATIONS.md#gửi-thông-báo-kỳ-thu-qua-email).
+Trong **Thu phí → Thông báo thu phí**, quản trị viên và kế toán có thể chọn **Mô phỏng email** khi gửi thông báo kỳ thu. BlueMoon gửi thông báo trong ứng dụng và ghi địa chỉ người nhận cùng trạng thái **Gửi giả lập** vào **Lịch sử email**. Luồng này không cần SMTP.
 
 ## Xem báo cáo thu - chi trên điện thoại
 
