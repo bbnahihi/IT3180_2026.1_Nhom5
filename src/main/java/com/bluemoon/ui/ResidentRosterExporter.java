@@ -22,6 +22,12 @@ final class ResidentRosterExporter {
     static void write(AppUser user, Path target, List<ResidentDirectoryEntry> entries, LocalDate exportDate)
             throws IOException, SQLException {
         AccessRules.requireRole(user, Role.ADMIN);
+        String template = System.getenv("BLUEMOON_ROSTER_TEMPLATE");
+        if (template != null && !template.isBlank()) {
+            writeTemplate(user, target, entries, exportDate, Path.of(template),
+                    System.getenv("BLUEMOON_ROSTER_UNIT"), System.getenv("BLUEMOON_ROSTER_VERSION"));
+            return;
+        }
         MonthlyReportExporter.replaceFile(target, temporary -> {
             try (var workbook = new XSSFWorkbook()) {
                 var sheet = workbook.createSheet("Nhân khẩu");
@@ -38,8 +44,8 @@ final class ResidentRosterExporter {
                 sheet.addMergedRegion(new CellRangeAddress(1, 1, 0, 9));
                 Row header = sheet.createRow(3);
                 row(header, "Căn hộ", "Mã hộ khẩu", "Họ và tên", "Ngày sinh", "Giới tính", "CCCD / CMND",
-                        "Quan hệ với chủ hộ", "Ngày chuyển đến", "Tình trạng cư trú", "Ngày chuyển đi");
-                int[] widths = {12, 17, 36, 14, 13, 18, 22, 20, 22, 20};
+                        "Quan hệ với chủ hộ", "Ngày chuyển đến", "Tình trạng cư trú", "Ngày chuyển đi", "Vị trí căn hộ");
+                int[] widths = {12, 17, 36, 14, 13, 18, 22, 20, 22, 20, 36};
                 for (int i = 0; i < widths.length; i++) {
                     sheet.setColumnWidth(i, widths[i] * 256);
                     header.getCell(i).setCellStyle(heading);
@@ -48,12 +54,7 @@ final class ResidentRosterExporter {
                 for (var entry : entries) {
                     var resident = entry.resident();
                     if (resident == null) continue;
-                    row(sheet.createRow(rowNumber++), entry.apartment().code(), entry.apartment().householdCode(),
-                            resident.fullName(), Ui.date(resident.dateOfBirth()),
-                            resident.gender() == Gender.MALE ? "Nam" : "Nữ", resident.nationalId(),
-                            ResidentView.relationshipName(resident.relationship()), Ui.date(resident.moveInDate()),
-                            resident.moveOutDate() == null ? ResidenceChangeView.statusName(entry.residenceStatus()) : "Đã chuyển đi",
-                            resident.moveOutDate() == null ? "" : Ui.date(resident.moveOutDate()));
+                    row(sheet.createRow(rowNumber++), values(entry));
                 }
                 sheet.createFreezePane(0, 4);
                 sheet.setRepeatingRows(CellRangeAddress.valueOf("4:4"));
@@ -64,6 +65,81 @@ final class ResidentRosterExporter {
                 try (var output = Files.newOutputStream(temporary)) {
                     workbook.write(output);
                 }
+            }
+        });
+    }
+
+    private static final List<String> FIELDS = List.of("{{apartment}}", "{{household}}", "{{name}}", "{{birth}}",
+            "{{gender}}", "{{id}}", "{{relationship}}", "{{arrival}}", "{{status}}", "{{departure}}", "{{location}}");
+
+    private static String[] values(ResidentDirectoryEntry entry) {
+        var resident = entry.resident();
+        return new String[]{entry.apartment().code(), entry.apartment().householdCode(), resident.fullName(),
+                Ui.date(resident.dateOfBirth()), resident.gender() == Gender.MALE ? "Nam" : "Nữ", resident.nationalId(),
+                ResidentView.relationshipName(resident.relationship()), Ui.date(resident.moveInDate()),
+                resident.moveOutDate() == null ? ResidenceChangeView.statusName(entry.residenceStatus()) : "Đã chuyển đi",
+                resident.moveOutDate() == null ? "" : Ui.date(resident.moveOutDate()), entry.apartment().location()};
+    }
+
+    static void writeTemplate(AppUser user, Path target, List<ResidentDirectoryEntry> entries, LocalDate date,
+                              Path template, String unit, String version) throws IOException, SQLException {
+        AccessRules.requireRole(user, Role.ADMIN);
+        if (unit == null || unit.isBlank() || version == null || version.isBlank()) {
+            throw new IOException("Cần cấu hình mã đơn vị và phiên bản biểu mẫu nhân khẩu.");
+        }
+        if (Files.exists(target) && Files.isSameFile(template, target)) throw new IOException("Không thể ghi đè mẫu gốc.");
+        var people = entries.stream().filter(e -> e.resident() != null).toList();
+        if (people.isEmpty()) throw new IOException("Không có nhân khẩu phù hợp để xuất.");
+        MonthlyReportExporter.replaceFile(target, temporary -> {
+            try (var input = Files.newInputStream(template); var book = new XSSFWorkbook(input)) {
+                if (book.isMacroEnabled() || book.getNumberOfSheets() != 1 || !book.getExternalLinksTable().isEmpty()) {
+                    throw new IOException("Chọn mẫu XLSX một trang tính, không macro hoặc liên kết ngoài.");
+                }
+                var sheet = book.getSheetAt(0);
+                Row prototype = null;
+                boolean hasName = false;
+                for (var row : sheet) for (var cell : row) {
+                    if (cell.getCellType() == org.apache.poi.ss.usermodel.CellType.FORMULA) {
+                        throw new IOException("Biểu mẫu nhân khẩu không được chứa công thức.");
+                    }
+                    if (cell.getCellType() != org.apache.poi.ss.usermodel.CellType.STRING) continue;
+                    String text = cell.getStringCellValue();
+                    if (FIELDS.contains(text) || text.equals("{{number}}")) {
+                        if (prototype != null && prototype != row) throw new IOException("Chỉ dùng một dòng mẫu nhân khẩu.");
+                        prototype = row;
+                        hasName |= text.equals("{{name}}");
+                    } else if (text.contains("{{")) {
+                        String label = text.replace("{{date}}", Ui.date(date)).replace("{{unit}}", unit).replace("{{version}}", version);
+                        if (label.contains("{{")) throw new IOException("Biểu mẫu có trường không được hỗ trợ.");
+                        cell.setCellValue(label);
+                    }
+                }
+                if (!hasName) throw new IOException("Không tìm thấy ô {{name}} trong dòng mẫu nhân khẩu.");
+                int start = prototype.getRowNum();
+                if (people.size() > 1 && start < sheet.getLastRowNum()) {
+                    sheet.shiftRows(start + 1, sheet.getLastRowNum(), people.size() - 1);
+                }
+                // Fill the prototype last so its original field names remain available to every copy.
+                for (int i = people.size() - 1; i >= 0; i--) {
+                    Row row = i == 0 ? prototype : sheet.createRow(start + i);
+                    row.setHeight(prototype.getHeight());
+                    var data = values(people.get(i));
+                    for (var source : prototype) {
+                        var cell = i == 0 ? source : row.createCell(source.getColumnIndex());
+                        cell.setCellStyle(source.getCellStyle());
+                        if (source.getCellType() == org.apache.poi.ss.usermodel.CellType.BLANK) continue;
+                        if (source.getCellType() != org.apache.poi.ss.usermodel.CellType.STRING) {
+                            throw new IOException("Dòng mẫu chỉ được chứa văn bản hoặc các trường nhân khẩu.");
+                        }
+                        String key = source.getStringCellValue();
+                        int index = FIELDS.indexOf(key);
+                        if (key.equals("{{number}}")) cell.setCellValue(i + 1);
+                        else cell.setCellValue(index < 0 ? key : data[index]);
+                    }
+                }
+                book.getProperties().getCoreProperties().setKeywords(version);
+                book.getProperties().getCoreProperties().setSubjectProperty(unit);
+                try (var output = Files.newOutputStream(temporary)) { book.write(output); }
             }
         });
     }

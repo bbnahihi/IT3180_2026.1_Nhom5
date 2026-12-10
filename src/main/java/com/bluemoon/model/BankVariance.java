@@ -19,5 +19,11 @@ public record BankVariance(YearMonth month, int importedCount, BigDecimal import
     public enum Source { STATEMENT, RECEIPT, CONTRIBUTION }
 
     public record Item(Source source, long id, String reference, LocalDate date, BigDecimal amount,
-                       Long linkedReceiptId) {}
+                       Long linkedReceiptId, Long linkedContributionId) {
+        public String status() {
+            if (source != Source.STATEMENT) return "Chưa có dòng sao kê khớp";
+            if (linkedContributionId != null) return "Kiểm tra đóng góp #" + linkedContributionId;
+            return linkedReceiptId == null ? "Chưa ghép khoản thu" : "Kiểm tra phiếu #" + linkedReceiptId;
+        }
+    }
 }

@@ -2,7 +2,11 @@ package com.bluemoon.ui;
 
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Role;
+import com.bluemoon.model.ResidentNotice.Emergency;
 import com.bluemoon.model.RoleLabels;
+import javafx.animation.PauseTransition;
+import javafx.concurrent.Task;
+import javafx.util.Duration;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -58,6 +62,42 @@ final class MainShell extends BorderPane {
         setCenter(main);
         setLeft(sidebar());
         select(user.role() == Role.RESIDENT ? "Tổng quan" : "Bảng điều khiển");
+        if (user.role() == Role.RESIDENT) {
+            var timer = new PauseTransition(Duration.seconds(5));
+            timer.setOnFinished(event -> pollEmergency(timer, null));
+            sceneProperty().addListener((observable, previous, scene) -> {
+                if (scene == null) timer.stop();
+                else pollEmergency(timer, null);
+            });
+        }
+    }
+
+    private void pollEmergency(PauseTransition timer, Emergency read) {
+        var task = new Task<Emergency>() {
+            @Override protected Emergency call() throws Exception {
+                if (read != null) services.notices().acknowledgeEmergency(user, read.id());
+                var pending = services.notices().pendingEmergencies(user);
+                return pending.isEmpty() ? null : pending.getFirst();
+            }
+        };
+        task.setOnSucceeded(event -> {
+            if (getScene() == null) return;
+            var alert = task.getValue();
+            if (alert == null || getScene().getWindow() == null || !getScene().getWindow().isShowing()) {
+                timer.playFromStart();
+                return;
+            }
+            ResidentNoticeView.promptEmergency(getScene().getWindow(), alert);
+            if (getScene() != null) pollEmergency(timer, alert);
+        });
+        task.setOnFailed(event -> {
+            if (getScene() != null && !(task.getException() instanceof SecurityException)
+                    && !(task.getException() instanceof com.bluemoon.service.SessionExpiredException)) {
+                System.getLogger(MainShell.class.getName()).log(System.Logger.Level.WARNING, "Không cập nhật được cảnh báo khẩn cấp.");
+                timer.playFromStart();
+            }
+        });
+        Thread.startVirtualThread(task);
     }
 
     private VBox sidebar() {
@@ -130,10 +170,10 @@ final class MainShell extends BorderPane {
         addNavigation("Khoản thu", "tag", () -> new FeeView(services, user));
         if (!admin) {
             addNavigation("Hóa đơn dịch vụ", "zap", () -> new UtilityView(services, user));
-            addNavigation("Kỳ thu", "calendar", () -> new BillingView(services, user, this::showCharges));
         }
+        addNavigation("Kỳ thu", "calendar", () -> new BillingView(services, user, this::showCharges));
         addNavigation("Bảng kê phải thu", "file-text", () -> new ChargesView(services, user));
-        addNavigation("Thông báo thu phí", "bell", () -> new ResidentNoticeView(services, user));
+        addNavigation(admin ? "Thông báo & cảnh báo" : "Thông báo thu phí", "bell", () -> new ResidentNoticeView(services, user));
         addSection("Công nợ & thu tiền");
         addNavigation("Công nợ theo hộ", "book-open", () -> new DebtView(services, user));
         if (!admin) addNavigation("Thu nợ", "credit-card", () -> new ChargesView(services, user, true));
@@ -198,12 +238,12 @@ final class MainShell extends BorderPane {
         if (user.role() == Role.RESIDENT) {
             Button notices = new Button("", new FontIcon("fth-bell"));
             notices.getStyleClass().add("bm-icon-button");
-            notices.setTooltip(new Tooltip("Thông báo thu phí"));
-            notices.setAccessibleText("Thông báo thu phí");
+            notices.setTooltip(new Tooltip("Thông báo & cảnh báo"));
+            notices.setAccessibleText("Thông báo & cảnh báo");
             notices.setOnAction(event -> {
                 navigation.selectToggle(null);
                 breadcrumb.setText("Căn hộ của tôi");
-                location.setText("Thông báo thu phí");
+                location.setText("Thông báo & cảnh báo");
                 page.getChildren().setAll(new ResidentNoticeView(services, user));
             });
             bar.getChildren().add(notices);

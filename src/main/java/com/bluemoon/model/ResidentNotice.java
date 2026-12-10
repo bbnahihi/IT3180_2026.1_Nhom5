@@ -1,11 +1,52 @@
 package com.bluemoon.model;
 
+import com.bluemoon.model.Domain.CalculationBasis;
+
 import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 public record ResidentNotice(long periodId, String period, String apartmentCode, Kind kind, BigDecimal amount,
-                             LocalDate dueOn, Instant sentAt, String sender, Long paymentId) {
+                             LocalDate dueOn, Instant sentAt, String sender, Long paymentId, String body) {
+    private static final Locale VI = Locale.forLanguageTag("vi-VN");
+
+    public record Emergency(long id, String message, String sender, Instant sentAt) {}
+
+    public static String feeLine(String name, CalculationBasis basis, BigDecimal quantity, BigDecimal price,
+                                 LocalDate moveIn, BigDecimal billed) {
+        var number = NumberFormat.getNumberInstance(VI);
+        String count = number.format(quantity);
+        String unit = switch (basis) {
+            case PER_M2 -> count + " m² × ";
+            case PER_RESIDENT -> count + " người × ";
+            case PER_MOTORCYCLE -> count + " xe máy × ";
+            case PER_CAR -> count + " ô tô × ";
+            case FIXED -> "Mức cố định ";
+            case EXTERNAL_BILL -> "Theo hóa đơn nhà cung cấp ";
+            case VOLUNTARY -> "Đóng góp tự nguyện ";
+        };
+        String days = basis == CalculationBasis.PER_M2 && moveIn != null ? " × %d/%d ngày".formatted(
+                moveIn.lengthOfMonth() - moveIn.getDayOfMonth() + 1, moveIn.lengthOfMonth()) : "";
+        return name + " · " + unit + number.format(price) + days + " = " + number.format(billed) + " VND";
+    }
+
+    public static String feeMessage(String code, String period, BigDecimal total, LocalDate due, String lines) {
+        return """
+                Thông báo thu phí BlueMoon
+
+                Căn hộ %s · Kỳ thu %s
+                %s
+
+                Tổng tiền lúc phát hành %s VND
+                Hạn nộp %s
+                Mở Phí & công nợ trong BlueMoon để xem số dư hiện tại.
+                """.formatted(code, period, lines == null ? "Thông báo cũ chưa lưu chi tiết từng khoản." : lines,
+                NumberFormat.getIntegerInstance(VI).format(total), due.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+    }
+
     public enum Kind { FEE_NOTICE, DEBT_REMINDER, PAYMENT_RECEIVED }
 
     public record Target(long apartmentId, String apartmentCode, String householdName, BigDecimal amount) {}
@@ -17,8 +58,8 @@ public record ResidentNotice(long periodId, String period, String apartmentCode,
     public record EmailQueueResult(int inApp, int queued, int missingContact) {}
 
     public record EmailDelivery(long id, String address, String apartmentCode, String period,
-                                BigDecimal amount, LocalDate dueOn) {}
+                                BigDecimal amount, LocalDate dueOn, String body) {}
 
     public record EmailAttempt(String apartmentCode, String period, String address, EmailStatus status,
-                               Instant queuedAt, Instant finishedAt, String sender) {}
+                               Instant queuedAt, Instant finishedAt, String sender, String body) {}
 }

@@ -5,8 +5,8 @@ import com.bluemoon.model.BankVariance;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.ChargeSummary;
 import javafx.beans.property.SimpleBooleanProperty;
-import javafx.collections.FXCollections;
-import javafx.collections.transformation.FilteredList;
+import javafx.animation.PauseTransition;
+import javafx.util.Duration;
 import javafx.concurrent.Task;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
@@ -25,7 +25,6 @@ import javafx.util.StringConverter;
 
 import java.time.YearMonth;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
@@ -35,7 +34,7 @@ final class BankReconciliationView extends VBox {
     private final TableView<BankTransaction> table = Ui.table();
     private final CheckBox pendingOnly = new CheckBox("Chỉ hiện giao dịch chờ xử lý");
     private final Label status = Ui.label("", "muted");
-    private List<BankTransaction> rows = List.of();
+    private final ResultPager pager = new ResultPager(index -> load(index, ""));
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label varianceNotes = Ui.label("", "muted");
     private final Label varianceDifference = Ui.label("", "section-title");
@@ -46,14 +45,17 @@ final class BankReconciliationView extends VBox {
         this.user = user;
         var importButton = Ui.button("Nhập sao kê CSV", true);
         var matchButton = Ui.button("Ghép khoản thu", false);
+        var contributionButton = Ui.button("Ghép đóng góp", false);
         var refresh = Ui.button("Làm mới", false);
         matchButton.setDisable(true);
+        contributionButton.disableProperty().bind(matchButton.disableProperty());
+        contributionButton.setOnAction(event -> matchContribution(table.getSelectionModel().getSelectedItem()));
         importButton.setOnAction(event -> importStatement());
         matchButton.setOnAction(event -> chooseCharge(table.getSelectionModel().getSelectedItem()));
-        refresh.setOnAction(event -> load());
+        refresh.setOnAction(event -> load(0, ""));
         pendingOnly.setSelected(true);
-        pendingOnly.setOnAction(event -> filter());
-        var toolbar = Ui.toolbar(importButton, matchButton, refresh, pendingOnly);
+        pendingOnly.setOnAction(event -> load(0, ""));
+        var toolbar = Ui.toolbar(importButton, matchButton, contributionButton, refresh, pendingOnly);
         toolbar.disableProperty().bind(busy);
         table.disableProperty().bind(busy);
         status.setWrapText(true);
@@ -67,16 +69,20 @@ final class BankReconciliationView extends VBox {
         amount.setPrefWidth(135);
         table.getColumns().add(amount);
         table.getColumns().add(Ui.textColumn("Nội dung", 150, 220, row -> row.input().description()));
-        table.getColumns().add(Ui.textColumn("Đối chiếu", 140, 165, row -> row.paymentId() == null ? "Chờ xử lý"
-                : "BM" + row.chargeId() + " · Phiếu #" + row.paymentId()));
+        table.getColumns().add(Ui.textColumn("Đối chiếu", 140, 165, BankTransaction::matchLabel));
         table.getSelectionModel().selectedItemProperty().addListener((event, before, selected) ->
-                matchButton.setDisable(selected == null || selected.paymentId() != null));
+                matchButton.setDisable(selected == null || !selected.pending()));
         var tabs = new TabPane(new Tab("Giao dịch sao kê", statements),
                 new Tab("Kiểm tra chênh lệch", variancePanel()));
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox.setVgrow(tabs, Priority.ALWAYS);
         getChildren().add(tabs);
-        load();
+        table.getColumns().forEach(column -> column.setSortable(false));
+        table.setAccessibleText("Giao dịch sao kê. Chọn một dòng chờ xử lý để ghép.");
+        statements.getChildren().add(pager);
+        pager.disableProperty().bind(busy);
+        pager.show(0, 0);
+        load(0, "");
     }
 
     private VBox variancePanel() {
@@ -121,12 +127,7 @@ final class BankReconciliationView extends VBox {
         var amount = Ui.<BankVariance.Item>moneyColumn("Số tiền", BankVariance.Item::amount);
         amount.setPrefWidth(135);
         exceptions.getColumns().add(amount);
-        exceptions.getColumns().add(Ui.textColumn("Tình trạng", 200, 250, item -> switch (item.source()) {
-            case STATEMENT -> item.linkedReceiptId() == null ? "Chưa ghép khoản thu"
-                    : "Kiểm tra phiếu #" + item.linkedReceiptId() + " đã ghép";
-            case RECEIPT -> "Chưa có dòng sao kê khớp";
-            case CONTRIBUTION -> "Chưa hỗ trợ ghép đóng góp";
-        }));
+        exceptions.getColumns().add(Ui.textColumn("Tình trạng", 200, 250, BankVariance.Item::status));
         var panel = Ui.tableCard(exceptions, controls, intro, summary,
                 Ui.label("Giao dịch cần kiểm tra", "section-title"));
         clearVariance();
@@ -178,8 +179,19 @@ final class BankReconciliationView extends VBox {
         varianceDifference.setText(month + " · " + comparison);
     }
 
-    private void load() {
-        run("Đang tải sao kê…", () -> services.bankReconciliation().list(user), result -> display(result, ""));
+    private void load(int index, String message) {
+        boolean pending = pendingOnly.isSelected();
+        table.getSelectionModel().clearSelection();
+        table.getItems().clear();
+        run("Đang tải sao kê…", () -> services.bankReconciliation().page(user, pending, index, ResultPager.SIZE), page -> {
+            if (index > 0 && page.rows().isEmpty()) {
+                load(0, message);
+                return;
+            }
+            table.getItems().setAll(page.rows());
+            pager.show(index, page.total());
+            status.setText(message + (page.total() == 0 ? "" : "Chọn một dòng chờ xử lý để ghép khoản thu hoặc đóng góp."));
+        });
     }
 
     private void importStatement() {
@@ -198,24 +210,31 @@ final class BankReconciliationView extends VBox {
                 count -> reloadAfterChange("Đã nhập " + count + " giao dịch mới. "));
     }
 
+    private void matchContribution(BankTransaction row) {
+        var confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                "Chỉ ghép với đóng góp chuyển khoản đã ghi nhận trùng mã, ngày và số tiền. Không tạo phiếu thu mới.");
+        confirm.initOwner(getScene().getWindow());
+        confirm.setTitle("Ghép đóng góp");
+        confirm.setHeaderText(row.input().reference() + " · " + Ui.date(row.input().date()) + " · " + Ui.money(row.input().amount()));
+        if (confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
+        run("Đang đối chiếu đóng góp…", () -> services.bankReconciliation().matchContribution(user, row.id()),
+                id -> reloadAfterChange("Đã đối chiếu với đóng góp #" + id + ". "));
+    }
+
     private void chooseCharge(BankTransaction row) {
-        run("Đang tải khoản phải thu…", () -> services.collections().charges(user, null, ""), charges -> {
-            display(rows, "");
-            if (getScene() == null) return;
-            var selected = selectCharge(row, charges);
-            if (selected == null) return;
-            run("Đang đối chiếu giao dịch…", () -> services.bankReconciliation().match(user, row.id(),
-                            selected.id(), selected.balance()),
-                    receipt -> reloadAfterChange("Đã đối chiếu với phiếu #" + receipt + ". "));
-        });
+        var selected = selectCharge(row);
+        if (selected == null) return;
+        run("Đang đối chiếu giao dịch…", () -> services.bankReconciliation().match(user, row.id(),
+                        selected.id(), selected.balance()),
+                receipt -> reloadAfterChange("Đã đối chiếu với phiếu #" + receipt + ". "));
     }
 
     private void reloadAfterChange(String message) {
         clearVariance();
-        run("Đang tải kết quả…", () -> services.bankReconciliation().list(user), result -> display(result, message));
+        load(0, message);
     }
 
-    private ChargeSummary selectCharge(BankTransaction row, List<ChargeSummary> charges) {
+    private ChargeSummary selectCharge(BankTransaction row) {
         var dialog = new Dialog<ChargeSummary>();
         dialog.initOwner(getScene().getWindow());
         dialog.setTitle("Ghép giao dịch với khoản thu");
@@ -228,9 +247,8 @@ final class BankReconciliationView extends VBox {
         accept.setDefaultButton(false);
         var search = Ui.textField("Tìm theo căn hộ, khoản thu, kỳ hoặc mã BM");
         search.setAccessibleText(search.getPromptText());
-        var candidates = new FilteredList<>(FXCollections.observableArrayList(charges));
         var options = Ui.<ChargeSummary>table();
-        options.setItems(candidates);
+        options.setAccessibleText("Khoản thu phù hợp");
         options.setPrefHeight(265);
         options.setPlaceholder(Ui.empty("Không có khoản phải thu phù hợp."));
         options.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_NEXT_COLUMN);
@@ -241,12 +259,45 @@ final class BankReconciliationView extends VBox {
         var balance = Ui.<ChargeSummary>moneyColumn("Còn nợ", ChargeSummary::balance);
         balance.setPrefWidth(115);
         options.getColumns().add(balance);
+        options.getColumns().forEach(column -> column.setSortable(false));
+        class Candidates {
+            final ResultPager pages = new ResultPager(this::load);
+            int revision;
+
+            void clear() {
+                revision++;
+                options.getSelectionModel().clearSelection();
+                options.getItems().clear();
+                options.setPlaceholder(Ui.empty("Đang tìm khoản thu…"));
+                pages.setDisable(true);
+            }
+
+            void load(int index) {
+                clear();
+                int request = revision;
+                String term = search.getText();
+                Ui.runInBackground(() -> services.collections().matchCandidates(user, term, index, ResultPager.SIZE), page -> {
+                    if (request != revision || !dialog.isShowing()) return;
+                    options.setPlaceholder(Ui.empty("Không có khoản phải thu phù hợp."));
+                    options.getItems().setAll(page.rows());
+                    pages.show(index, page.total());
+                    pages.setDisable(false);
+                }, failure -> {
+                    if (request != revision || !dialog.isShowing()) return;
+                    options.setPlaceholder(Ui.empty("Không thể tải dữ liệu. Nhấn Enter để thử lại."));
+                });
+            }
+        }
+        var candidates = new Candidates();
+        var delay = new PauseTransition(Duration.millis(300));
+        delay.setOnFinished(event -> candidates.load(0));
         search.textProperty().addListener((event, before, term) -> {
-            String key = term.strip().toLowerCase(Locale.ROOT);
-            options.getSelectionModel().clearSelection();
-            candidates.setPredicate(charge -> (charge.apartmentCode() + " " + charge.feeName() + " "
-                    + charge.period() + " " + PaymentQr.reference(charge.id())).toLowerCase(Locale.ROOT).contains(key));
+            candidates.clear();
+            delay.playFromStart();
         });
+        search.setOnAction(event -> { delay.stop(); candidates.load(0); });
+        dialog.setOnShown(event -> candidates.load(0));
+        dialog.setOnHidden(event -> delay.stop());
         var effect = Ui.label("Chọn khoản phải thu để xem cách ghi nhận.", "bm-help");
         effect.setWrapText(true);
         options.getSelectionModel().selectedItemProperty().addListener((event, before, charge) -> {
@@ -265,20 +316,9 @@ final class BankReconciliationView extends VBox {
         var details = new Label(Ui.date(row.input().date()) + " · " + row.input().payer() + "\n" + row.input().description());
         details.setWrapText(true);
         dialog.getDialogPane().setPrefWidth(670);
-        dialog.getDialogPane().setContent(new VBox(10, details, search, options, effect));
+        dialog.getDialogPane().setContent(new VBox(10, details, search, options, candidates.pages, effect));
         dialog.setResultConverter(button -> button == ButtonType.OK ? options.getSelectionModel().getSelectedItem() : null);
         return dialog.showAndWait().orElse(null);
-    }
-
-    private void display(List<BankTransaction> result, String message) {
-        rows = result;
-        filter();
-        long pending = rows.stream().filter(row -> row.paymentId() == null).count();
-        status.setText(message + pending + " chờ xử lý · " + (rows.size() - pending) + " đã đối chiếu");
-    }
-
-    private void filter() {
-        table.getItems().setAll(rows.stream().filter(row -> !pendingOnly.isSelected() || row.paymentId() == null).toList());
     }
 
     private <T> void run(String progress, Callable<T> work, Consumer<T> done) {

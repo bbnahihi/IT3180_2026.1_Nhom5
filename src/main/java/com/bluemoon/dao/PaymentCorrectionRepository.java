@@ -73,6 +73,9 @@ final class PaymentCorrectionRepository {
             default -> throw new IllegalArgumentException("Loại xử lý không hợp lệ.");
         }
 
+        PeriodLock.requireOpenCharge(connection, source.chargeId());
+        PeriodLock.requireOpen(connection, source.paidOn());
+        PeriodLock.requireOpen(connection, effectiveDate);
         BigDecimal remaining = advance.remaining().add(cash).subtract(allocation);
         if (remaining.compareTo(advance.remaining()) != 0) {
             saveAdvance(connection, paymentId, charge.apartmentId(), advance, remaining);

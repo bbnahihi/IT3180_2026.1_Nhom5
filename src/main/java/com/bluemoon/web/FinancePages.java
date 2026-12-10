@@ -88,7 +88,7 @@ public final class FinancePages {
         Long selected = v.optionalId("transaction");
         String matching = "";
         if (selected != null) {
-            var transaction = transactions.stream().filter(row -> row.id() == selected && row.paymentId() == null)
+            var transaction = transactions.stream().filter(row -> row.id() == selected && row.pending())
                     .findFirst().orElseThrow(() -> new IllegalArgumentException("Giao dịch không còn chờ đối chiếu."));
             // shortcut: a select lists every charge; add server-side paging/search if charge volume grows.
             var charges = optionMap(collections.charges(v.user(), null, ""),
@@ -102,7 +102,7 @@ public final class FinancePages {
                             + select("charge", "Khoản thu", null, charges, true)
                             + "<p>Nếu tạo phiếu thu mới, phần vượt số còn nợ được lưu làm số dư nộp trước.</p>")));
         }
-        var rows = transactions.stream().filter(row -> !pending || row.paymentId() == null)
+        var rows = transactions.stream().filter(row -> !pending || row.pending())
                 .map(row -> bankRow(row, month, pending)).toList();
         return section("Nhập sao kê", v.form("/bank/import", "Nhập và đối chiếu", """
                 <p>Dán CSV UTF-8 có dòng tiêu đề <code>reference,date,amount,payer,description</code>.
@@ -121,9 +121,9 @@ public final class FinancePages {
         var values = row.input();
         var cells = new ArrayList<>(cells(values.date(), values.reference(), values.payer(), money(values.amount()),
                 values.description()));
-        cells.add(row.paymentId() == null ? "<a href=\"/bank?transaction=" + row.id() + "&amp;month=" + text(month)
+        cells.add(row.pending() ? "<a href=\"/bank?transaction=" + row.id() + "&amp;month=" + text(month)
                 + (pending ? "&amp;pending=on" : "") + "\">Ghép khoản thu</a>"
-                : text("BM" + row.chargeId() + " · Phiếu #" + row.paymentId()));
+                : text(row.matchLabel()));
         return cells;
     }
 
@@ -139,12 +139,7 @@ public final class FinancePages {
                             case STATEMENT -> "Sao kê";
                             case RECEIPT -> "Phiếu #" + item.id();
                             case CONTRIBUTION -> "Đóng góp #" + item.id();
-                        }, item.reference(), item.date(), money(item.amount()), switch (item.source()) {
-                            case STATEMENT -> item.linkedReceiptId() == null ? "Chưa ghép khoản thu"
-                                    : "Kiểm tra phiếu #" + item.linkedReceiptId();
-                            case RECEIPT -> "Chưa có dòng sao kê khớp";
-                            case CONTRIBUTION -> "Chưa hỗ trợ ghép đóng góp";
-                        })).toList());
+                        }, item.reference(), item.date(), money(item.amount()), item.status())).toList());
     }
 
     private void importStatement(WebApp.View v) throws Exception {

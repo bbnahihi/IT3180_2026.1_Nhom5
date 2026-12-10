@@ -4,6 +4,9 @@ import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.BillingPeriod;
 import com.bluemoon.model.Domain.ChargeStatus;
 import com.bluemoon.model.Domain.HouseholdDebt;
+import com.bluemoon.service.CollectionService.DebtAge;
+import com.bluemoon.service.CollectionService.DebtFilter;
+import com.bluemoon.service.CollectionService.DebtSummary;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.scene.control.ComboBox;
@@ -40,6 +43,8 @@ final class DebtView extends VBox {
     private final TilePane summaries = new TilePane(12, 12);
     private final Label footer = Ui.label("", "muted");
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
+    private final ResultPager pager = new ResultPager(this::loadPage);
+    private DebtFilter applied;
 
     DebtView(AppServices services, AppUser user) {
         this.services = services;
@@ -76,9 +81,14 @@ final class DebtView extends VBox {
         }, widthProperty()));
         var toolbar = Ui.toolbar(periodFilter, apartmentFilter, statusFilter, new HBox(12, floorFrom, floorTo), filter, export);
         toolbar.disableProperty().bind(loading);
-        getChildren().addAll(summaries, Ui.tableCard(table, toolbar), footer);
+        var card = Ui.tableCard(table, toolbar);
+        pager.disableProperty().bind(loading);
+        pager.show(0, 0);
+        card.getChildren().add(pager);
+        getChildren().addAll(summaries, card, footer);
         table.setSelectionModel(null);
         configureTable();
+        table.getColumns().forEach(column -> column.setSortable(false));
         refresh();
     }
 
@@ -130,60 +140,86 @@ final class DebtView extends VBox {
         BillingPeriod period = periodsByLabel.get(periodFilter.getValue());
         if (period == null && !ALL_PERIODS.equals(periodFilter.getValue())) return;
         Long periodId = period == null ? null : period.id();
-        String filter = statusFilter.getValue();
-        String apartment = apartmentFilter.getText();
-        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
-        Integer firstFloor = floorValue(floorFrom);
-        Integer lastFloor = floorValue(floorTo);
-        ChargeStatus status = selectedStatus();
+        DebtAge age = switch (statusFilter.getValue()) {
+            case "Quá hạn" -> DebtAge.OVERDUE;
+            case AGED_DEBT -> DebtAge.AGED;
+            case "Còn nợ" -> DebtAge.OUTSTANDING;
+            default -> DebtAge.ALL;
+        };
+        applied = new DebtFilter(periodId, floorValue(floorFrom), floorValue(floorTo), selectedStatus(),
+                apartmentFilter.getText(), age, LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+        loadPage(0);
+    }
+
+    private void loadPage(int index) {
         loading.set(true);
         table.getItems().clear();
-        updateSummary(List.of());
+        updateSummary(DebtSummary.EMPTY);
         footer.setText("Đang tải công nợ…");
-        Ui.runInBackground(() -> services.collections().debts(user, periodId, firstFloor, lastFloor, status, apartment)
-                .stream().filter(row -> switch (filter) {
-                    case "Quá hạn" -> row.isOverdue(today, 0);
-                    case AGED_DEBT -> row.isOverdue(today, 3);
-                    case "Còn nợ" -> row.balance().signum() > 0;
-                    default -> true;
-                }).toList(), debts -> {
-            table.getItems().setAll(debts);
-            updateSummary(debts);
+        pager.loading(index);
+        Ui.runInBackground(() -> services.collections().debtPage(user, applied, index, ResultPager.SIZE), page -> {
+            if (page.rows().isEmpty() && index > 0) {
+                loadPage(0);
+                return;
+            }
+            table.getItems().setAll(page.rows());
+            if (!page.rows().isEmpty()) table.scrollTo(0);
+            pager.show(index, page.summary().total());
+            updateSummary(page.summary());
             loading.set(false);
         }, failure -> showLoadFailure(failure instanceof IllegalArgumentException ? failure.getMessage()
                 : "Không tải được công nợ. Bấm Lọc công nợ để thử lại."));
     }
 
     private void exportDebts() {
-        DateTimeFormatter date = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-        CsvExporter.save(getScene().getWindow(), "Xuất công nợ", "cong-no.csv",
-                List.of("Kỳ thu", "Căn hộ", "Người liên hệ", "Hạn thanh toán", "Phải thu (đ)",
-                        "Đã thanh toán (đ)", "Còn nợ (đ)", "Trạng thái"),
-                table.getItems().stream().map(row -> List.of(row.period(), row.apartmentCode(), row.householdName(),
-                        row.dueDate().format(date), row.totalDue().toPlainString(), row.paid().toPlainString(),
-                        row.balance().toPlainString(), status(row.status()))).toList());
+        if (loading.get() || getScene() == null) return;
+        var target = MonthlyReportExporter.chooseTarget(getScene().getWindow(), "Xuất công nợ", "cong-no.csv",
+                "Tệp CSV (*.csv)", "*.csv");
+        if (target == null) return;
+        var filter = applied;
+        String summary = footer.getText();
+        loading.set(true);
+        footer.setText("Đang xuất công nợ trên tất cả các trang…");
+        Ui.runInBackground(() -> {
+            var rows = services.collections().exportDebts(user, filter);
+            DateTimeFormatter date = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+            MonthlyReportExporter.replaceFile(target, temporary -> CsvExporter.write(temporary,
+                    List.of("Kỳ thu", "Căn hộ", "Người liên hệ", "Hạn thanh toán", "Phải thu (đ)",
+                            "Đã thanh toán (đ)", "Còn nợ (đ)", "Trạng thái"),
+                    rows.stream().map(row -> List.of(row.period(), row.apartmentCode(), row.householdName(),
+                            row.dueDate().format(date), row.totalDue().toPlainString(), row.paid().toPlainString(),
+                            row.balance().toPlainString(), status(row.status()))).toList()));
+            return target;
+        }, saved -> {
+            footer.setText(summary);
+            loading.set(false);
+            if (getScene() != null) Ui.info("Đã xuất tệp CSV", "Tệp đã được lưu tại:\n" + saved.toAbsolutePath());
+        }, failure -> {
+            footer.setText(summary);
+            loading.set(false);
+            if (getScene() != null) Ui.error("Không xuất được công nợ", failure);
+        });
     }
 
     private void showLoadFailure(String message) {
         footer.setText(message);
+        pager.show(0, 0);
         loading.set(false);
     }
 
-    private void updateSummary(List<HouseholdDebt> debts) {
-        BigDecimal totalDue = sum(debts, HouseholdDebt::totalDue);
-        BigDecimal paid = sum(debts, HouseholdDebt::paid);
-        BigDecimal balance = sum(debts, HouseholdDebt::balance);
-        long complete = debts.stream().filter(row -> row.status() == ChargeStatus.PAID).count();
-        long billed = debts.stream().filter(row -> row.totalDue().signum() > 0).count();
+    private void updateSummary(DebtSummary summary) {
+        BigDecimal totalDue = summary.totalDue();
+        BigDecimal paid = summary.paid();
+        BigDecimal balance = summary.balance();
         String rate = totalDue.signum() == 0 ? "" : " · "
                 + paid.multiply(BigDecimal.valueOf(100)).divide(totalDue, 1, RoundingMode.HALF_UP)
                         .toPlainString().replace('.', ',') + "%";
         setMetric(0, "Tổng phải thu", Ui.money(totalDue), "");
         setMetric(1, "Đã thanh toán" + rate, Ui.money(paid), "summary-accent");
         setMetric(2, "Còn nợ", Ui.money(balance), "summary-warn");
-        boolean allPeriods = ALL_PERIODS.equals(periodFilter.getValue());
-        setMetric(3, allPeriods ? "Dòng đã đóng đủ" : "Hộ đã hoàn tất", complete + "/" + billed, "");
-        footer.setText(debts.stream().filter(row -> row.balance().signum() > 0).count()
+        boolean allPeriods = applied.periodId() == null;
+        setMetric(3, allPeriods ? "Dòng đã đóng đủ" : "Hộ đã hoàn tất", summary.complete() + "/" + summary.billed(), "");
+        footer.setText(summary.outstanding()
                 + (allPeriods ? " dòng còn nợ" : " hộ còn nợ") + " · Tổng công nợ " + Ui.money(balance));
     }
 
@@ -199,10 +235,6 @@ final class DebtView extends VBox {
             case "Không phát sinh" -> ChargeStatus.NO_CHARGE;
             default -> null;
         };
-    }
-
-    private static BigDecimal sum(List<HouseholdDebt> rows, Function<HouseholdDebt, BigDecimal> value) {
-        return rows.stream().map(value).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private static VBox metric(String title, String value, String valueStyle) {

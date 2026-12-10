@@ -13,6 +13,9 @@ import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.Spinner;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.TextArea;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.GridPane;
@@ -50,20 +53,86 @@ final class BillingView extends VBox {
 
     private void configureTable() {
         table.setPlaceholder(Ui.empty(status));
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_NEXT_COLUMN);
-        table.getColumns().add(Ui.textColumn("Kỳ thu", 90, 125, BillingPeriod::label));
-        table.getColumns().add(Ui.textColumn("Ngày phát hành", 128, 155, period -> Ui.date(period.issueDate())));
-        table.getColumns().add(Ui.textColumn("Hạn nộp", 96, 130, period -> Ui.date(period.dueDate())));
-        table.getColumns().add(Ui.textColumn("Số khoản", 88, 105, period -> Integer.toString(period.chargeCount())));
+        Ui.fitTableColumns(table);
+        table.getColumns().add(Ui.textColumn("Kỳ thu", 80, 125, BillingPeriod::label));
+        table.getColumns().add(Ui.textColumn("Phát hành", 112, 155, period -> Ui.date(period.issueDate())));
+        table.getColumns().add(Ui.textColumn("Hạn nộp", 112, 130, period -> Ui.date(period.dueDate())));
+        table.getColumns().add(Ui.textColumn("Số mục", 76, 105, period -> Integer.toString(period.chargeCount())));
         var due = Ui.<BillingPeriod>moneyColumn("Tổng phải thu", BillingPeriod::totalAmount);
+        due.setMinWidth(132);
         due.setPrefWidth(150);
         table.getColumns().add(due);
-        table.getColumns().add(Ui.actionColumn("Thao tác", period -> {
+        table.getColumns().add(Ui.textColumn("Sổ", 90, 110, p -> p.closed() ? "Đã chốt" : "Đang mở"));
+        var actions = Ui.<BillingPeriod>actionColumn("Thao tác", period -> {
             Button details = Ui.button("Bảng kê", false);
             details.setOnAction(event -> viewCharges.accept(period.id()));
-            return new HBox(details);
-        }));
+            var menu = new MenuButton("", new org.kordamp.ikonli.javafx.FontIcon("fth-more-horizontal"));
+            menu.setAccessibleText("Sổ kỳ " + period.label());
+            menu.getStyleClass().add("bm-row-menu");
+            var history = new MenuItem("Lịch sử chốt sổ");
+            history.setOnAction(event -> history(period));
+            menu.getItems().add(history);
+            if (user.role() == Role.ACCOUNTANT && !period.closed() || user.role() == Role.ADMIN && period.closed()) {
+                var change = new MenuItem(period.closed() ? "Mở lại kỳ" : "Chốt sổ tháng");
+                change.setOnAction(event -> changeLock(period, false));
+                menu.getItems().add(change);
+            }
+            if (user.role() == Role.ACCOUNTANT && !period.closed()) {
+                var annual = new MenuItem("Chốt cả năm " + period.year());
+                annual.setOnAction(event -> changeLock(period, true));
+                menu.getItems().add(annual);
+            }
+            return new HBox(4, details, menu);
+        });
+        actions.setMinWidth(144);
+        table.getColumns().add(actions);
         table.setSelectionModel(null);
+        table.disableProperty().bind(loading);
+    }
+
+    private void history(BillingPeriod period) {
+        loading.set(true);
+        Ui.runInBackground(() -> services.billing().history(user, period.id()), events -> {
+            loading.set(false);
+            var dialog = new Dialog<Void>();
+            dialog.initOwner(getScene().getWindow());
+            dialog.setTitle("Lịch sử chốt sổ " + period.label());
+            var text = new TextArea(events.isEmpty() ? "Kỳ này chưa từng chốt sổ." : String.join("\n\n", events));
+            text.setWrapText(true);
+            text.setEditable(false);
+            dialog.getDialogPane().setContent(text);
+            dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+            dialog.showAndWait();
+        }, error -> {
+            loading.set(false);
+            Ui.error("Không tải được lịch sử", error);
+        });
+    }
+
+    private void changeLock(BillingPeriod period, boolean year) {
+        var dialog = new Dialog<ButtonType>();
+        dialog.initOwner(getScene().getWindow());
+        String action = period.closed() ? "Mở lại" : "Chốt sổ";
+        dialog.setTitle(action + (year ? " năm " + period.year() : " kỳ " + period.label()));
+        dialog.setHeaderText(period.closed() ? "Cho phép ghi nhận và điều chỉnh giao dịch trong kỳ này?"
+                : "Khóa thu, chi và điều chỉnh " + (year ? "cho cả 12 tháng?" : "trong kỳ này?"));
+        var reason = Ui.textField("Nhập lý do để lưu vào nhật ký");
+        var form = new GridPane();
+        addRow(form, 0, "Lý do", reason);
+        form.setHgap(12);
+        form.setPrefWidth(430);
+        dialog.getDialogPane().setContent(form);
+        var save = new ButtonType(action, ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
+        dialog.getDialogPane().lookupButton(save).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            event.consume();
+            String note = reason.getText();
+            Ui.submitInBackground(dialog, save, "Đang lưu…", () -> {
+                services.billing().changeLock(user, period, !period.closed(), year, note);
+                return true;
+            }, saved -> load(), failure -> Ui.error("Không thể thay đổi sổ", failure));
+        });
+        dialog.showAndWait();
     }
 
     private void load() {

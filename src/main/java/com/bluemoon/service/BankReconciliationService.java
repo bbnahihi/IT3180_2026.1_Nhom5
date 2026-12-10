@@ -1,5 +1,6 @@
 package com.bluemoon.service;
 
+import com.bluemoon.dao.AppRepository;
 import com.bluemoon.dao.BankTransactionRepository;
 import com.bluemoon.model.BankTransaction;
 import com.bluemoon.model.BankTransaction.Input;
@@ -33,6 +34,11 @@ public final class BankReconciliationService {
     public List<BankTransaction> list(AppUser user) throws SQLException {
         AccessRules.requireRole(user, Role.ACCOUNTANT);
         return repository.list();
+    }
+
+    public AppRepository.Page<BankTransaction> page(AppUser user, boolean pending, int index, int size) throws SQLException {
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
+        return repository.page(pending, new AppRepository.PageRequest(index, size));
     }
 
     public int importStatement(AppUser user, Path source) throws IOException, SQLException {
@@ -95,6 +101,12 @@ public final class BankReconciliationService {
             throw new IllegalArgumentException("Hãy chọn tháng hợp lệ để kiểm tra chênh lệch.");
         }
         return repository.variance(month);
+    }
+
+    public long matchContribution(AppUser user, long transactionId) throws SQLException {
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
+        if (transactionId <= 0) throw new IllegalArgumentException("Hãy chọn giao dịch cần ghép đóng góp.");
+        return repository.matchContribution(transactionId, user.id());
     }
 
     public long match(AppUser user, long transactionId, long chargeId, BigDecimal expectedBalance) throws SQLException {

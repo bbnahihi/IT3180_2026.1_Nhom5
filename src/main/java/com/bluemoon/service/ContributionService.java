@@ -4,6 +4,7 @@ import com.bluemoon.dao.AppRepository;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Contribution;
 import com.bluemoon.model.Domain.ContributionRecord;
+import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.Role;
 
 import java.math.BigDecimal;
@@ -39,7 +40,11 @@ public final class ContributionService {
             throw new IllegalArgumentException("Ngày nhận không được lớn hơn ngày hiện tại.");
         }
         if (contribution.method() == null) throw new IllegalArgumentException("Chọn hình thức nhận tiền.");
-        if (contribution.reference() != null && contribution.reference().length() > 120) {
+        if (contribution.method() == PaymentMethod.BANK_TRANSFER
+                && (contribution.reference() == null || contribution.reference().isBlank())) {
+            throw new IllegalArgumentException("Hãy nhập mã giao dịch chuyển khoản.");
+        }
+        if (contribution.reference() != null && contribution.reference().strip().length() > 120) {
             throw new IllegalArgumentException("Mã giao dịch tối đa 120 ký tự.");
         }
         if (contribution.note() != null && contribution.note().length() > 500) {

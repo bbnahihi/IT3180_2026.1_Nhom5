@@ -260,7 +260,7 @@ final class ContributionView extends VBox {
             @Override public PaymentMethod fromString(String value) { return PaymentMethod.CASH; }
         });
         style(method);
-        var reference = Ui.textField("Mã giao dịch (không bắt buộc)");
+        var reference = Ui.textField("Bắt buộc khi chuyển khoản");
         var note = Ui.textField("Ghi chú (không bắt buộc)");
         GridPane form = form();
         addRow(form, 0, "Căn hộ", apartment);

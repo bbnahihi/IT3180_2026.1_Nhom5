@@ -11,10 +11,11 @@ import com.bluemoon.model.Domain.Resident;
 import com.bluemoon.model.Domain.ResidentDirectoryEntry;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.service.HouseholdHeadExistsException;
-import javafx.beans.binding.Bindings;
+import com.bluemoon.service.ResidentService.DirectoryFilter;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -47,13 +48,16 @@ final class ResidentView extends VBox {
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
     private final Label actionStatus = Ui.label("", "muted");
+    private final Button export = Ui.button("Xuất Excel", false);
+    private final ResultPager pager = new ResultPager(this::loadPage);
+    private DirectoryFilter applied;
 
     ResidentView(AppServices services, AppUser user) {
         this.services = services;
         this.user = user;
         setSpacing(18);
         search.setPrefWidth(240);
-        search.setAccessibleText("Tìm theo mã căn, họ tên, CCCD, điện thoại hoặc tầng");
+        search.setAccessibleText("Tìm theo mã căn, vị trí, họ tên, CCCD, điện thoại hoặc tầng");
         search.setTooltip(new Tooltip(search.getAccessibleText()));
         statusFilter.getStyleClass().add("bm-input");
         statusFilter.getItems().setAll(ResidenceStatus.values());
@@ -79,10 +83,7 @@ final class ResidentView extends VBox {
         if (user.role() == Role.ADMIN) {
             Button add = Ui.button("Thêm nhân khẩu", true);
             add.setOnAction(event -> edit(null));
-            Button export = Ui.button("Xuất Excel", false);
-            export.setTooltip(new Tooltip("Lưu danh sách nhân khẩu đang hiển thị thành tệp Excel."));
-            export.disableProperty().bind(Bindings.createBooleanBinding(
-                    () -> table.getItems().stream().noneMatch(entry -> entry.resident() != null), table.getItems()));
+            export.setTooltip(new Tooltip("Xuất nhân khẩu theo bộ lọc đã áp dụng trên tất cả các trang."));
             export.setOnAction(event -> exportRoster());
             includeDeparted.setOnAction(event -> {
                 if (includeDeparted.isSelected()) statusFilter.setValue(null);
@@ -94,8 +95,12 @@ final class ResidentView extends VBox {
         tableStatus.setWrapText(true);
         actionStatus.visibleProperty().bind(actionStatus.textProperty().isNotEmpty());
         actionStatus.managedProperty().bind(actionStatus.visibleProperty());
-        getChildren().add(Ui.tableCard(table, toolbar, actionStatus));
+        var card = Ui.tableCard(table, toolbar, actionStatus);
+        pager.disableProperty().bind(busy);
+        card.getChildren().add(pager);
+        getChildren().add(card);
         configureTable();
+        table.getColumns().forEach(column -> column.setSortable(false));
         load();
     }
 
@@ -114,6 +119,7 @@ final class ResidentView extends VBox {
         table.getColumns().add(Ui.textColumn("CCCD / CMND", 128, 128, entry -> entry.resident() == null
                 || entry.resident().nationalId() == null ? "" : entry.resident().nationalId()));
         table.getColumns().add(Ui.textColumn("Liên hệ", 112, 128, entry -> entry.apartment().contactPhone()));
+        table.getColumns().add(Ui.textColumn("Vị trí căn hộ", 130, 180, entry -> entry.apartment().location()));
         table.getColumns().add(Ui.textColumn("Cư trú", 112, 160, entry -> {
             Resident resident = entry.resident();
             if (resident == null) return "";
@@ -144,30 +150,43 @@ final class ResidentView extends VBox {
 
     private void load() {
         if (busy.get()) return;
-        String term = search.getText();
-        ResidenceStatus status = statusFilter.getValue();
-        boolean showDeparted = includeDeparted.isSelected();
+        applied = new DirectoryFilter(search.getText(), statusFilter.getValue(), includeDeparted.isSelected(), LocalDate.now());
+        loadPage(0);
+    }
+
+    private void loadPage(int index) {
         busy.set(true);
+        export.setDisable(true);
         table.getItems().clear();
         tableStatus.setText("Đang tải hồ sơ cư dân…");
-        Ui.runInBackground(() -> services.residents().search(user, term, status, showDeparted), rows -> {
+        pager.loading(index);
+        Ui.runInBackground(() -> services.residents().searchPage(user, applied, index, ResultPager.SIZE), page -> {
+            if (page.rows().isEmpty() && index > 0) {
+                loadPage(0);
+                return;
+            }
             tableStatus.setText("Không tìm thấy hồ sơ phù hợp.");
-            table.getItems().setAll(rows);
+            table.getItems().setAll(page.rows());
+            if (!page.rows().isEmpty()) table.scrollTo(0);
+            pager.show(index, page.total());
+            export.setDisable(page.residentCount() == 0);
             busy.set(false);
         }, failure -> {
             tableStatus.setText("Không tải được hồ sơ cư dân. Bấm Tìm kiếm để thử lại.");
+            pager.show(0, 0);
             busy.set(false);
         });
     }
 
     private void exportRoster() {
         if (busy.get() || user.role() != Role.ADMIN || getScene() == null) return;
-        var rows = List.copyOf(table.getItems());
+        var filter = applied;
         var date = LocalDate.now();
         var target = MonthlyReportExporter.chooseTarget(getScene().getWindow(), "Xuất danh sách nhân khẩu",
                 "danh-sach-nhan-khau-" + date + ".xlsx", "Bảng tính Excel (*.xlsx)", "*.xlsx");
         if (target == null) return;
         prepare("Đang xuất danh sách nhân khẩu…", "Không xuất được danh sách nhân khẩu", () -> {
+            var rows = services.residents().exportRows(user, filter);
             ResidentRosterExporter.write(user, target, rows, date);
             return target;
         }, saved -> Ui.info("Đã xuất Excel", "Tệp đã được lưu tại:\n" + saved.toAbsolutePath()));
@@ -278,7 +297,7 @@ final class ResidentView extends VBox {
                     nationalId.getText(), relationship.getValue(), moveIn.getValue());
             saveResident(dialog, save, resident, false);
         });
-        if (dialog.showAndWait().filter(save::equals).isPresent()) load();
+        if (dialog.showAndWait().filter(save::equals).isPresent()) loadPage(pager.index());
     }
 
     private void saveResident(Dialog<ButtonType> dialog, ButtonType save, Resident resident, boolean replaceHead) {
@@ -308,7 +327,7 @@ final class ResidentView extends VBox {
                 .findFirst().orElse(null);
         if (resident == null) {
             Ui.info("Hồ sơ đã thay đổi", "Nhân khẩu này đã chuyển đi. Danh sách sẽ được cập nhật.");
-            load();
+            loadPage(pager.index());
             return;
         }
         Dialog<ButtonType> dialog = new Dialog<>();
@@ -324,6 +343,9 @@ final class ResidentView extends VBox {
         var moveOut = Ui.datePicker(LocalDate.now());
         moveOut.getStyleClass().add("bm-input");
         addRow(form, 0, "Ngày chuyển đi", moveOut);
+        if (household.size() == 1) {
+            form.add(Ui.label("Người cuối cùng chuyển đi sẽ khóa các tài khoản cư dân của căn hộ.", "muted"), 0, 1, 2, 1);
+        }
         var successor = new ComboBox<Resident>();
         boolean needsSuccessor = resident.relationship() == HouseholdRelationship.HEAD && household.size() > 1;
         if (needsSuccessor) {
@@ -350,7 +372,7 @@ final class ResidentView extends VBox {
                 return null;
             }, ignored -> {}, failure -> Ui.error("Không ghi nhận được ngày chuyển đi", failure));
         });
-        if (dialog.showAndWait().filter(save::equals).isPresent()) load();
+        if (dialog.showAndWait().filter(save::equals).isPresent()) loadPage(pager.index());
     }
 
     private void showDetails(ResidentDirectoryEntry selected) {
@@ -439,5 +461,37 @@ final class ResidentView extends VBox {
         form.add(label, 0, row);
         form.add(field, 1, row);
         GridPane.setHgrow(field, Priority.ALWAYS);
+    }
+}
+
+final class ResultPager extends HBox {
+    static final int SIZE = 25;
+    private final Label label = Ui.label("", "bm-muted");
+    private final Button previous = Ui.button("Trang trước", false);
+    private final Button next = Ui.button("Trang sau", false);
+    private int index;
+    private long pages;
+
+    ResultPager(java.util.function.IntConsumer load) {
+        super(10);
+        setAlignment(Pos.CENTER_LEFT);
+        getStyleClass().add("bm-pager");
+        getChildren().addAll(label, Ui.spacer(), previous, next);
+        previous.setOnAction(event -> load.accept(index - 1));
+        next.setOnAction(event -> load.accept(index + 1));
+    }
+
+    int index() { return index; }
+
+    void loading(int requested) {
+        label.setText("Đang tải trang " + (requested + 1) + (requested > 0 ? "/" + pages : "") + "…");
+    }
+
+    void show(int index, long total) {
+        this.index = index;
+        pages = Math.max(1, (total + SIZE - 1) / SIZE);
+        previous.setDisable(index == 0);
+        next.setDisable(index + 1 >= pages);
+        label.setText("Trang " + (index + 1) + "/" + pages + " · " + SIZE + " dòng/trang · Tổng " + total + " dòng");
     }
 }

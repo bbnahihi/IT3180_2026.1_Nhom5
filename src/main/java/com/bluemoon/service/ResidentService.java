@@ -33,26 +33,33 @@ public final class ResidentService {
 
     public List<ResidentDirectoryEntry> search(AppUser user, String term, ResidenceStatus status,
                                                boolean includeDeparted) throws SQLException {
-        AccessRules.requireSignedIn(user);
+        return directory(user, new DirectoryFilter(term, status, includeDeparted, LocalDate.now()), null, false).rows();
+    }
+
+    public record DirectoryFilter(String term, ResidenceStatus status, boolean includeDeparted, LocalDate asOf) {
+        public DirectoryFilter { term = term == null ? "" : term.trim(); }
+        public String normalizedTerm() { return normalize(term); }
+    }
+    public record DirectoryPage(List<ResidentDirectoryEntry> rows, long total, long residentCount) {}
+
+    public DirectoryPage searchPage(AppUser user, DirectoryFilter filter, int index, int size) throws SQLException {
+        return directory(user, filter, new AppRepository.PageRequest(index, size), false);
+    }
+
+    public List<ResidentDirectoryEntry> exportRows(AppUser user, DirectoryFilter filter) throws SQLException {
+        return directory(user, filter, null, true).rows();
+    }
+
+    private DirectoryPage directory(AppUser user, DirectoryFilter filter, AppRepository.PageRequest page,
+                                    boolean export) throws SQLException {
+        if (export) AccessRules.requireRole(user, Role.ADMIN);
+        else AccessRules.requireSignedIn(user);
         Long apartmentId = user.role() == Role.RESIDENT ? user.apartmentId() : null;
-        if (user.role() == Role.RESIDENT && apartmentId == null) return List.of();
-        String query = normalize(term);
-        Integer floor = query.matches("\\d{1,2}") ? Integer.valueOf(query) : null;
-        return repository.listResidentDirectory(apartmentId, LocalDate.now(), includeDeparted && user.role() == Role.ADMIN)
-                .stream().filter(entry -> {
-            if (status != null && entry.residenceStatus() != status) return false;
-            if (query.isEmpty()) return true;
-            var apartment = entry.apartment();
-            var resident = entry.resident();
-            return (normalize(apartment.code()).startsWith(query)
-                    || normalize(apartment.code().substring(1)).startsWith(query))
-                    || normalize(apartment.householdCode()).contains(query)
-                    || normalize(apartment.householdName()).contains(query)
-                    || apartment.contactPhone().contains(query)
-                    || (floor != null && apartment.floor() == floor)
-                    || (resident != null && (normalize(resident.fullName()).contains(query)
-                    || (resident.nationalId() != null && resident.nationalId().equals(term.trim()))));
-        }).toList();
+        if (user.role() == Role.RESIDENT && apartmentId == null) return new DirectoryPage(List.of(), 0, 0);
+        if (filter.includeDeparted() && user.role() != Role.ADMIN) {
+            filter = new DirectoryFilter(filter.term(), filter.status(), false, filter.asOf());
+        }
+        return repository.residentDirectory(apartmentId, filter, page, export);
     }
 
     public List<Resident> list(AppUser user, long apartmentId) throws SQLException {

@@ -34,7 +34,7 @@ final class LoginView extends StackPane {
     }
 
     private VBox loginForm() {
-        TextField identifier = AuthLayout.textField("Nhập email hoặc số điện thoại");
+        TextField identifier = AuthLayout.textField("Nhập tên đăng nhập, email hoặc số điện thoại");
         AuthLayout.focusOnAttach(identifier);
         PasswordField password = new PasswordField();
         password.setPromptText("Nhập mật khẩu");
@@ -58,7 +58,7 @@ final class LoginView extends StackPane {
 
         return new VBox(16, AuthLayout.formHeading("Đăng nhập",
                 "Chào mừng trở lại! Đăng nhập để xem và quản lý thu phí chung cư BlueMoon."),
-                AuthLayout.field("Email hoặc số điện thoại", identifier, "user"), passwordField,
+                AuthLayout.field("Tên đăng nhập, email hoặc số điện thoại", identifier, "user"), passwordField,
                 options, AuthLayout.alert(error, true), submit);
     }
 
@@ -71,7 +71,7 @@ final class LoginView extends StackPane {
                 onLogin.accept(user);
                 return;
             }
-            loginFailed(submit, error, "Email, số điện thoại hoặc mật khẩu chưa đúng. Vui lòng kiểm tra lại.");
+            loginFailed(submit, error, "Thông tin đăng nhập chưa đúng. Vui lòng kiểm tra lại.");
         }, failure -> loginFailed(submit, error, failure instanceof AccountLockedException
                 ? failure.getMessage()
                 : "Không thể đăng nhập lúc này. Vui lòng thử lại."));

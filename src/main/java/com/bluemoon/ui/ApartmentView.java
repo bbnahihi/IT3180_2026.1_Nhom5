@@ -26,7 +26,7 @@ import java.util.Locale;
 final class ApartmentView extends VBox {
     private final AppServices services;
     private final AppUser user;
-    private final javafx.scene.control.TextField search = Ui.textField("Tìm mã căn, mã hộ hoặc liên hệ");
+    private final javafx.scene.control.TextField search = Ui.textField("Tìm mã căn, vị trí, mã hộ, liên hệ");
     private final TableView<Apartment> table = Ui.table();
     private final Label tableStatus = Ui.label("", "muted");
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
@@ -36,7 +36,7 @@ final class ApartmentView extends VBox {
         this.user = user;
         setSpacing(18);
         search.setPrefWidth(240);
-        search.setAccessibleText("Tìm theo mã căn, mã hộ khẩu, tên, số điện thoại hoặc tầng");
+        search.setAccessibleText("Tìm theo mã căn, vị trí, mã hộ khẩu, tên, số điện thoại hoặc tầng");
         search.setTooltip(new javafx.scene.control.Tooltip(search.getAccessibleText()));
         search.setOnAction(event -> load());
         var find = Ui.button("Tìm kiếm", user.role() != Role.ADMIN);
@@ -64,6 +64,7 @@ final class ApartmentView extends VBox {
         table.getColumns().add(Ui.textColumn("Mã căn", 84, 96, Apartment::code));
         table.getColumns().add(Ui.textColumn("Tầng", 64, 84,
                 apartment -> apartment.floor() == 0 ? "Chưa xác định" : Integer.toString(apartment.floor())));
+        table.getColumns().add(Ui.textColumn("Vị trí", 120, 180, Apartment::location));
         table.getColumns().add(Ui.textColumn("Mã hộ khẩu", 104, 112, Apartment::householdCode));
         table.getColumns().add(Ui.textColumn("Diện tích", 84, 92,
                 apartment -> apartment.areaM2().stripTrailingZeros().toPlainString() + " m²"));
@@ -89,6 +90,7 @@ final class ApartmentView extends VBox {
         Ui.runInBackground(() -> services.apartments().list(user).stream()
                 .filter(apartment -> term.isEmpty() || apartment.code().toLowerCase(Locale.ROOT).contains(term)
                         || apartment.householdCode().toLowerCase(Locale.ROOT).contains(term)
+                        || apartment.location() != null && apartment.location().toLowerCase(Locale.ROOT).contains(term)
                         || apartment.householdName().toLowerCase(Locale.ROOT).contains(term)
                         || apartment.contactPhone().contains(term)
                         || Integer.toString(apartment.floor()).equals(term))
@@ -112,6 +114,7 @@ final class ApartmentView extends VBox {
 
         var code = Ui.textField("Một chữ cái và 3–4 chữ số");
         var householdCode = Ui.textField("Nhập mã hộ");
+        var location = Ui.textField("Tòa, sảnh hoặc địa chỉ (tối đa 255 ký tự)");
         var area = Ui.textField("Nhập diện tích theo m²");
         var household = Ui.textField("Tên người liên hệ");
         var phone = Ui.textField("Số điện thoại");
@@ -128,11 +131,12 @@ final class ApartmentView extends VBox {
             @Override public OccupancyStatus fromString(String value) { return OccupancyStatus.OCCUPIED; }
         });
         occupancy.getStyleClass().add("bm-input");
-        var active = new CheckBox("Tính phí cho các kỳ mới");
+        var active = new CheckBox("Đang hoạt động và tính phí cho kỳ mới");
         active.setSelected(true);
         if (current != null) {
             code.setText(current.code());
             householdCode.setText(current.householdCode());
+            location.setText(current.location());
             area.setText(current.areaM2().stripTrailingZeros().toPlainString());
             household.setText(current.householdName());
             phone.setText(current.contactPhone());
@@ -155,7 +159,14 @@ final class ApartmentView extends VBox {
         addRow(form, 6, "Ngày nhận nhà", moveInDate);
         addRow(form, 7, "Ngày hộ thực tế chuyển đến", householdMoveInDate);
         addRow(form, 8, "Tình trạng căn hộ", occupancy);
-        form.add(active, 1, 9);
+        addRow(form, 9, "Vị trí căn hộ", location);
+        form.add(active, 1, 10);
+        if (current != null && current.active()) {
+            var warning = Ui.label("Bỏ chọn sẽ khóa tài khoản cư dân của căn này.\nKích hoạt lại căn hộ không tự mở khóa tài khoản.", "muted");
+            warning.visibleProperty().bind(active.selectedProperty().not());
+            warning.managedProperty().bind(warning.visibleProperty());
+            form.add(warning, 1, 11);
+        }
         Label feedback = Ui.label("", "inline-error");
         feedback.setWrapText(true);
         feedback.visibleProperty().bind(feedback.textProperty().isNotEmpty());
@@ -177,7 +188,7 @@ final class ApartmentView extends VBox {
             }
             var input = new Apartment(current == null ? null : current.id(), code.getText(), householdCode.getText(),
                     areaValue, household.getText(), phone.getText(), moveInDate.getValue(), occupancy.getValue(),
-                    active.isSelected(), householdMoveInDate.getValue());
+                    active.isSelected(), householdMoveInDate.getValue(), location.getText());
             Ui.submitInBackground(dialog, save, "Đang lưu căn hộ…", () -> {
                 services.apartments().save(user, input);
                 return null;

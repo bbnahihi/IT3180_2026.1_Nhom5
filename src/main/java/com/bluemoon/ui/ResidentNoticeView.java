@@ -6,6 +6,7 @@ import com.bluemoon.model.Domain.Role;
 import com.bluemoon.model.ResidentNotice;
 import com.bluemoon.model.ResidentNotice.EmailAttempt;
 import com.bluemoon.model.ResidentNotice.EmailStatus;
+import com.bluemoon.model.ResidentNotice.Emergency;
 import com.bluemoon.model.ResidentNotice.Kind;
 import com.bluemoon.model.ResidentNotice.Schedule;
 import com.bluemoon.model.ResidentNotice.Target;
@@ -24,6 +25,8 @@ import javafx.scene.control.Spinner;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextArea;
+import javafx.stage.Window;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
@@ -42,6 +45,7 @@ final class ResidentNoticeView extends VBox {
     private final Label feedback = Ui.label("", "muted");
     private final TableView<ResidentNotice> history = Ui.table();
     private final TableView<EmailAttempt> emailHistory = Ui.table();
+    private final TableView<Emergency> emergencies = Ui.table();
     private final ComboBox<BillingPeriod> periods = new ComboBox<>();
     private final ComboBox<String> kinds = new ComboBox<>();
     private final TableView<Target> targets = Ui.table();
@@ -59,25 +63,29 @@ final class ResidentNoticeView extends VBox {
         feedback.managedProperty().bind(feedback.visibleProperty());
         getChildren().addAll(feedback, content);
         VBox.setVgrow(content, Priority.ALWAYS);
+        var tabs = new TabPane();
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        content.getChildren().add(tabs);
+        VBox.setVgrow(tabs, Priority.ALWAYS);
         if (user.role() == Role.RESIDENT) {
-            content.getChildren().add(historyPane(false));
-            VBox.setVgrow(content.getChildren().getFirst(), Priority.ALWAYS);
+            var inbox = new Tab("Thông báo thu phí", historyPane(false));
+            tabs.getTabs().add(inbox);
+            inbox.setOnSelectionChanged(event -> {
+                if (inbox.isSelected()) loadHistory("");
+            });
             loadHistory("");
         } else {
             var composer = new Tab("Gửi thông báo", composerPane());
             var sent = new Tab("Lịch sử gửi", historyPane(true));
             var emails = new Tab("Lịch sử email", emailHistoryPane());
             var scheduled = new Tab("Lịch nhắc nợ", schedulePane());
-            var tabs = new TabPane(composer, sent, emails, scheduled);
-            tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+            tabs.getTabs().addAll(composer, sent, emails, scheduled);
             tabs.getSelectionModel().selectedItemProperty().addListener((event, before, selected) -> {
                 if (selected == sent) loadHistory("");
                 if (selected == emails) loadEmailHistory();
                 if (selected == scheduled) loadSchedule();
                 if (selected == composer) feedback.setText("");
             });
-            content.getChildren().add(tabs);
-            VBox.setVgrow(tabs, Priority.ALWAYS);
             run("Đang tải kỳ thu…", () -> services.billing().list(user), available -> {
                 periods.getItems().setAll(available);
                 periods.getSelectionModel().selectFirst();
@@ -85,6 +93,87 @@ final class ResidentNoticeView extends VBox {
                 else loadTargets("");
             });
         }
+        if (user.role() == Role.ADMIN || user.role() == Role.RESIDENT) {
+            var emergency = new Tab("Cảnh báo khẩn cấp", emergencyPane());
+            tabs.getTabs().add(emergency);
+            emergency.setOnSelectionChanged(event -> {
+                if (emergency.isSelected()) loadEmergencies("");
+            });
+        }
+    }
+
+    private Node emergencyPane() {
+        var refresh = Ui.button("Làm mới", false);
+        refresh.setOnAction(event -> loadEmergencies(""));
+        var toolbar = Ui.toolbar(refresh, details(emergencies, Emergency::message));
+        emergencies.setPlaceholder(Ui.empty("Chưa có cảnh báo khẩn cấp."));
+        emergencies.getColumns().add(Ui.textColumn("Thời điểm gửi", 140, 165, e -> SENT_AT.format(e.sentAt())));
+        emergencies.getColumns().add(Ui.textColumn("Người gửi", 140, 180, Emergency::sender));
+        emergencies.getColumns().add(Ui.textColumn("Nội dung", 240, 520, Emergency::message));
+        if (user.role() == Role.RESIDENT) return Ui.tableCard(emergencies, toolbar);
+
+        var message = new TextArea();
+        message.setWrapText(true);
+        message.setPrefRowCount(3);
+        message.setPromptText("Cảnh báo đến tất cả tài khoản cư dân đang hoạt động (tối đa 1.000 ký tự)");
+        message.setAccessibleText("Nội dung cảnh báo khẩn cấp");
+        var send = Ui.button("Gửi cảnh báo khẩn cấp", true);
+        send.disableProperty().bind(message.textProperty().isEmpty());
+        send.setOnAction(event -> {
+            String text = message.getText().strip();
+            if (text.isEmpty() || text.length() > 1000) {
+                feedback.setText("Nhập nội dung cảnh báo từ 1 đến 1.000 ký tự.");
+                return;
+            }
+            var confirm = messageDialog(getScene().getWindow(), Alert.AlertType.CONFIRMATION,
+                    "Gửi cảnh báo trong ứng dụng đến tất cả cư dân đang hoạt động?", text);
+            ((Button) confirm.getDialogPane().lookupButton(ButtonType.OK)).setText("Gửi cảnh báo");
+            if (confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
+            run("Đang gửi cảnh báo…", () -> services.notices().sendEmergency(user, text), count -> {
+                message.clear();
+                loadEmergencies("Đã gửi cảnh báo đến " + count + " tài khoản cư dân.");
+            });
+        });
+        toolbar.getChildren().add(send);
+        return Ui.tableCard(emergencies, message, toolbar);
+    }
+
+    private void loadEmergencies(String message) {
+        run("Đang tải cảnh báo…", () -> services.notices().emergencies(user), rows -> {
+            emergencies.getItems().setAll(rows);
+            feedback.setText(message);
+        });
+    }
+
+    private <T> Button details(TableView<T> table, java.util.function.Function<T, String> body) {
+        var button = Ui.button("Xem nội dung", false);
+        var selected = table.getSelectionModel().selectedItemProperty();
+        button.disableProperty().bind(selected.map(row -> body.apply(row) == null).orElse(true));
+        button.setOnAction(event -> messageDialog(getScene().getWindow(), Alert.AlertType.INFORMATION,
+                "Nội dung thông báo", body.apply(selected.get())).showAndWait());
+        return button;
+    }
+
+    static void promptEmergency(Window owner, Emergency alert) {
+        var dialog = messageDialog(owner, Alert.AlertType.WARNING,
+                "Cảnh báo khẩn cấp · " + alert.sender() + " · " + SENT_AT.format(alert.sentAt()), alert.message());
+        ((Button) dialog.getDialogPane().lookupButton(ButtonType.OK)).setText("Đã đọc");
+        dialog.showAndWait();
+    }
+
+    private static Alert messageDialog(Window owner, Alert.AlertType type, String title, String text) {
+        var dialog = new Alert(type);
+        dialog.initOwner(owner);
+        dialog.setTitle("Thông báo BlueMoon");
+        dialog.setHeaderText(title);
+        var body = new TextArea(text);
+        body.setEditable(false);
+        body.setWrapText(true);
+        body.setPrefRowCount(10);
+        body.setPrefColumnCount(52);
+        dialog.getDialogPane().setContent(body);
+        dialog.setResizable(true);
+        return dialog;
     }
 
     private Node composerPane() {
@@ -184,7 +273,7 @@ final class ResidentNoticeView extends VBox {
         history.getColumns().add(Ui.textColumn("Thời điểm gửi", 130, 145, notice -> SENT_AT.format(notice.sentAt())));
         if (staff) history.getColumns().add(Ui.textColumn("Người gửi", 135, 170,
                 notice -> notice.sender() == null ? "Lịch nhắc tự động" : notice.sender()));
-        return Ui.tableCard(history, Ui.toolbar(refresh));
+        return Ui.tableCard(history, Ui.toolbar(refresh, details(history, ResidentNotice::body)));
     }
 
     private void loadHistory(String message) {
@@ -208,7 +297,7 @@ final class ResidentNoticeView extends VBox {
                 row -> row.finishedAt() == null ? "—" : SENT_AT.format(row.finishedAt())));
         emailHistory.getColumns().add(Ui.textColumn("Người yêu cầu", 118, 125,
                 row -> row.sender() == null ? "—" : row.sender()));
-        return Ui.tableCard(emailHistory, Ui.toolbar(refresh));
+        return Ui.tableCard(emailHistory, Ui.toolbar(refresh, details(emailHistory, EmailAttempt::body)));
     }
 
     private void loadEmailHistory() {

@@ -33,8 +33,16 @@ public final class DatabaseBootstrap {
             ensureFeeCalculationBasis(connection);
             ensureFeeProfile(connection);
             ensureFeeRateProfile(connection);
+            if (!hasColumn(connection, "billing_periods", "closed")) {
+                statement.executeUpdate("ALTER TABLE billing_periods ADD COLUMN closed BOOLEAN NOT NULL DEFAULT FALSE");
+            }
             ensureChargeIdentity(connection);
             ensurePaymentProfile(connection);
+            ensurePaymentReferences(connection);
+            if (!hasColumn(connection, "resident_notices", "body_snapshot")) {
+                statement.executeUpdate("ALTER TABLE resident_notices ADD COLUMN period_snapshot VARCHAR(7) NULL, "
+                        + "ADD COLUMN due_date_snapshot DATE NULL, ADD COLUMN body_snapshot MEDIUMTEXT NULL");
+            }
             if (!columnType(connection, "resident_notice_emails", "status").contains("SIMULATED")) {
                 statement.executeUpdate("ALTER TABLE resident_notice_emails MODIFY status "
                         + "ENUM('QUEUED', 'SENDING', 'ACCEPTED', 'FAILED', 'UNKNOWN', 'SIMULATED') NOT NULL DEFAULT 'QUEUED'");
@@ -79,6 +87,42 @@ public final class DatabaseBootstrap {
                 statement.executeUpdate("ALTER TABLE payments ADD CONSTRAINT chk_payment_applied "
                         + "CHECK (applied_amount >= 0 AND applied_amount <= amount)");
             }
+        }
+    }
+
+    private static void ensurePaymentReferences(Connection connection) throws SQLException {
+        String key = "NULLIF(UPPER(TRIM(reference)), '')";
+        ensureReferenceKey(connection, "payments", "uq_payment_reference", key);
+        ensureReferenceKey(connection, "contributions", "uq_contribution_reference",
+                "IF(method = 'BANK_TRANSFER', " + key + ", NULL)");
+        ensureReferenceKey(connection, "bank_transactions", "uq_bank_reference", key);
+        if (!hasColumn(connection, "bank_transactions", "contribution_id")) {
+            try (var statement = connection.createStatement()) {
+                statement.executeUpdate("""
+                        ALTER TABLE bank_transactions
+                            ADD COLUMN contribution_id BIGINT NULL UNIQUE,
+                            ADD CONSTRAINT fk_bank_contribution FOREIGN KEY (contribution_id) REFERENCES contributions(id) ON DELETE RESTRICT,
+                            DROP CHECK chk_bank_match,
+                            ADD CONSTRAINT chk_bank_match_target CHECK (
+                                (payment_id IS NULL AND contribution_id IS NULL AND matched_by IS NULL AND matched_at IS NULL)
+                                OR ((payment_id IS NULL) <> (contribution_id IS NULL) AND matched_by IS NOT NULL AND matched_at IS NOT NULL)
+                            )
+                        """);
+            }
+        }
+    }
+
+    private static void ensureReferenceKey(Connection connection, String table, String index, String expression)
+            throws SQLException {
+        if (hasIndex(connection, table, index)) return;
+        // One atomic ALTER per ledger: duplicates must be reviewed, never deleted or silently renumbered.
+        String column = hasColumn(connection, table, "reference_key") ? "" :
+                "ADD COLUMN reference_key VARCHAR(120) GENERATED ALWAYS AS (" + expression + ") STORED, ";
+        try (var statement = connection.createStatement()) {
+            statement.executeUpdate("ALTER TABLE " + table + " " + column + "ADD UNIQUE KEY " + index + " (reference_key)");
+        } catch (SQLException error) {
+            if (error.getErrorCode() != 1062) throw error;
+            throw new SQLException("Trùng mã giao dịch trong " + table + ". Hãy đối soát trước khi nâng cấp.", error);
         }
     }
 
@@ -169,6 +213,25 @@ public final class DatabaseBootstrap {
             }
         }
         try (Statement statement = connection.createStatement()) {
+            boolean addForeignKey = !hasConstraint(connection, "app_users", "fk_app_users_apartment");
+            boolean addRoleCheck = !hasConstraint(connection, "app_users", "chk_app_users_role_apartment");
+            if (addForeignKey || addRoleCheck) {
+                try (var invalid = statement.executeQuery("""
+                        SELECT u.id FROM app_users u LEFT JOIN apartments a ON a.id = u.apartment_id
+                        WHERE (u.role = 'RESIDENT' AND (a.id IS NULL OR (u.active AND NOT a.active)))
+                           OR (u.role <> 'RESIDENT' AND u.apartment_id IS NOT NULL) LIMIT 1
+                        """)) {
+                    if (invalid.next()) throw new SQLException("Kiểm tra liên kết căn hộ của tài khoản ID "
+                            + invalid.getLong(1) + " trước khi nâng cấp cơ sở dữ liệu.");
+                }
+                if (addForeignKey) statement.executeUpdate("ALTER TABLE app_users ADD CONSTRAINT fk_app_users_apartment "
+                        + "FOREIGN KEY (apartment_id) REFERENCES apartments(id)");
+                if (addRoleCheck) statement.executeUpdate("ALTER TABLE app_users ADD CONSTRAINT chk_app_users_role_apartment "
+                        + "CHECK ((role = 'RESIDENT') = (apartment_id IS NOT NULL))");
+            }
+            if (columnType(connection, "resident_requests", "reporter_name").equalsIgnoreCase("varchar(100)")) {
+                statement.executeUpdate("ALTER TABLE resident_requests MODIFY reporter_name VARCHAR(120) NOT NULL");
+            }
             if (!hasIndex(connection, "app_users", "uq_app_users_email")) {
                 statement.executeUpdate("ALTER TABLE app_users ADD UNIQUE KEY uq_app_users_email (email)");
             }
@@ -192,6 +255,9 @@ public final class DatabaseBootstrap {
 
     private static void ensureApartmentProfile(Connection connection) throws SQLException {
         try (Statement statement = connection.createStatement()) {
+            if (!hasColumn(connection, "apartments", "location")) {
+                statement.executeUpdate("ALTER TABLE apartments ADD COLUMN location VARCHAR(255) NULL");
+            }
             if (!hasColumn(connection, "apartments", "household_code")) {
                 statement.executeUpdate("ALTER TABLE apartments ADD COLUMN household_code VARCHAR(20) NULL");
             }
@@ -257,7 +323,7 @@ public final class DatabaseBootstrap {
         try (PreparedStatement query = connection.prepareStatement(
                 "SELECT 1 FROM information_schema.table_constraints "
                         + "WHERE constraint_schema = DATABASE() AND table_name = ? "
-                        + "AND constraint_name = ? AND constraint_type = 'CHECK'")) {
+                        + "AND constraint_name = ?")) {
             query.setString(1, table);
             query.setString(2, constraint);
             try (ResultSet result = query.executeQuery()) {

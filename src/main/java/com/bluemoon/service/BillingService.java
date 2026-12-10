@@ -21,6 +21,20 @@ public final class BillingService {
         return repository.listBillingPeriods();
     }
 
+    public void changeLock(AppUser user, BillingPeriod period, boolean close, boolean year, String reason) throws SQLException {
+        AccessRules.requireRole(user, close ? Role.ACCOUNTANT : Role.ADMIN);
+        if (period == null || (year && !close)) throw new IllegalArgumentException("Chọn một kỳ thu hợp lệ.");
+        if (reason == null || reason.isBlank() || reason.strip().length() > 255) {
+            throw new IllegalArgumentException("Nhập lý do từ 1 đến 255 ký tự.");
+        }
+        repository.changePeriodLock(user.id(), period, close, year, reason.strip());
+    }
+
+    public List<String> history(AppUser user, long periodId) throws SQLException {
+        AccessRules.requireAnyRole(user, Role.ACCOUNTANT, Role.ADMIN);
+        return repository.periodHistory(periodId);
+    }
+
     public BillingPeriod issue(AppUser user, int year, int month, LocalDate issueDate, LocalDate dueDate) throws SQLException {
         AccessRules.requireRole(user, Role.ACCOUNTANT);
         if (year < 2000 || year > 2200 || month < 1 || month > 12) {

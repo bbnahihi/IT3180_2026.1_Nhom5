@@ -107,6 +107,9 @@ final class ResidentRequestView extends VBox {
         actions.setMinWidth(132);
         table.getColumns().add(actions);
         table.getColumns().add(Ui.textColumn("Người báo", 144, 180, ResidentRequest::reporterName));
+        if (user.role() == Role.ADMIN) {
+            table.getColumns().add(Ui.textColumn("Tài khoản tạo", 130, 160, ResidentRequest::createdByUsername));
+        }
         table.getColumns().add(Ui.textColumn("Nhóm", 88, 100, request -> categoryName(request.category())));
         table.getColumns().add(Ui.textColumn("Cập nhật", 168, 168, request -> dateTime(request.updatedAt())));
         table.setSelectionModel(null);
@@ -207,7 +210,8 @@ final class ResidentRequestView extends VBox {
         Dialog<ButtonType> dialog = new Dialog<>();
         boolean resident = user.role() == Role.RESIDENT;
         dialog.setTitle(resident ? "Gửi yêu cầu" : current == null ? "Tiếp nhận yêu cầu" : "Cập nhật yêu cầu");
-        dialog.setHeaderText("Thông tin phản ánh của cư dân");
+        dialog.setHeaderText(resident ? "Các tài khoản cùng căn hộ có thể xem yêu cầu này."
+                : current == null ? "Thông tin phản ánh của cư dân" : "Tài khoản tạo: " + current.createdByUsername());
         dialog.initOwner(getScene().getWindow());
         ButtonType save = new ButtonType(resident ? "Gửi yêu cầu" : "Lưu yêu cầu", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
@@ -225,7 +229,10 @@ final class ResidentRequestView extends VBox {
         apartment.getStyleClass().add("bm-input");
         apartment.setDisable(resident || current != null);
         TextField reporter = Ui.textField("Tên cư dân hoặc người liên hệ");
-        if (resident) reporter.setText(user.displayName());
+        if (resident) {
+            reporter.setText(user.displayName());
+            reporter.setEditable(false);
+        }
         ComboBox<RequestCategory> category = new ComboBox<>();
         category.getItems().setAll(RequestCategory.values());
         category.setConverter(new javafx.util.StringConverter<>() {

@@ -16,9 +16,6 @@ import org.eclipse.angus.mail.smtp.SMTPAddressFailedException;
 import org.eclipse.angus.mail.smtp.SMTPSendFailedException;
 
 import java.sql.SQLException;
-import java.text.NumberFormat;
-import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 import java.util.Properties;
 
 public final class NoticeEmailWorker {
@@ -81,18 +78,7 @@ public final class NoticeEmailWorker {
             message.setFrom(from);
             message.setRecipient(Message.RecipientType.TO, mailbox(delivery.address()));
             message.setSubject("BlueMoon | Thông báo kỳ thu " + delivery.period(), "UTF-8");
-            String amount = NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(delivery.amount());
-            String due = delivery.dueOn().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-            message.setText("""
-                    Thông báo thu phí BlueMoon
-
-                    Căn hộ %s
-                    Kỳ thu %s
-                    Tổng tiền lúc phát hành %s VND
-                    Hạn nộp %s
-
-                    Mở Phí & công nợ trong BlueMoon để xem từng khoản và số dư hiện tại.
-                    """.formatted(delivery.apartmentCode(), delivery.period(), amount, due), "UTF-8");
+            message.setText(delivery.body(), "UTF-8");
             message.saveChanges();
             transport = session.getTransport("smtp");
             transport.connect(user, password);

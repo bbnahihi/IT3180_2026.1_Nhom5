@@ -5,6 +5,7 @@ import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.model.ResidentNotice;
 import com.bluemoon.model.ResidentNotice.EmailAttempt;
+import com.bluemoon.model.ResidentNotice.Emergency;
 import com.bluemoon.model.ResidentNotice.EmailQueueResult;
 import com.bluemoon.model.ResidentNotice.Kind;
 import com.bluemoon.model.ResidentNotice.Schedule;
@@ -34,6 +35,29 @@ public final class ResidentNoticeService {
         AccessRules.requireSignedIn(user);
         if (user.role() != Role.RESIDENT) return repository.list(null);
         return user.apartmentId() == null ? List.of() : repository.list(user.apartmentId());
+    }
+
+    public int sendEmergency(AppUser user, String message) throws SQLException {
+        AccessRules.requireRole(user, Role.ADMIN);
+        if (message == null || message.isBlank() || message.strip().length() > 1000) {
+            throw new IllegalArgumentException("Nhập nội dung cảnh báo từ 1 đến 1.000 ký tự.");
+        }
+        return repository.sendEmergency(user.id(), message.strip());
+    }
+
+    public List<Emergency> emergencies(AppUser user) throws SQLException {
+        AccessRules.requireAnyRole(user, Role.ADMIN, Role.RESIDENT);
+        return repository.emergencies(user.role() == Role.RESIDENT ? user.id() : null, false);
+    }
+
+    public List<Emergency> pendingEmergencies(AppUser user) throws SQLException {
+        AccessRules.requireRole(user, Role.RESIDENT);
+        return repository.emergencies(user.id(), true);
+    }
+
+    public void acknowledgeEmergency(AppUser user, long noticeId) throws SQLException {
+        AccessRules.requireRole(user, Role.RESIDENT);
+        repository.acknowledgeEmergency(user.id(), noticeId);
     }
 
     public List<Target> targets(AppUser user, long periodId, Kind kind) throws SQLException {

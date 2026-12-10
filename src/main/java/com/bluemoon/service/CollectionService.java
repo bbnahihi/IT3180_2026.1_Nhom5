@@ -32,6 +32,11 @@ public final class CollectionService {
         return repository.listCharges(periodId, search, user.apartmentId());
     }
 
+    public AppRepository.Page<ChargeSummary> matchCandidates(AppUser user, String term, int index, int size) throws SQLException {
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
+        return repository.chargePage(null, term, null, new AppRepository.PageRequest(index, size));
+    }
+
     public List<ChargeSummary> chargesForApartment(AppUser user, long periodId, long apartmentId) throws SQLException {
         AccessRules.requireSignedIn(user);
         if (user.role() == Role.RESIDENT && !Long.valueOf(apartmentId).equals(user.apartmentId())) return List.of();
@@ -45,22 +50,41 @@ public final class CollectionService {
 
     public List<HouseholdDebt> debts(AppUser user, Long periodId, Integer floorFrom, Integer floorTo,
                                      ChargeStatus status, String apartmentSearch) throws SQLException {
+        return debts(user, new DebtFilter(periodId, floorFrom, floorTo, status, apartmentSearch, DebtAge.ALL, null),
+                null, false).rows();
+    }
+
+    public enum DebtAge { ALL, OUTSTANDING, OVERDUE, AGED }
+    public record DebtFilter(Long periodId, Integer floorFrom, Integer floorTo, ChargeStatus status,
+                             String apartmentSearch, DebtAge age, LocalDate asOf) {}
+    public record DebtSummary(long total, BigDecimal totalDue, BigDecimal paid, long complete, long billed,
+                              long outstanding) {
+        public static final DebtSummary EMPTY = new DebtSummary(0, BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0);
+        public BigDecimal balance() { return totalDue.subtract(paid); }
+    }
+    public record DebtPage(List<HouseholdDebt> rows, DebtSummary summary) {}
+
+    public DebtPage debtPage(AppUser user, DebtFilter filter, int index, int size) throws SQLException {
+        return debts(user, filter, new AppRepository.PageRequest(index, size), false);
+    }
+
+    public List<HouseholdDebt> exportDebts(AppUser user, DebtFilter filter) throws SQLException {
+        return debts(user, filter, null, true).rows();
+    }
+
+    private DebtPage debts(AppUser user, DebtFilter filter, AppRepository.PageRequest page, boolean export)
+            throws SQLException {
         AccessRules.requireSignedIn(user);
-        if (periodId != null && periodId <= 0) throw new IllegalArgumentException("Chọn kỳ thu cần xem.");
+        if (filter.periodId() != null && filter.periodId() <= 0) throw new IllegalArgumentException("Chọn kỳ thu cần xem.");
+        Integer floorFrom = filter.floorFrom(), floorTo = filter.floorTo();
         if ((floorFrom != null && (floorFrom < 1 || floorFrom > 30))
                 || (floorTo != null && (floorTo < 1 || floorTo > 30))
                 || (floorFrom != null && floorTo != null && floorFrom > floorTo)) {
             throw new IllegalArgumentException("Khoảng tầng phải nằm trong tầng 1 đến 30 và có thứ tự hợp lệ.");
         }
         Long apartmentId = user.role() == Role.RESIDENT ? user.apartmentId() : null;
-        if (user.role() == Role.RESIDENT && apartmentId == null) return List.of();
-        String search = apartmentSearch == null ? "" : apartmentSearch.strip().toUpperCase(java.util.Locale.ROOT);
-        return repository.listHouseholdDebts(periodId, apartmentId).stream()
-                .filter(debt -> debt.apartmentCode().toUpperCase(java.util.Locale.ROOT).contains(search))
-                .filter(debt -> floorFrom == null || debt.floor() >= floorFrom)
-                .filter(debt -> floorTo == null || debt.floor() <= floorTo)
-                .filter(debt -> status == null || debt.status() == status)
-                .toList();
+        if (user.role() == Role.RESIDENT && apartmentId == null) return new DebtPage(List.of(), DebtSummary.EMPTY);
+        return repository.householdDebts(apartmentId, filter, page, export);
     }
 
     public PaymentReceipt recordPayment(AppUser user, long chargeId, BigDecimal amount, String payerName,

@@ -63,7 +63,15 @@ public final class Domain {
 
     public record Apartment(Long id, String code, String householdCode, BigDecimal areaM2,
                             String householdName, String contactPhone, LocalDate moveInDate,
-                            OccupancyStatus occupancyStatus, boolean active, LocalDate householdMoveInDate) {
+                            OccupancyStatus occupancyStatus, boolean active, LocalDate householdMoveInDate,
+                            String location) {
+        public Apartment(Long id, String code, String householdCode, BigDecimal areaM2, String householdName,
+                         String contactPhone, LocalDate moveInDate, OccupancyStatus occupancyStatus, boolean active,
+                         LocalDate householdMoveInDate) {
+            this(id, code, householdCode, areaM2, householdName, contactPhone, moveInDate, occupancyStatus, active,
+                    householdMoveInDate, null);
+        }
+
         public Apartment(Long id, String code, String householdCode, BigDecimal areaM2, String householdName,
                          String contactPhone, LocalDate moveInDate, OccupancyStatus occupancyStatus, boolean active) {
             this(id, code, householdCode, areaM2, householdName, contactPhone, moveInDate, occupancyStatus, active, null);
@@ -104,7 +112,7 @@ public final class Domain {
     public record ResidentRequest(long id, long apartmentId, String apartmentCode, String reporterName,
                                   RequestCategory category, String subject, String description,
                                   RequestStatus status, String handlingNote,
-                                  LocalDateTime createdAt, LocalDateTime updatedAt) {}
+                                  LocalDateTime createdAt, LocalDateTime updatedAt, String createdByUsername) {}
 
     public record ResidentRequestInput(Long id, long apartmentId, String reporterName,
                                       RequestCategory category, String subject, String description,
@@ -115,7 +123,12 @@ public final class Domain {
                           LocalDate effectiveFrom, boolean active) {}
 
     public record BillingPeriod(long id, int year, int month, LocalDate issueDate,
-                                LocalDate dueDate, int chargeCount, BigDecimal totalAmount) {
+                                LocalDate dueDate, int chargeCount, BigDecimal totalAmount, boolean closed) {
+        public BillingPeriod(long id, int year, int month, LocalDate issueDate,
+                             LocalDate dueDate, int chargeCount, BigDecimal totalAmount) {
+            this(id, year, month, issueDate, dueDate, chargeCount, totalAmount, false);
+        }
+
         public String label() {
             return "%02d/%d".formatted(month, year);
         }

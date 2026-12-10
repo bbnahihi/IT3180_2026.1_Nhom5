@@ -19,10 +19,9 @@ public final class ResidentRequestService {
 
     public List<ResidentRequest> list(AppUser user) throws SQLException {
         AccessRules.requireAnyRole(user, Role.ADMIN, Role.RESIDENT);
-        List<ResidentRequest> requests = repository.listResidentRequests();
-        if (user.role() != Role.RESIDENT) return requests;
+        if (user.role() == Role.ADMIN) return repository.listResidentRequests(null);
         if (user.apartmentId() == null) return List.of();
-        return requests.stream().filter(request -> request.apartmentId() == user.apartmentId()).toList();
+        return repository.listResidentRequests(user.apartmentId());
     }
 
     public void save(AppUser user, ResidentRequestInput request) throws SQLException {
@@ -40,11 +39,11 @@ public final class ResidentRequestService {
         if (request.id() == null && request.status() != RequestStatus.RECEIVED) {
             throw new IllegalArgumentException("Yêu cầu mới phải ở trạng thái vừa tiếp nhận.");
         }
-        String reporter = clean(request.reporterName());
+        String reporter = clean(user.role() == Role.RESIDENT ? user.displayName() : request.reporterName());
         String subject = clean(request.subject());
         String description = clean(request.description());
         String handlingNote = user.role() == Role.RESIDENT ? "" : clean(request.handlingNote());
-        if (reporter.length() < 2 || reporter.length() > 100 || subject.length() < 3 || subject.length() > 120
+        if (reporter.length() < 2 || reporter.length() > 120 || subject.length() < 3 || subject.length() > 120
                 || description.isEmpty() || description.length() > 1500
                 || handlingNote.length() > 1000) {
             throw new IllegalArgumentException("Kiểm tra tên người báo, tiêu đề, nội dung và ghi chú xử lý.");

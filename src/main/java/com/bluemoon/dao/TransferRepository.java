@@ -54,6 +54,7 @@ public final class TransferRepository {
     public void submit(long residentId, long chargeId, BigDecimal amount, String payerName, LocalDate transferredOn,
                        String reference) throws SQLException {
         AppRepository.inPaymentTransaction(database, connection -> {
+            AppRepository.lockReference(connection, reference);
             String eligible = """
                     SELECT c.amount - %s AS balance
                     FROM charges c
@@ -72,6 +73,8 @@ public final class TransferRepository {
                 }
             }
             AppRepository.requireUnpostedReference(connection, reference);
+            PeriodLock.requireOpenCharge(connection, chargeId);
+            PeriodLock.requireOpen(connection, transferredOn);
             try (var insert = connection.prepareStatement("""
                     INSERT INTO transfer_submissions(charge_id, submitted_by, payer_name, transferred_on, amount, reference)
                     VALUES (?, ?, ?, ?, ?, ?)
@@ -97,11 +100,19 @@ public final class TransferRepository {
 
     public long confirm(long reviewerId, long submissionId) throws SQLException {
         return AppRepository.inPaymentTransaction(database, connection -> {
+            // Bank imports lock the reference before updating a pending submission.
+            try (var query = connection.prepareStatement("SELECT reference FROM transfer_submissions WHERE id = ?")) {
+                query.setLong(1, submissionId);
+                try (var row = query.executeQuery()) {
+                    if (!row.next()) throw new IllegalArgumentException("Không tìm thấy yêu cầu chờ xác nhận.");
+                    AppRepository.lockReference(connection, row.getString(1));
+                }
+            }
             try (var query = connection.prepareStatement("""
                     SELECT s.charge_id, s.payer_name, s.transferred_on, s.amount, s.reference, s.status, s.payment_id
                     FROM transfer_submissions s
                     JOIN app_users reviewer ON reviewer.id = ? AND reviewer.active = TRUE AND reviewer.role = 'ACCOUNTANT'
-                    WHERE s.id = ? FOR UPDATE
+                    WHERE s.id = ? FOR UPDATE OF s FOR SHARE OF reviewer
                     """)) {
                 query.setLong(1, reviewerId);
                 query.setLong(2, submissionId);
