@@ -8,18 +8,15 @@ Mỗi case ghi: commit, môi trường, trạng thái dữ liệu ban đầu, c�
 
 ## Chuẩn bị môi trường
 
-Cần JDK 25, Docker Desktop và database demo của project. Không tạo thêm database hoặc container MySQL cho quy trình QA này. Ghi phiên bản từ `.\mvnw.cmd -version`, `docker version` và commit từ `git rev-parse HEAD`.
-
-Database QA duy nhất là `bluemoon` do Docker Compose của project quản lý ở cổng `3307`. Khi tạo volume lần đầu, Docker chạy `src/main/resources/db/schema.sql` rồi `database/demo-data.sql`. Các test MySQL phải chạy trên database demo này sau khi đã sao lưu hoặc xác nhận có thể dọn dữ liệu thử.
+Cần JDK 25, Docker Desktop chạy Linux containers và phiên Windows có giao diện. Ghi phiên bản từ `.\mvnw.cmd -version`, `docker version` và commit từ `git rev-parse HEAD`. Tại thư mục gốc repo, chạy trong tiến trình riêng:
 
 ```powershell
-$env:BLUEMOON_IT_DB_URL = 'jdbc:mysql://localhost:3307/bluemoon?connectionTimeZone=Asia/Ho_Chi_Minh'
-$env:BLUEMOON_IT_DB_USER = 'bluemoon_app'
-$env:BLUEMOON_IT_DB_PASSWORD = 'bluemoon_dev'
-$env:BLUEMOON_IT_EXISTING_DB = 'true'
-.\mvnw.cmd '-Dtest=MySqlBillingFlowTest#existingDatabaseRateAndDuplicatePaymentRegression' test
-Remove-Item Env:BLUEMOON_IT_EXISTING_DB, Env:BLUEMOON_IT_DB_URL, Env:BLUEMOON_IT_DB_USER, Env:BLUEMOON_IT_DB_PASSWORD
+powershell.exe -NoProfile -File .\test-isolated.ps1
 ```
+
+Script mở MySQL 8.4 tạm trên localhost, nạp `schema.sql` và `database/demo-data.sql` vào bản sao `bluemoon` có quyền tạo bảng tạm cho `MySqlBankVarianceTest`. Các test migration, điều chỉnh, chốt sổ, cảnh báo và nhân khẩu dùng schema riêng (`billing_qa`, `corrections_qa`, `close_qa`, `notices_qa`, `bluemoon_residence_qa`). `MySqlPagingTest` đo p95 cho 20 lượt đọc mỗi danh sách với 12.000 dòng trên `paging_qa`; đây là số đo cục bộ, không phải cam kết thời gian đáp ứng khi nhiều người dùng đồng thời. Không trỏ các test này vào dữ liệu thật. Script dừng container tự xóa khi kết thúc. Không chạy Maven đồng thời trong cùng checkout.
+
+Đọc `target/surefire-reports` và ảnh trong `target/ui-review`. `DesktopAcceptanceTest` kiểm tra đăng nhập, menu theo vai trò, tiêu đề và điều hướng sáng/tối ở ba kích thước; không thay thế kiểm thử bàn phím, trình đọc màn hình và máy in. Nếu chạy Maven trực tiếp mà không cấu hình môi trường tương ứng, ghi các test bị skip là Chưa chạy.
 
 Kiểm tra không cần MySQL:
 
@@ -62,7 +59,7 @@ Phương tiện, tiện ích, yêu cầu cư dân, đóng góp và cư trú có 
 
 ## Cách đọc kết quả
 
-[Biên bản kiểm thử](QA_TEST_REPORT.md) có thể còn ghi các lượt chạy lịch sử trên schema riêng. Những số liệu đó không phải kết quả của quy trình hiện tại. Kết quả được chấp nhận hiện tại phải ghi rõ đã chạy trên database demo `bluemoon` và được tạo từ `schema.sql` cùng `demo-data.sql`.
+[Biên bản kiểm thử](QA_TEST_REPORT.md) ghi các lượt chạy lịch sử. Khi báo cáo kết quả mới, ghi rõ commit, ca chạy thủ công trên database demo hay tự động trong container tạm, nguồn dữ liệu ban đầu và số test bị bỏ qua.
 
 Lượt JDK 21 trước đó dừng ở bước compile nên không có kết quả test. Lượt mở JavaFX với database rỗng chỉ cho biết app khởi động không exception.
 

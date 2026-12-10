@@ -8,9 +8,9 @@ Dữ liệu lấy từ database demo `bluemoon` của project, khởi tạo bằ
 
 | Thành phần | Giá trị |
 |---|---|
-| Cơ sở dữ liệu | MySQL 8.4 của Docker Compose, database `bluemoon`, cổng 3307 |
-| Biến môi trường | `BLUEMOON_IT_DB_URL`, `BLUEMOON_IT_DB_USER`, `BLUEMOON_IT_DB_PASSWORD` |
-| Lệnh chạy | `.\mvnw.cmd clean test` |
+| Cơ sở dữ liệu | MySQL 8.4 tạm, cổng localhost ngẫu nhiên, dữ liệu tách khỏi Docker Compose |
+| Biến môi trường | Script cấu hình URL, tài khoản và mật khẩu thử trong tiến trình con |
+| Lệnh chạy | `powershell.exe -NoProfile -File .\test-isolated.ps1` |
 | Báo cáo | `target/surefire-reports/` |
 
 Thiếu biến môi trường thì lớp `MySqlBillingFlowTest` tự bỏ qua. Test bị bỏ qua ghi là Chưa chạy.
@@ -110,6 +110,6 @@ Thiếu biến môi trường thì lớp `MySqlBillingFlowTest` tự bỏ qua. T
 
 ## Quy ước
 
-Không tạo container hay database thứ hai cho các case dưới đây. Không chạy `docker compose down -v` vì lệnh đó xóa dữ liệu demo của project. Dữ liệu demo không đúng điều kiện thì ghi Bị chặn, đừng tự chuyển sang database khác.
+Các case thủ công dưới đây dùng dữ liệu demo. Không chạy `docker compose down -v` vì lệnh đó xóa dữ liệu demo của project. Nếu thiếu dữ liệu thì ghi Bị chặn. Với bộ test tự động, dùng [môi trường MySQL tạm](QA.md#chuẩn-bị-môi-trường) thay cho database đang vận hành.
 
 Case không đạt thì ghi câu lệnh đã chạy, thông báo lỗi và số liệu thực tế vào [biên bản kiểm thử](QA_TEST_REPORT.md).

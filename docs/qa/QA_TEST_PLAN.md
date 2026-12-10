@@ -44,7 +44,7 @@ Mỗi lớp có tài liệu riêng: [kịch bản kiểm thử](QA_TEST_SCENARIO
 | Dữ liệu mẫu | `src/main/resources/db/schema.sql` nạp trước, sau đó `database/demo-data.sql` nạp dữ liệu demo |
 | Tài khoản thử | Ba tài khoản mẫu trong [dữ liệu kiểm thử](QA_TEST_DATA.md) |
 
-Database QA duy nhất là `bluemoon` do Docker Compose của project quản lý ở cổng `3307`. Mọi test MySQL trong kế hoạch chạy trên database này; không dựng thêm database, schema hay container riêng. Ghi lại phiên bản từ `.\mvnw.cmd -version`, `docker version` và commit từ `git rev-parse HEAD` để người khác chạy lại được.
+Cấu hình trên dành cho kiểm thử thủ công. Bộ test tự động dùng [MySQL tạm và các schema độc lập](QA.md#chuẩn-bị-môi-trường), không sửa dữ liệu demo của Docker Compose. Ghi lại phiên bản từ `.\mvnw.cmd -version`, `docker version` và commit từ `git rev-parse HEAD` để người khác chạy lại được.
 
 Dữ liệu đầu vào không đúng điều kiện của case thì dừng lại và ghi Bị chặn.
 

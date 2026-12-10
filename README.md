@@ -75,16 +75,11 @@ Trong **Thu phí → Thông báo thu phí**, quản trị viên và kế toán c
 
 Quản trị viên và kế toán có thể mở trang báo cáo BlueMoon trên trình duyệt điện thoại, chọn tháng và xem biểu đồ thu - chi cùng tỷ lệ thu hồi công nợ. Cư dân dùng cùng địa chỉ để tải sao kê phí cả năm của hộ mình khi máy chủ đã cấu hình ký số. Trang dùng cùng dữ liệu và tài khoản với BlueMoon desktop. Xem [cấu hình HTTPS](docs/operations/SETUP_AND_OPERATIONS.md#báo-cáo-thu--chi-trên-điện-thoại) và [cấu hình ký số](docs/operations/SETUP_AND_OPERATIONS.md#ký-số-báo-cáo-pdf-năm).
 
-## Khởi tạo lại dữ liệu
+## Nâng cấp dữ liệu
 
-Volume Docker chỉ nạp `schema.sql` và `demo-data.sql` ở lần tạo đầu tiên. Sau khi đổi cấu trúc bảng hoặc nội dung seed, cần sao lưu dữ liệu cần giữ rồi tạo lại volume:
+Sao lưu trước khi mở bản mới. Ứng dụng tự bổ sung bảng, cột và ràng buộc còn thiếu; không cần xóa volume hoặc nạp lại dữ liệu mẫu. Nếu có mã giao dịch trùng sau khi bỏ khoảng trắng đầu/cuối và chuẩn hóa chữ hoa, hoặc tài khoản liên kết sai căn hộ, cần đối soát dữ liệu cũ trước khi nâng cấp. Ứng dụng không tự xóa phiếu hay gán lại căn hộ.
 
-```powershell
-docker compose down -v
-docker compose up -d
-```
-
-Lệnh `down -v` xóa toàn bộ dữ liệu trong volume. Không dùng lệnh này trong quy trình QA vì database demo của project nằm trong volume đó. Ứng dụng có thể chạy với database rỗng trong môi trường phát triển, nhưng đó không phải database được dùng cho QA hiện tại.
+`BLUEMOON_PROFILE` mặc định là `demo`. Với `production`, bắt buộc đặt cả ba biến kết nối bên dưới; ứng dụng từ chối tài khoản root, mật khẩu mẫu của dự án và cờ OTP demo. Cấu hình Docker Compose trong repo dành cho demo, không phải cấu hình triển khai thật.
 
 ## Cấu hình kết nối
 
@@ -116,7 +111,7 @@ Chạy các test không cần MySQL:
 .\mvnw.cmd "-Dtest=AuthorizationTest,BillingRulesTest,ResidenceChangeServiceTest,CsvExporterTest,FeeNoticePrinterTest,DemoDataSqlTest" test
 ```
 
-Test tích hợp của quy trình hiện tại dùng database demo `bluemoon` tại `localhost:3307`; xem [hướng dẫn QA](docs/qa/QA.md) trước khi chạy. Không tạo database hoặc container MySQL thứ hai.
+Chạy toàn bộ test bằng `powershell.exe -NoProfile -File .\test-isolated.ps1` với JDK 25, Docker Desktop và phiên Windows có giao diện. Script tạo MySQL tạm trên cổng localhost ngẫu nhiên, không ghi vào volume demo. Xem [hướng dẫn QA](docs/qa/QA.md).
 
 Các tài liệu hay dùng:
 
