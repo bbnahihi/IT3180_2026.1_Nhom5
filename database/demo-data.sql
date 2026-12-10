@@ -7,7 +7,7 @@ SET NAMES utf8mb4;
 
 -- Demo accounts: login with the email or phone shown in README.md.
 -- Passwords: admin123, accountant123 and resident123.
--- The resident user is linked to apartment A101 after apartments are seeded below.
+-- The resident account is inserted after its apartment exists.
 UPDATE app_users old_account
 LEFT JOIN app_users renamed_account ON renamed_account.username = 'le.thu.ngan'
 SET old_account.username = 'le.thu.ngan'
@@ -21,22 +21,6 @@ SET old_account.username = 'nguyen.minh.an'
 WHERE old_account.username = 'resident'
   AND old_account.role = 'RESIDENT'
   AND renamed_account.id IS NULL;
-INSERT INTO app_users (username, password_hash, display_name, email, phone, role, apartment_id)
-VALUES
-    ('admin', '$2a$10$yy6S51.swB9.1eFqHWOCpukuVPtcBoFJ3Ar3S5gZGeaACz2EekFbC', 'Ban quản trị BlueMoon', 'admin@bluemoon.vn', '0901000001', 'ADMIN', NULL),
-    ('le.thu.ngan', '$2a$10$zBuNJQo8bdNgn5A8qZApaexDXi9CxM01bY943w3/ZLy8YAVFZFN7G', 'Lê Thu Ngân', 'ngan@bluemoon.vn', '0901000002', 'ACCOUNTANT', NULL),
-    ('nguyen.minh.an', '$2a$10$Vgtp/jmFwlRZsuxvkwO1PepcgQB8LsSa3Ss98bGa47OVEnjoEBpny', 'Nguyễn Minh An', 'minhan@gmail.com', '0901000003', 'RESIDENT', NULL)
-ON DUPLICATE KEY UPDATE
-    password_hash = VALUES(password_hash),
-    display_name = VALUES(display_name),
-    email = VALUES(email),
-    phone = VALUES(phone),
-    role = VALUES(role),
-    apartment_id = VALUES(apartment_id),
-    active = TRUE;
-
-INSERT IGNORE INTO account_login_state (user_id)
-SELECT id FROM app_users WHERE username IN ('admin', 'le.thu.ngan', 'nguyen.minh.an');
 
 -- Apartments span floors 1, 2, 3, 4, 5, 6, 7, 8, 10 and 12.
 -- The floor is intentionally derived from each apartment code by the application.
@@ -62,10 +46,22 @@ ON DUPLICATE KEY UPDATE
     occupancy_status = VALUES(occupancy_status),
     active = VALUES(active);
 
-UPDATE app_users u
-JOIN apartments a ON a.code = 'A101'
-SET u.apartment_id = a.id
-WHERE u.username = 'nguyen.minh.an' AND u.role = 'RESIDENT';
+INSERT INTO app_users (username, password_hash, display_name, email, phone, role, apartment_id)
+VALUES
+    ('admin', '$2a$10$yy6S51.swB9.1eFqHWOCpukuVPtcBoFJ3Ar3S5gZGeaACz2EekFbC', 'Ban quản trị BlueMoon', 'admin@bluemoon.vn', '0901000001', 'ADMIN', NULL),
+    ('le.thu.ngan', '$2a$10$zBuNJQo8bdNgn5A8qZApaexDXi9CxM01bY943w3/ZLy8YAVFZFN7G', 'Lê Thu Ngân', 'ngan@bluemoon.vn', '0901000002', 'ACCOUNTANT', NULL),
+    ('nguyen.minh.an', '$2a$10$Vgtp/jmFwlRZsuxvkwO1PepcgQB8LsSa3Ss98bGa47OVEnjoEBpny', 'Nguyễn Minh An', 'minhan@gmail.com', '0901000003', 'RESIDENT', (SELECT id FROM apartments WHERE code = 'A101' AND active = TRUE))
+ON DUPLICATE KEY UPDATE
+    password_hash = VALUES(password_hash),
+    display_name = VALUES(display_name),
+    email = VALUES(email),
+    phone = VALUES(phone),
+    role = VALUES(role),
+    apartment_id = VALUES(apartment_id),
+    active = TRUE;
+
+INSERT IGNORE INTO account_login_state (user_id)
+SELECT id FROM app_users WHERE username IN ('admin', 'le.thu.ngan', 'nguyen.minh.an');
 
 -- Households intentionally have different sizes and relationships.
 INSERT INTO residents
