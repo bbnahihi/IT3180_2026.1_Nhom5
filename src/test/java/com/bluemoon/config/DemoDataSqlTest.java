@@ -42,6 +42,9 @@ class DemoDataSqlTest {
         assertTrue(sql.contains("'nguyen.minh.an'"), "Thiếu tài khoản người dùng mẫu");
         assertTrue(sql.contains("'RESIDENT'"), "Thiếu role RESIDENT");
         assertTrue(sql.contains("apartment_id"), "Tài khoản người dùng chưa được gắn phạm vi căn hộ");
+        assertTrue(sql.indexOf("INSERT INTO apartments") < sql.indexOf("INSERT INTO app_users"),
+                "Căn hộ phải tồn tại trước khi tạo tài khoản cư dân");
+        org.junit.jupiter.api.Assertions.assertFalse(sql.contains("'RESIDENT', NULL"));
         org.junit.jupiter.api.Assertions.assertFalse(sql.contains("'coquan'"), "Không được seed tài khoản coquan");
         org.junit.jupiter.api.Assertions.assertFalse(sql.contains("AUTHORITY"), "Không được seed role Authority trong bản demo này");
     }

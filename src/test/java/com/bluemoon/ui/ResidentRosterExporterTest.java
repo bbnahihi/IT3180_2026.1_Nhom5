@@ -34,7 +34,8 @@ class ResidentRosterExporterTest {
     private static ResidentDirectoryEntry entry(String apartmentCode, Long residentId, String name,
                                                 ResidenceStatus status) {
         Apartment apartment = new Apartment(1L, apartmentCode, "H-" + apartmentCode, new BigDecimal("48"),
-                "Hộ Trần", "0901234567", LocalDate.of(2021, 8, 1), OccupancyStatus.OCCUPIED, true);
+                "Hộ Trần", "0901234567", LocalDate.of(2021, 8, 1), OccupancyStatus.OCCUPIED, true,
+                null, "Tòa Đông, sảnh A");
         Resident resident = residentId == null ? null
                 : new Resident(residentId, 1L, name, LocalDate.of(1980, 1, 1), Gender.FEMALE, "001080001234",
                 HouseholdRelationship.HEAD, LocalDate.of(2021, 8, 1));
@@ -55,6 +56,8 @@ class ResidentRosterExporterTest {
             assertEquals("Danh sách dùng để quản lý cư trú tại chung cư. Hồ sơ nộp cơ quan nhà nước cần theo quy định của nơi tiếp nhận.",
                     cell(sheet, 1, 0));
             assertEquals("A101", cell(sheet, 4, 0));
+            assertEquals("Vị trí căn hộ", cell(sheet, 3, 10));
+            assertEquals("Tòa Đông, sảnh A", cell(sheet, 4, 10));
             assertEquals("Nguyễn Thị Hồng", cell(sheet, 4, 2));
             assertEquals("001080001234", cell(sheet, 4, 5));
             assertEquals(CellType.STRING, sheet.getRow(4).getCell(5).getCellType());
@@ -75,6 +78,41 @@ class ResidentRosterExporterTest {
         assertThrows(SecurityException.class, () -> ResidentRosterExporter.write(resident, target, rows, LocalDate.now()));
         assertThrows(SecurityException.class, () -> ResidentRosterExporter.write(accountant, target, rows, LocalDate.now()));
         assertFalse(Files.exists(target));
+    }
+
+    @Test
+    void fillsSuppliedTemplateAndPreservesItsOrderAndFooter() throws Exception {
+        Path template = directory.resolve("template.xlsx");
+        Path target = directory.resolve("result.xlsx");
+        try (var workbook = new XSSFWorkbook(); var output = Files.newOutputStream(template)) {
+            var sheet = workbook.createSheet("Báo cáo");
+            sheet.createRow(0).createCell(0).setCellValue("{{unit}} · {{version}} · {{date}}");
+            var row = sheet.createRow(1);
+            row.createCell(0).setCellValue("{{number}}");
+            row.createCell(1).setCellValue("{{name}}");
+            row.createCell(2).setCellValue("{{id}}");
+            row.createCell(3).setCellValue("{{apartment}}");
+            sheet.createRow(2).createCell(0).setCellValue("Người lập biểu");
+            workbook.write(output);
+        }
+        var rows = List.of(entry("A101", 7L, "Nguyễn Thị Hồng", null), entry("B202", 8L, "=1+1", null));
+        var admin = new AppUser(1, "admin", "QA", Role.ADMIN);
+        var date = LocalDate.of(2026, 12, 4);
+        ResidentRosterExporter.writeTemplate(admin, target, rows, date, template, "QA", "v3");
+        try (var workbook = new XSSFWorkbook(Files.newInputStream(target))) {
+            Sheet sheet = workbook.getSheetAt(0);
+            assertEquals("QA · v3 · 04/12/2026", cell(sheet, 0, 0));
+            assertEquals("Nguyễn Thị Hồng", cell(sheet, 1, 1));
+            assertEquals("001080001234", cell(sheet, 1, 2));
+            assertEquals("=1+1", cell(sheet, 2, 1));
+            assertEquals(CellType.STRING, sheet.getRow(2).getCell(1).getCellType());
+            assertEquals("B202", cell(sheet, 2, 3));
+            assertEquals("Người lập biểu", cell(sheet, 3, 0));
+        }
+        assertThrows(java.io.IOException.class, () -> ResidentRosterExporter.writeTemplate(admin, template,
+                rows, date, template, "QA", "v3"));
+        assertThrows(java.io.IOException.class, () -> ResidentRosterExporter.writeTemplate(admin, directory.resolve("bad.xlsx"),
+                rows, date, target, "QA", "v3"));
     }
 
     private static String cell(Sheet sheet, int row, int column) {

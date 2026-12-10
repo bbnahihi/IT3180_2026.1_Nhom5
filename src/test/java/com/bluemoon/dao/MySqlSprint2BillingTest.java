@@ -304,6 +304,14 @@ class MySqlSprint2BillingTest {
         assertTrue(debt.isOverdue(cutoff.plusDays(1), 3));
         var otherResident = new AppUser(0, "qa-other", "QA", Role.RESIDENT, addApartment("Q3002"));
         assertTrue(collections.debts(otherResident, null, null, null, null, TEST_APARTMENT).isEmpty());
+        var boundary = new CollectionService.DebtFilter(null, 30, 30, null, " q3001 ",
+                CollectionService.DebtAge.AGED, cutoff);
+        var aged = new CollectionService.DebtFilter(null, 30, 30, null, " q3001 ",
+                CollectionService.DebtAge.AGED, cutoff.plusDays(1));
+        assertEquals(0, collections.debtPage(accountant, boundary, 0, 1).summary().total());
+        assertEquals(matches, collections.debtPage(accountant, aged, 0, 1).rows());
+        assertEquals(matches, collections.exportDebts(accountant, aged));
+        assertTrue(collections.exportDebts(otherResident, aged).isEmpty());
 
         for (var charge : collections.chargesForApartment(accountant, period.id(), apartment)) {
             if (charge.balance().signum() <= 0) continue;
@@ -314,6 +322,14 @@ class MySqlSprint2BillingTest {
         assertEquals(0, paid.balance().signum());
         assertEquals(0, paid.totalDue().compareTo(paid.paid()));
         assertFalse(paid.isOverdue(cutoff.plusDays(1), 3));
+        assertTrue(collections.debtPage(accountant, aged, 0, 1).rows().isEmpty());
+        var settled = new CollectionService.DebtFilter(period.id(), null, null, ChargeStatus.PAID,
+                TEST_APARTMENT, CollectionService.DebtAge.ALL, cutoff);
+        var summary = collections.debtPage(accountant, settled, 0, 1).summary();
+        assertEquals(1, summary.complete());
+        assertEquals(1, summary.billed());
+        assertEquals(0, summary.outstanding());
+        assertEquals(0, paid.paid().compareTo(summary.paid()));
     }
 
     @Test
@@ -334,6 +350,19 @@ class MySqlSprint2BillingTest {
         var receipt = collections.recordPayment(accountant, payable.id(), payable.balance(), "QA", paidOn,
                 cash, "QA-BALANCE-CONFIRM", null, currentBalance);
         assertEquals(0, BigDecimal.ONE.compareTo(receipt.credit()));
+    }
+
+    @Test
+    void skipsUtilityBillsWhenTheApartmentWasDeactivatedBeforeIssue() throws SQLException {
+        long id = addApartment(TEST_APARTMENT);
+        var month = YearMonth.of(2099, 6);
+        utilities.save(billingAccountant, bill(null, month, id, UtilityType.WATER, 90000));
+        var home = repository.listApartments().stream().filter(a -> a.id() == id).findFirst().orElseThrow();
+        repository.saveApartment(new Apartment(id, home.code(), home.householdCode(), home.areaM2(),
+                home.householdName(), home.contactPhone(), home.moveInDate(), home.occupancyStatus(), false));
+        var period = issue(month);
+        assertTrue(collections.charges(admin, period.id(), TEST_APARTMENT).isEmpty());
+        assertEquals(1, utilityBills(month, id).size());
     }
 
     @Test

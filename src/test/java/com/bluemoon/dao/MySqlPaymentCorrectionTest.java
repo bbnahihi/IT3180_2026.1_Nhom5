@@ -4,6 +4,9 @@ import com.bluemoon.config.Database;
 import com.bluemoon.config.DatabaseBootstrap;
 import com.bluemoon.model.BankTransaction;
 import com.bluemoon.model.Domain.AppUser;
+import com.bluemoon.model.Domain.Contribution;
+import com.bluemoon.service.BankReconciliationService;
+import com.bluemoon.service.ContributionService;
 import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.model.PaymentCorrection;
@@ -216,6 +219,106 @@ class MySqlPaymentCorrectionTest {
             boolean refundWon = tryRefund.get(10, TimeUnit.SECONDS);
             assertEquals(money(refundWon ? 5 : 20), collections.charges(resident, issuedPeriod, "").getFirst().paid());
             assertEquals(money(refundWon ? 0 : 25), collections.debts(resident, period, null, null, null).getFirst().creditBalance());
+        }
+        verifyReferenceMigration(database, charge, accountant.id());
+        verifyContributionReconciliation(database, apartment, charge, accountant, resident);
+    }
+
+    private static void verifyReferenceMigration(Database database, long charge, long user) throws Exception {
+        var bootstrap = new DatabaseBootstrap(database);
+        try (var connection = database.openConnection(); var sql = connection.createStatement()) {
+            sql.executeUpdate("ALTER TABLE payments DROP INDEX uq_payment_reference, DROP COLUMN reference_key");
+            sql.executeUpdate("ALTER TABLE contributions DROP INDEX uq_contribution_reference, DROP COLUMN reference_key");
+            sql.executeUpdate("ALTER TABLE bank_transactions DROP FOREIGN KEY fk_bank_contribution, DROP CHECK chk_bank_match_target");
+            sql.executeUpdate("ALTER TABLE bank_transactions DROP COLUMN contribution_id, ADD CONSTRAINT chk_bank_match "
+                    + "CHECK ((payment_id IS NULL) = (matched_by IS NULL))");
+            String payment = "INSERT INTO payments(charge_id, payer_name, amount, applied_amount, method, reference, recorded_by)"
+                    + " VALUES (?, 'QA', 1, 0, 'CASH', ?, ?)";
+            insert(connection, payment, charge, null, user);
+            insert(connection, payment, charge, null, user);
+            long duplicate = insert(connection, payment, charge, "  source ", user);
+            assertThrows(java.sql.SQLException.class, bootstrap::initialize);
+            assertEquals(1, sql.executeUpdate("DELETE FROM payments WHERE id = " + duplicate + " AND reference = '  source '"));
+            bootstrap.initialize();
+            bootstrap.initialize();
+            assertEquals(1062, assertThrows(java.sql.SQLException.class,
+                    () -> insert(connection, payment, charge, "  source ", user)).getErrorCode());
+            try (var rows = sql.executeQuery("SELECT COUNT(*) FROM payments WHERE reference IS NULL")) {
+                assertTrue(rows.next());
+                assertEquals(2, rows.getInt(1));
+            }
+        }
+    }
+
+    private static void verifyContributionReconciliation(Database database, long apartment, long charge,
+                                                         AppUser accountant, AppUser resident) throws Exception {
+        var app = new AppRepository(database);
+        var contributions = new ContributionService(app);
+        var bank = new BankReconciliationService(new BankTransactionRepository(database));
+        LocalDate date = LocalDate.of(2024, 8, 15);
+        try (var connection = database.openConnection(); var sql = connection.createStatement()) {
+            long fund = insert(connection, "INSERT INTO fee_types(code, name, required, calculation_basis)"
+                    + " VALUES ('QA_FUND', 'QA Fund', FALSE, 'VOLUNTARY')");
+            var gift = new Contribution(fund, apartment, money(15), date, PaymentMethod.BANK_TRANSFER, "  fund-one  ", null);
+            contributions.record(accountant, gift);
+            assertThrows(IllegalArgumentException.class, () -> contributions.record(accountant, gift));
+            assertThrows(IllegalArgumentException.class, () -> contributions.record(accountant,
+                    new Contribution(fund, apartment, money(15), date, PaymentMethod.BANK_TRANSFER, "spent", null)));
+            assertThrows(IllegalArgumentException.class, () -> app.recordPayment(charge, money(15), "QA", date,
+                    PaymentMethod.BANK_TRANSFER, "FUND-ONE", null, accountant.id(), null));
+            String insert = "INSERT INTO contributions(fee_type_id, apartment_id, received_on, amount, method, reference, recorded_by)"
+                    + " VALUES (?, ?, ?, 15, ?, ' FUND-ONE ', ?)";
+            assertEquals(1062, assertThrows(java.sql.SQLException.class,
+                    () -> insert(connection, insert, fund, apartment, date, "BANK_TRANSFER", accountant.id())).getErrorCode());
+            insert(connection, insert, fund, apartment, date, "CASH", accountant.id());
+            var input = new BankTransaction.Input("FUND-ONE", date, money(15), "QA", "BM" + charge);
+            try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+                var a = pool.submit(() -> bank.importRows(accountant, List.of(input)));
+                var b = pool.submit(() -> bank.importRows(accountant, List.of(input)));
+                assertEquals(1, a.get(10, TimeUnit.SECONDS) + b.get(10, TimeUnit.SECONDS));
+            }
+            var matched = bank.list(accountant).stream().filter(r -> r.input().equals(input)).findFirst().orElseThrow();
+            assertFalse(matched.pending());
+            assertNull(matched.paymentId());
+            assertNotNull(matched.contributionId());
+            assertEquals(matched.contributionId(), bank.matchContribution(accountant, matched.id()));
+            assertThrows(IllegalStateException.class, () -> bank.match(accountant, matched.id(), charge, BigDecimal.ZERO));
+            assertTrue(app.listPayments("FUND-ONE").isEmpty());
+            try (var audit = sql.executeQuery("SELECT matched_by, matched_at FROM bank_transactions WHERE id = " + matched.id())) {
+                assertTrue(audit.next());
+                assertEquals(accountant.id(), audit.getLong(1));
+                assertNotNull(audit.getTimestamp(2));
+            }
+            var pending = new BankTransaction.Input("FUND-TWO", date, money(16), "QA", "");
+            bank.importRows(accountant, List.of(pending));
+            var row = bank.list(accountant).stream().filter(r -> r.input().equals(pending)).findFirst().orElseThrow();
+            assertThrows(SecurityException.class, () -> bank.matchContribution(resident, row.id()));
+            assertThrows(SecurityException.class, () -> bank.page(resident, true, 0, 25));
+            var pendingPage = bank.page(accountant, true, 0, 1);
+            assertEquals(1, pendingPage.rows().size());
+            assertTrue(pendingPage.rows().getFirst().pending());
+            assertEquals(bank.list(accountant).stream().filter(BankTransaction::pending).count(), pendingPage.total());
+            assertEquals(bank.list(accountant).get(1), bank.page(accountant, false, 1, 1).rows().getFirst());
+            var collections = new com.bluemoon.service.CollectionService(app);
+            assertThrows(SecurityException.class, () -> collections.matchCandidates(resident, "", 0, 25));
+            assertEquals(charge, collections.matchCandidates(accountant, "BM" + charge, 0, 1).rows().getFirst().id());
+            assertEquals(1, collections.matchCandidates(accountant, "BM" + charge, 0, 1).total());
+            assertThrows(IllegalArgumentException.class, () -> bank.matchContribution(accountant, row.id()));
+            contributions.record(accountant, new Contribution(fund, apartment, money(16), date, PaymentMethod.BANK_TRANSFER,
+                    pending.reference(), null));
+            bank.matchContribution(accountant, row.id());
+            var report = bank.variance(accountant, YearMonth.from(date));
+            assertEquals(money(31), report.recognizedTotal());
+            assertEquals(2, report.recognizedCount());
+            assertTrue(report.exceptions().isEmpty());
+            contributions.record(accountant, new Contribution(fund, apartment, money(1), date, PaymentMethod.BANK_TRANSFER,
+                    "MISMATCH", null));
+            bank.importRows(accountant, List.of(new BankTransaction.Input("MISMATCH", date, money(2), "QA", "BM" + charge)));
+            var conflict = bank.list(accountant).stream().filter(r -> r.input().reference().equals("MISMATCH")).findFirst().orElseThrow();
+            assertTrue(conflict.pending());
+            assertThrows(IllegalArgumentException.class, () -> bank.matchContribution(accountant, conflict.id()));
+            assertThrows(IllegalArgumentException.class, () -> bank.match(accountant, conflict.id(), charge, BigDecimal.ZERO));
+            assertEquals(2, bank.variance(accountant, YearMonth.from(date)).exceptions().size());
         }
     }
 

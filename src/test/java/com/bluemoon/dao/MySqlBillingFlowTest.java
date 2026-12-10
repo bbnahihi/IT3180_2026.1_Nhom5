@@ -331,6 +331,16 @@ class MySqlBillingFlowTest {
             assertEquals("UNPAID", firstDebt.status().name());
             CollectionService collections = new CollectionService(repository);
             assertEquals(8, collections.debts(admin, period.id(), 1, 1, null).size());
+            var onFloor = new CollectionService.DebtFilter(period.id(), 1, 1, null, "",
+                    CollectionService.DebtAge.ALL, period.dueDate());
+            var middle = collections.debtPage(admin, onFloor, 1, 3);
+            assertEquals(initialDebts.subList(3, 6), middle.rows());
+            assertEquals(8, middle.summary().total());
+            assertEquals(0, period.totalAmount().compareTo(middle.summary().totalDue()));
+            assertEquals(0, period.totalAmount().compareTo(middle.summary().balance()));
+            assertEquals(0, middle.summary().paid().signum());
+            assertEquals(initialDebts.subList(6, 8), collections.debtPage(admin, onFloor, 2, 3).rows());
+            assertEquals(initialDebts, collections.exportDebts(admin, onFloor));
             assertTrue(collections.debts(admin, period.id(), 2, 3, null).isEmpty());
             assertThrows(IllegalArgumentException.class, () -> collections.debts(admin, period.id(), 10, 5, null));
             assertThrows(SQLException.class, () -> repository.issuePeriod(2098, 1,
@@ -380,6 +390,14 @@ class MySqlBillingFlowTest {
             assertEquals(new BigDecimal("2354000"), updatedDebt.balance());
             assertEquals("PARTIALLY_PAID", updatedDebt.status().name());
             assertNotNull(updatedDebt.lastPaidAt());
+            var partial = new CollectionService.DebtFilter(period.id(), 1, 1,
+                    com.bluemoon.model.Domain.ChargeStatus.PARTIALLY_PAID, " a10 ",
+                    CollectionService.DebtAge.OVERDUE, period.dueDate().plusDays(1));
+            var partialPage = collections.debtPage(admin, partial, 0, 1);
+            assertEquals(1, partialPage.summary().total());
+            assertEquals(1, partialPage.summary().outstanding());
+            assertEquals(updatedDebt, partialPage.rows().getFirst());
+            assertEquals(0, updatedDebt.balance().compareTo(partialPage.summary().balance()));
             PaymentReceipt receipt = collections.recordPayment(accountant, serviceCharge.id(),
                     new BigDecimal("600000"), "Nguyễn An", LocalDate.now(), PaymentMethod.BANK_TRANSFER,
                     "BM-2098-A101", null);
@@ -460,13 +478,24 @@ class MySqlBillingFlowTest {
     private static void verifyApartmentManagement(Database database, AppRepository repository, AppUser admin) throws Exception {
         ApartmentService apartments = new ApartmentService(repository);
         Apartment apartment = new Apartment(null, "P0508", "HK-0508", new BigDecimal("80.25"),
-                "Nguyễn Thị An", "0900000508", LocalDate.now().minusDays(1), OccupancyStatus.VACANT, true);
+                "Nguyễn Thị An", "0900000508", LocalDate.now().minusDays(1), OccupancyStatus.VACANT, true,
+                null, "  Sảnh Đông P  ");
         try {
             apartments.save(admin, apartment);
             Apartment saved = repository.listApartments().stream().filter(value -> value.code().equals("P0508"))
                     .findFirst().orElseThrow();
             assertEquals(5, saved.floor());
             assertEquals("HK-0508", saved.householdCode());
+            assertEquals("Sảnh Đông P", saved.location());
+            apartments.save(admin, new Apartment(saved.id(), saved.code(), saved.householdCode(), saved.areaM2(),
+                    saved.householdName(), saved.contactPhone(), saved.moveInDate(), saved.occupancyStatus(), true));
+            assertEquals("Sảnh Đông P", new ResidentService(repository).search(admin, "sanh dong p").getFirst()
+                    .apartment().location());
+            for (String invalid : java.util.List.of("x".repeat(256), "Tòa A\nTầng 5")) {
+                assertThrows(IllegalArgumentException.class, () -> apartments.save(admin, new Apartment(saved.id(),
+                        saved.code(), saved.householdCode(), saved.areaM2(), saved.householdName(), saved.contactPhone(),
+                        saved.moveInDate(), saved.occupancyStatus(), true, null, invalid)));
+            }
             assertEquals(OccupancyStatus.VACANT, saved.occupancyStatus());
             assertThrows(IllegalArgumentException.class, () -> apartments.save(admin,
                     new Apartment(null, "P0509", "HK-0508", BigDecimal.ONE, "Trần Văn A", "0900000509",
@@ -649,13 +678,15 @@ class MySqlBillingFlowTest {
         try {
             repository.createUser(username, "unused", "Nguyễn Minh An", Role.RESIDENT, apartment.id());
             var resident = repository.findLoginCredential(username).user();
-            var submission = new ResidentRequestInput(null, apartment.id(), "Nguyễn Minh An",
+            var submission = new ResidentRequestInput(null, apartment.id(), "Tên người khác",
                     RequestCategory.MAINTENANCE, subject, "Vòi bếp nhỏ nước liên tục.", RequestStatus.RECEIVED, null);
             assertThrows(SecurityException.class, () -> requests.save(outsideResident, submission));
             requests.save(resident, submission);
             ResidentRequest created = requests.list(admin).stream()
                     .filter(request -> request.subject().equals(subject)).findFirst().orElseThrow();
             assertEquals(apartment.code(), created.apartmentCode());
+            assertEquals(resident.displayName(), created.reporterName());
+            assertEquals(resident.username(), created.createdByUsername());
             assertEquals(RequestStatus.RECEIVED, created.status());
             assertNotNull(created.createdAt());
             try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(
@@ -679,6 +710,9 @@ class MySqlBillingFlowTest {
             ResidentRequest updated = requests.list(resident).stream()
                     .filter(request -> request.id() == created.id()).findFirst().orElseThrow();
             assertEquals(RequestStatus.IN_PROGRESS, updated.status());
+            assertNull(updated.createdByUsername());
+            assertEquals(resident.username(), requests.list(admin).stream().filter(r -> r.id() == created.id())
+                    .findFirst().orElseThrow().createdByUsername());
             assertEquals("Đã phân công kỹ thuật viên.", updated.handlingNote());
             assertNotNull(updated.updatedAt());
         } finally {

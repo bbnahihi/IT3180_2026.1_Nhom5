@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class UiTableInteractionTest {
     private static final List<String> TABLE_VIEWS = List.of(
-            "ApartmentView.java", "BillingView.java", "ChargesView.java", "FeeView.java",
+            "ApartmentView.java", "BillingView.java", "ChargesView.java", "DebtView.java", "FeeView.java",
             "ResidentRequestView.java", "ResidentView.java", "UtilityView.java", "VehicleView.java");
 
     @Test

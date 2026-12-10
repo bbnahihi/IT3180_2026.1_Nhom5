@@ -1,6 +1,8 @@
 package com.bluemoon.service;
 
 import com.bluemoon.model.Domain.AppUser;
+import com.bluemoon.model.Domain.Contribution;
+import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.Role;
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +38,17 @@ class BankStatementTest {
         assertThrows(SecurityException.class, () -> service.variance(resident, YearMonth.now()));
         assertThrows(IllegalArgumentException.class, () -> service.variance(accountant, null));
         assertThrows(IllegalArgumentException.class, () -> service.variance(accountant, YearMonth.now().plusMonths(1)));
+    }
+
+    @Test
+    void transferredContributionsRequireAReferenceBeforePosting() {
+        var accountant = new AppUser(1, "accountant", "Accountant", Role.ACCOUNTANT);
+        var service = new ContributionService(null);
+        for (String reference : new String[]{null, " \t "}) {
+            var contribution = new Contribution(1, 2, BigDecimal.ONE, LocalDate.now(),
+                    PaymentMethod.BANK_TRANSFER, reference, null);
+            assertThrows(IllegalArgumentException.class, () -> service.record(accountant, contribution));
+        }
     }
 
     @Test

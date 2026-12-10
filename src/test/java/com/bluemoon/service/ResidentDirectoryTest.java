@@ -19,6 +19,24 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class ResidentDirectoryTest {
     @Test
+    void pagedListsRejectInvalidBoundsAndNeverQueryForUnlinkedResidents() throws Exception {
+        var user = new AppUser(2, "unlinked", "Cư dân", Role.RESIDENT);
+        var directory = new ResidentService(null);
+        var collections = new CollectionService(null);
+        var filter = new ResidentService.DirectoryFilter("", null, true, LocalDate.now());
+        var debts = new CollectionService.DebtFilter(null, null, null, null, "",
+                CollectionService.DebtAge.ALL, LocalDate.now());
+        assertThrows(IllegalArgumentException.class, () -> directory.searchPage(user, filter, -1, 25));
+        assertThrows(IllegalArgumentException.class, () -> directory.searchPage(user, filter, 0, 0));
+        assertThrows(IllegalArgumentException.class, () -> collections.debtPage(user, debts, 0, 101));
+        assertEquals(0, directory.searchPage(user, filter, 0, 25).total());
+        assertThrows(SecurityException.class, () -> directory.exportRows(user, filter));
+        assertEquals(0, collections.debtPage(user, debts, 0, 25).summary().total());
+        assertTrue(collections.exportDebts(user, debts).isEmpty());
+        assertThrows(SecurityException.class, () -> collections.debtPage(null, debts, 0, 25));
+    }
+
+    @Test
     void filtersEffectiveHistoryWithoutExposingOtherHouseholds() throws Exception {
         String url = System.getenv("BLUEMOON_RESIDENCE_TEST_DB_URL");
         assumeTrue(url != null && url.matches("jdbc:mysql://(?:localhost|127\\.0\\.0\\.1):\\d+/bluemoon_residence_qa"),
@@ -63,6 +81,30 @@ class ResidentDirectoryTest {
                 assertTrue(directory.search(resident, "B201", null).isEmpty());
                 assertTrue(directory.search(resident, "", TEMPORARY_RESIDENCE).isEmpty());
                 assertEquals(4, directory.search(admin, "", null).size());
+                var filter = new ResidentService.DirectoryFilter(" nguyen ", null, false, today);
+                var page = directory.searchPage(admin, filter, 1, 1);
+                assertEquals(2, page.total());
+                assertEquals(3L, page.rows().getFirst().resident().id());
+                assertEquals(List.of(1L, 3L), directory.exportRows(admin, filter).stream()
+                        .map(entry -> entry.resident().id()).toList());
+                var all = new ResidentService.DirectoryFilter("", null, false, today);
+                var last = directory.searchPage(admin, all, 3, 1);
+                assertEquals(4, last.total());
+                assertEquals(3, last.residentCount());
+                assertNull(last.rows().getFirst().resident());
+                assertEquals(3, directory.exportRows(admin, all).size());
+                assertEquals(2, directory.searchPage(resident, all, 0, 1).total());
+                var pastEnd = directory.searchPage(admin, all, 4, 1);
+                assertEquals(4, pastEnd.total());
+                assertTrue(pastEnd.rows().isEmpty());
+                var absent = new ResidentService.DirectoryFilter("nguyen", TEMPORARY_ABSENCE, false, today);
+                assertEquals(1, directory.searchPage(admin, absent, 0, 1).total());
+                assertEquals(1L, directory.exportRows(admin, absent).getFirst().resident().id());
+                assertEquals(2, directory.search(admin, "101").size());
+                assertEquals(1, directory.search(admin, "000000000001").size());
+                assertTrue(directory.search(admin, "00000000000").isEmpty());
+                assertTrue(directory.search(admin, "%").isEmpty());
+                assertTrue(directory.search(admin, "_").isEmpty());
                 assertNull(directory.search(admin, "nguyen van dat", null).getFirst().residenceStatus());
                 assertEquals(5, history.list(admin).size());
                 assertEquals(PERMANENT_RESIDENCE,

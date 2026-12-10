@@ -1,0 +1,201 @@
+package com.bluemoon.ui;
+
+import com.bluemoon.config.Database;
+import com.bluemoon.dao.AppRepository;
+import com.bluemoon.model.Domain.Role;
+import javafx.application.Platform;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.*;
+import javafx.scene.image.PixelFormat;
+import javafx.stage.Stage;
+import javafx.stage.StageStyle;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.mindrot.jbcrypt.BCrypt;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.prefs.Preferences;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@EnabledIfEnvironmentVariable(named = "BLUEMOON_ISOLATED_UI", matches = "true")
+class DesktopAcceptanceTest {
+    private Stage stage;
+    private final Path output = Path.of("target", "ui-review");
+
+    @Test
+    void roleNavigationAtSupportedSizes() throws Exception {
+        assertEquals(System.getenv("BLUEMOON_IT_DB_URL"), System.getenv("BLUEMOON_DB_URL"));
+        assertTrue(System.getenv("BLUEMOON_DB_URL").startsWith("jdbc:mysql://127.0.0.1:"));
+        var repo = new AppRepository(new Database());
+        long apartment = repo.listApartments().stream().filter(a -> a.code().equals("A101")).findFirst().orElseThrow().id();
+        String password = UUID.randomUUID().toString();
+        var hash = BCrypt.hashpw(password, BCrypt.gensalt(4));
+        Files.createDirectories(output);
+        try { Platform.startup(() -> {}); } catch (IllegalStateException running) { /* shared JavaFX toolkit */ }
+        var app = new BlueMoonApplication();
+        var prefs = Preferences.userNodeForPackage(BlueMoonApplication.class);
+        String dark = prefs.get("darkTheme", null);
+        try {
+            fx(() -> {
+                Platform.setImplicitExit(false);
+                stage = new Stage(StageStyle.UNDECORATED);
+                stage.setX(-2500);
+                app.start(stage);
+                return null;
+            });
+            for (var role : List.of(Role.ADMIN, Role.ACCOUNTANT, Role.RESIDENT)) {
+                String username = "qa.ui." + role.name().toLowerCase(java.util.Locale.ROOT);
+                String email = username + "@example.invalid";
+                String phone = "089888888" + role.ordinal();
+                repo.createUser(username, hash, "QA " + role, role, role == Role.RESIDENT ? apartment : null, email, phone);
+                waitFor(() -> root() instanceof LoginView);
+                resize(1080, 700);
+                capture(role + "-login");
+                if (role == Role.ADMIN) {
+                    login(username, UUID.randomUUID().toString());
+                    waitFor(() -> root().lookupAll(".label").stream().anyMatch(n -> n instanceof Label l
+                            && l.getText() != null && l.getText().contains("Thông tin đăng nhập chưa đúng")));
+                }
+                login(switch (role) { case ADMIN -> email; case ACCOUNTANT -> username; case RESIDENT -> phone; }, password);
+                waitFor(() -> root() instanceof MainShell);
+                var buttons = fx(() -> root().lookupAll(".bm-nav-item").stream().map(ToggleButton.class::cast).toList());
+                var titles = buttons.stream().map(ToggleButton::getText).toList();
+                assertEquals(role != Role.RESIDENT, titles.contains("Kỳ thu"));
+                assertEquals(role == Role.ACCOUNTANT, titles.contains("Thu nợ"));
+                assertEquals(role == Role.ADMIN, titles.contains("Tài khoản & phân quyền"));
+                for (int width : List.of(1080, 1280, 1366)) {
+                    resize(width, width == 1080 ? 700 : width == 1280 ? 820 : 768);
+                    for (boolean night : List.of(false, true)) {
+                        fx(() -> {
+                            var toggle = (ToggleButton) root().lookup(".bm-theme-switch");
+                            if (toggle.isSelected() != night) toggle.fire();
+                            assertEquals(night, root().getStyleClass().contains("theme-dark"));
+                            return null;
+                        });
+                        for (var button : buttons) {
+                            fx(() -> { button.fire(); return null; });
+                            waitFor(() -> root().lookupAll(".label").stream().noneMatch(n -> n instanceof Label l
+                                    && l.isVisible() && l.getText() != null && l.getText().startsWith("Đang tải")));
+                            String name = role + "-" + width + (night ? "-dark-" : "-light-") + buttons.indexOf(button);
+                            fx(() -> {
+                                layoutViewport();
+                                var heading = (Label) root().lookup(".bm-topbar-title");
+                                assertEquals(button.getText(), heading.getText(), name);
+                                assertFalse(button.getAccessibleText().isBlank());
+                                assertTrue(heading.localToScene(heading.getBoundsInLocal()).getMinY() > 0, name);
+                                var primary = root().lookupAll(".bm-primary").stream().filter(node -> {
+                                    for (Node n = node; n != null; n = n.getParent()) if (!n.isVisible()) return false;
+                                    return true;
+                                }).map(n -> ((ButtonBase) n).getText()).toList();
+                                assertTrue(primary.size() <= 1, name + " " + primary);
+                                assertTrue(root().lookupAll(".label").stream().noneMatch(n -> n instanceof Label l
+                                        && l.getText() != null && l.getText().startsWith("Không tải được")), name);
+                                if (button.getText().equals("Kỳ thu")) {
+                                    var cells = root().lookupAll(".table-cell").stream().filter(TableCell.class::isInstance)
+                                            .map(TableCell.class::cast).filter(c -> !c.isEmpty()).toList();
+                                    assertFalse(cells.isEmpty(), name);
+                                    assertTrue(cells.stream().noneMatch(Labeled::isTextTruncated), name + " clipped billing data");
+                                    var ledger = root().lookupAll(".bm-row-menu").stream().filter(MenuButton.class::isInstance)
+                                            .map(MenuButton.class::cast).filter(m -> m.getAccessibleText() != null
+                                                    && m.getAccessibleText().startsWith("Sổ kỳ")).findFirst().orElseThrow();
+                                    assertTrue(ledger.localToScene(ledger.getBoundsInLocal()).getMaxX() <= width - 32,
+                                            name + " hidden period menu");
+                                    assertEquals(role == Role.ACCOUNTANT, ledger.getItems().stream()
+                                            .anyMatch(i -> i.getText().equals("Chốt sổ tháng")));
+                                    assertEquals(role == Role.ACCOUNTANT, root().lookupAll(".button").stream()
+                                            .anyMatch(n -> n instanceof Button b && b.getText().equals("Phát hành kỳ thu")));
+                                }
+                                return null;
+                            });
+                            if (buttons.indexOf(button) == 0 || List.of("Kỳ thu", "Nhân khẩu", "Phí & công nợ", "Công nợ theo hộ",
+                                    "Bảng kê phải thu", "Căn hộ", "Thông báo thu phí").contains(button.getText())) capture(name);
+                        }
+                    }
+                }
+                Files.write(output.resolve(role + "-navigation.txt"), titles);
+                fx(() -> {
+                    var menu = (MenuButton) root().lookup(".bm-user-card");
+                    menu.getItems().stream().filter(i -> i.getText().equals("Đăng xuất")).findFirst().orElseThrow().fire();
+                    return null;
+                });
+            }
+        } finally {
+            fx(() -> { app.stop(); stage.close(); return null; });
+            if (dark == null) prefs.remove("darkTheme"); else prefs.put("darkTheme", dark);
+        }
+    }
+
+    private int viewportWidth, viewportHeight;
+
+    private void resize(int width, int height) throws Exception {
+        fx(() -> {
+            viewportWidth = width;
+            viewportHeight = height;
+            layoutViewport();
+            return null;
+        });
+    }
+
+    // Test the JavaFX content area, independent of how Windows constrains an off-screen Stage.
+    private void layoutViewport() {
+        var page = (javafx.scene.layout.Region) root();
+        page.applyCss();
+        page.resize(viewportWidth, viewportHeight);
+        page.layout();
+        assertEquals(viewportWidth, page.getWidth());
+        assertEquals(viewportHeight, page.getHeight());
+    }
+
+    private void login(String identifier, String password) throws Exception {
+        fx(() -> {
+            var fields = root().lookupAll(".bm-field-label").stream().map(Label.class::cast)
+                    .map(Label::getLabelFor).filter(TextField.class::isInstance).map(TextField.class::cast).toList();
+            assertEquals(2, fields.size());
+            for (var field : fields) field.setText(field instanceof PasswordField ? password : identifier);
+            ((Button) root().lookup(".bm-primary")).fire();
+            return null;
+        });
+    }
+
+    private Parent root() { return stage.getScene().getRoot(); }
+
+    private void capture(String file) throws Exception {
+        var image = fx(() -> {
+            var viewport = new javafx.scene.SnapshotParameters();
+            layoutViewport();
+            viewport.setViewport(new javafx.geometry.Rectangle2D(0, 0, viewportWidth, viewportHeight));
+            return root().snapshot(viewport, null);
+        });
+        int w = (int) image.getWidth(), h = (int) image.getHeight();
+        var pixels = new int[w * h];
+        image.getPixelReader().getPixels(0, 0, w, h, PixelFormat.getIntArgbInstance(), pixels, 0, w);
+        var buffered = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        buffered.setRGB(0, 0, w, h, pixels, 0, w);
+        ImageIO.write(buffered, "png", output.resolve(file + ".png").toFile());
+    }
+
+    private static <T> T fx(Callable<T> action) throws Exception {
+        var task = new FutureTask<>(action);
+        Platform.runLater(task);
+        return task.get(15, TimeUnit.SECONDS);
+    }
+
+    private static void waitFor(Callable<Boolean> ready) throws Exception {
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        do {
+            Thread.sleep(100);
+            if (fx(ready)) return;
+        } while (System.nanoTime() < end);
+        fail("Timed out waiting for JavaFX");
+    }
+}

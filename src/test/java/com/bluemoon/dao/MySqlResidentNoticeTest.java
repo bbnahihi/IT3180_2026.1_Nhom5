@@ -35,6 +35,7 @@ class MySqlResidentNoticeTest {
         long settled = 0;
         long period = 0;
         long fee = 0;
+        long parking = 0;
         try (Connection connection = database.openConnection()) {
             try {
                 apartment = insert(connection, """
@@ -64,6 +65,15 @@ class MySqlResidentNoticeTest {
                                             quantity_snapshot, unit_price_snapshot, amount)
                         VALUES (?, ?, ?, 'FIXED', 1, 50000, 50000)
                         """, period, apartment, fee);
+                parking = insert(connection, """
+                        INSERT INTO fee_types(code, name, required, calculation_basis, active)
+                        VALUES (?, 'Phí xe máy', TRUE, 'PER_MOTORCYCLE', FALSE)
+                        """, tag + "-P");
+                insert(connection, """
+                        INSERT INTO charges(billing_period_id, apartment_id, fee_type_id, calculation_basis_snapshot,
+                                            quantity_snapshot, unit_price_snapshot, amount)
+                        VALUES (?, ?, ?, 'PER_MOTORCYCLE', 2, 5000, 10000)
+                        """, period, apartment, parking);
                 long settledCharge = insert(connection, """
                         INSERT INTO charges(billing_period_id, apartment_id, fee_type_id, calculation_basis_snapshot,
                                             quantity_snapshot, unit_price_snapshot, amount)
@@ -79,7 +89,11 @@ class MySqlResidentNoticeTest {
                 var households = Set.of(apartment, settled);
                 assertThrows(SecurityException.class, () -> dueDay.send(resident, periodId, households, Kind.FEE_NOTICE));
                 assertTrue(dueDay.targets(accountant, periodId, Kind.DEBT_REMINDER).isEmpty());
-                assertEquals(2, dueDay.send(admin, periodId, households, Kind.FEE_NOTICE));
+                try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+                    var other = pool.submit(() -> dueDay.send(admin, periodId, households, Kind.FEE_NOTICE));
+                    assertEquals(2, dueDay.send(admin, periodId, households, Kind.FEE_NOTICE) + other.get());
+                }
+                execute(connection, "UPDATE fee_types SET name = 'New name' WHERE id = ?", parking);
                 assertEquals(0, afterDue.send(admin, periodId, households, Kind.FEE_NOTICE));
                 assertEquals(1, afterDue.targets(accountant, periodId, Kind.DEBT_REMINDER).size());
                 assertEquals(1, afterDue.send(accountant, periodId, households, Kind.DEBT_REMINDER));
@@ -87,7 +101,15 @@ class MySqlResidentNoticeTest {
                 var inbox = afterDue.list(resident);
                 assertEquals(2, inbox.size());
                 assertEquals(Set.of(Kind.FEE_NOTICE, Kind.DEBT_REMINDER), Set.of(inbox.get(0).kind(), inbox.get(1).kind()));
-                assertTrue(inbox.stream().allMatch(notice -> notice.amount().equals(new BigDecimal("50000"))));
+                assertTrue(inbox.stream().allMatch(notice -> notice.amount().equals(new BigDecimal("60000"))));
+                var issued = inbox.stream().filter(n -> n.kind() == Kind.FEE_NOTICE).findFirst().orElseThrow();
+                assertTrue(issued.body().contains("QA fee"));
+                assertTrue(issued.body().contains("50.000 VND"));
+                assertTrue(issued.body().contains("Phí xe máy"));
+                assertTrue(issued.body().contains("2 xe máy × 5.000"));
+                assertTrue(issued.body().contains("10.000 VND"));
+                assertFalse(issued.body().contains("25.000"));
+                assertFalse(issued.body().contains("New name"));
                 assertTrue(afterDue.list(neighbor).stream().noneMatch(notice -> notice.periodId() == periodId));
 
                 var originalSchedule = afterDue.schedule(accountant);
@@ -97,7 +119,10 @@ class MySqlResidentNoticeTest {
                     assertEquals(0, afterDue.runScheduledReminders());
                     assertEquals(0, service(database, "2001-10-18T12:00:00Z").runScheduledReminders());
                     var next = service(database, "2001-10-19T12:00:00Z");
-                    assertEquals(1, next.runScheduledReminders());
+                    try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+                        var other = pool.submit(next::runScheduledReminders);
+                        assertEquals(1, next.runScheduledReminders() + other.get());
+                    }
                     assertEquals(0, next.runScheduledReminders());
                     assertEquals(3, next.list(resident).size());
                 } finally {
@@ -126,16 +151,29 @@ class MySqlResidentNoticeTest {
 
                 assertThrows(SecurityException.class, () -> afterDue.queueFeeEmails(resident, periodId, households));
                 assertThrows(SecurityException.class, () -> afterDue.emailHistory(resident));
-                var queued = afterDue.queueFeeEmails(accountant, periodId, households);
-                assertEquals(0, queued.inApp());
-                assertEquals(1, queued.queued());
-                assertEquals(1, queued.missingContact());
+                execute(connection, "UPDATE billing_periods SET due_date = '2001-10-20' WHERE id = ?", period);
+                try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+                    var other = pool.submit(() -> afterDue.queueFeeEmails(admin, periodId, households));
+                    var queued = afterDue.queueFeeEmails(accountant, periodId, households);
+                    assertEquals(0, queued.inApp());
+                    assertEquals(1, queued.queued() + other.get().queued());
+                    assertEquals(1, queued.missingContact());
+                }
                 assertEquals(0, afterDue.queueFeeEmails(admin, periodId, households).queued());
                 var outbox = new ResidentNoticeRepository(database);
-                var first = outbox.claimEmail().orElseThrow();
+                com.bluemoon.model.ResidentNotice.EmailDelivery first;
+                try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+                    var other = pool.submit(outbox::claimEmail);
+                    var claim = outbox.claimEmail();
+                    var second = other.get();
+                    assertNotEquals(claim.isPresent(), second.isPresent());
+                    first = claim.or(() -> second).orElseThrow();
+                }
                 assertEquals(recipientEmail, first.address());
                 assertEquals("10/2001", first.period());
-                assertEquals(new BigDecimal("50000"), first.amount());
+                assertEquals(new BigDecimal("60000"), first.amount());
+                assertEquals(java.time.LocalDate.of(2001, 10, 15), first.dueOn());
+                assertEquals(issued.body(), first.body());
                 outbox.finishEmail(first.id(), com.bluemoon.model.ResidentNotice.EmailStatus.FAILED);
                 assertTrue(afterDue.list(resident).stream().anyMatch(notice -> notice.kind() == Kind.FEE_NOTICE));
                 assertEquals(1, afterDue.queueFeeEmails(accountant, periodId, households).queued());
@@ -158,16 +196,65 @@ class MySqlResidentNoticeTest {
                         .filter(attempt -> attempt.apartmentCode().equals(tag))
                         .map(attempt -> attempt.status().name()).collect(java.util.stream.Collectors.toSet()));
                 assertTrue(attempts.stream().filter(attempt -> attempt.apartmentCode().equals(tag))
-                        .allMatch(attempt -> attempt.finishedAt() != null));
+                        .allMatch(attempt -> attempt.finishedAt() != null && issued.body().equals(attempt.body())));
             } finally {
                 execute(connection, "DELETE FROM resident_notices WHERE billing_period_id = ?", period);
                 execute(connection, "DELETE FROM payments WHERE reference IN (?, ?)", tag, tag + "-CASH");
                 execute(connection, "DELETE FROM charges WHERE billing_period_id = ?", period);
                 execute(connection, "DELETE FROM billing_periods WHERE id = ?", period);
-                execute(connection, "DELETE FROM fee_types WHERE id = ?", fee);
+                execute(connection, "DELETE FROM fee_types WHERE id IN (?, ?)", fee, parking);
                 execute(connection, "DELETE FROM app_users WHERE username IN (?, ?)", tag, tag + "-off");
                 execute(connection, "DELETE FROM apartments WHERE id IN (?, ?)", apartment, settled);
             }
+        }
+    }
+
+    @Test
+    void emergencyAcknowledgementIsPerRecipientAndPreservesHistory() throws Exception {
+        String url = System.getenv("BLUEMOON_IT_NOTICES_DB_URL");
+        assumeTrue(url != null && !url.isBlank(), "Requires a disposable empty schema for broadcasts");
+        var db = new Database(url, System.getenv("BLUEMOON_IT_DB_USER"), System.getenv("BLUEMOON_IT_DB_PASSWORD"));
+        try (var connection = db.openConnection(); var statement = connection.createStatement();
+             var tables = statement.executeQuery("SHOW TABLES")) {
+            assertFalse(tables.next(), "Never broadcast to an existing database");
+        }
+        var bootstrap = new DatabaseBootstrap(db);
+        bootstrap.initialize();
+        try (var connection = db.openConnection()) {
+            execute(connection, "ALTER TABLE resident_notices DROP COLUMN period_snapshot, "
+                    + "DROP COLUMN due_date_snapshot, DROP COLUMN body_snapshot");
+        }
+        bootstrap.initialize();
+        bootstrap.initialize();
+        var app = new AppRepository(db);
+        var notices = new ResidentNoticeService(new ResidentNoticeRepository(db));
+        try (var connection = db.openConnection()) {
+            execute(connection, """
+                    INSERT INTO apartments(id, code, household_code, location, area_m2, household_name, contact_phone, move_in_date)
+                    VALUES (1, 'A101', 'H101', 'A', 48, 'QA', '0900000001', '2020-01-01'),
+                           (2, 'A102', 'H102', 'A', 48, 'QA', '0900000002', '2020-01-01')
+                    """);
+            execute(connection, """
+                    INSERT INTO app_users(username, password_hash, display_name, role, apartment_id, active) VALUES
+                    ('admin', 'unused', 'Ban quản trị', 'ADMIN', NULL, TRUE),
+                    ('one', 'unused', 'One', 'RESIDENT', 1, TRUE),
+                    ('two', 'unused', 'Two', 'RESIDENT', 1, TRUE),
+                    ('off', 'unused', 'Off', 'RESIDENT', 2, FALSE)
+                    """);
+            var admin = app.findLoginCredential("admin").user();
+            var one = app.findLoginCredential("one").user();
+            var two = app.findLoginCredential("two").user();
+            assertTrue(notices.list(one).isEmpty(), "The migrated fee inbox should open before any periods exist");
+            assertEquals(2, notices.sendEmergency(admin, "  Cảnh báo thử nghiệm  "));
+            var sent = notices.emergencies(admin).getFirst();
+            assertEquals("Ban quản trị", sent.sender());
+            assertNotNull(sent.sentAt());
+            assertEquals("Cảnh báo thử nghiệm", sent.message());
+            assertEquals(sent, notices.pendingEmergencies(one).getFirst());
+            notices.acknowledgeEmergency(one, sent.id());
+            assertTrue(notices.pendingEmergencies(one).isEmpty());
+            assertEquals(sent, notices.emergencies(one).getFirst());
+            assertEquals(sent, notices.pendingEmergencies(two).getFirst());
         }
     }
 

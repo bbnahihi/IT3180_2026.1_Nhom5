@@ -59,6 +59,19 @@ class MySqlBankVarianceTest {
                     (2, 'CASH-CONTRIBUTION', '2024-03-31', 50, 'CASH')
                     """);
 
+            sql.execute("ALTER TABLE bank_transactions ADD contribution_id BIGINT NULL UNIQUE");
+            sql.executeUpdate("INSERT INTO contributions VALUES (7, ' fund ', '2024-02-29', 50, 'BANK_TRANSFER')");
+            sql.executeUpdate("INSERT INTO bank_transactions VALUES (16, 'FUND', '2024-02-29', 50, NULL, 7)");
+            var february = BankTransactionRepository.readVariance(connection, YearMonth.of(2024, 2));
+            assertEquals(2, february.recognizedCount());
+            assertEquals(new BigDecimal("90"), february.recognizedTotal());
+            assertTrue(february.exceptions().isEmpty(), "A payment and a contribution may have the same numeric id");
+            sql.executeUpdate("UPDATE bank_transactions SET reference = 'OTHER' WHERE id = 16");
+            assertEquals(List.of(Source.STATEMENT, Source.CONTRIBUTION),
+                    BankTransactionRepository.readVariance(connection, YearMonth.of(2024, 2)).exceptions().stream()
+                            .map(Item::source).toList());
+            sql.executeUpdate("UPDATE bank_transactions SET reference = 'FUND' WHERE id = 16");
+
             var march = BankTransactionRepository.readVariance(connection, YearMonth.of(2024, 3));
             assertEquals(4, march.importedCount());
             assertEquals(new BigDecimal("440"), march.importedTotal());
