@@ -17,7 +17,7 @@
 Cần **JDK 25**, Git và Docker Desktop đang chạy. Dự án dùng Maven Wrapper, không cần cài Maven riêng. Lần chạy đầu cần mạng để tải các thư viện.
 
 ```powershell
-git clone https://github.com/minhduong06-td/IT3180_2026.1_Nhom5.git
+git clone https://github.com/tmd64/IT3180_2026.1_Nhom5.git
 Set-Location IT3180_2026.1_Nhom5
 .\mvnw.cmd -version
 docker compose up -d
@@ -40,7 +40,7 @@ Khi tạo volume mới, Docker nạp cấu trúc bảng từ `src/main/resources
 | Kế toán | `ngan@bluemoon.vn` | `0901000002` | `accountant123` |
 | Cư dân | `minhan@gmail.com` | `0901000003` | `resident123` |
 
-Màn hình đăng nhập nhận email hoặc số điện thoại. Tên tài khoản nội bộ `admin` được giữ cho Ban quản trị. Cư dân đã được xác minh số điện thoại có thể chọn **Lấy lại mật khẩu**, nhập CCCD/CMND và số điện thoại, rồi nhập mã OTP để đặt lại mật khẩu. Nếu cần hỗ trợ trực tiếp, quản trị viên mở **Tài khoản & phân quyền → Thao tác → Cấp lại mật khẩu**, xác minh danh tính và nhập lại mật khẩu quản trị.
+Màn hình đăng nhập nhận tên đăng nhập, email hoặc số điện thoại. Tên tài khoản nội bộ `admin` được giữ cho Ban quản trị. Cư dân đã được xác minh số điện thoại có thể chọn **Lấy lại mật khẩu**, nhập CCCD/CMND và số điện thoại, rồi nhập mã OTP để đặt lại mật khẩu. Nếu cần hỗ trợ trực tiếp, quản trị viên mở **Tài khoản & phân quyền → Thao tác → Cấp lại mật khẩu**, xác minh danh tính và nhập lại mật khẩu quản trị.
 
 ## Khôi phục mật khẩu trong bản demo
 

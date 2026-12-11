@@ -16,9 +16,24 @@ powershell.exe -NoProfile -File .\test-isolated.ps1
 
 Script mở MySQL 8.4 tạm trên localhost, nạp `schema.sql` và `database/demo-data.sql` vào bản sao `bluemoon` có quyền tạo bảng tạm cho `MySqlBankVarianceTest`. Các test migration, điều chỉnh, chốt sổ, cảnh báo và nhân khẩu dùng schema riêng (`billing_qa`, `corrections_qa`, `close_qa`, `notices_qa`, `bluemoon_residence_qa`). `MySqlPagingTest` đo p95 cho 20 lượt đọc mỗi danh sách với 12.000 dòng trên `paging_qa`; đây là số đo cục bộ, không phải cam kết thời gian đáp ứng khi nhiều người dùng đồng thời. Không trỏ các test này vào dữ liệu thật. Script dừng container tự xóa khi kết thúc. Không chạy Maven đồng thời trong cùng checkout.
 
-Đọc `target/surefire-reports` và ảnh trong `target/ui-review`. `DesktopAcceptanceTest` kiểm tra đăng nhập, menu theo vai trò, tiêu đề và điều hướng sáng/tối ở ba kích thước; không thay thế kiểm thử bàn phím, trình đọc màn hình và máy in. Nếu chạy Maven trực tiếp mà không cấu hình môi trường tương ứng, ghi các test bị skip là Chưa chạy.
+Đọc `target/surefire-reports` và ảnh trong `target/ui-review`. `DesktopAcceptanceTest` kiểm tra đăng nhập, thứ tự Tab trong biểu mẫu đăng nhập, menu theo vai trò, lọc tầng, nút sửa căn hộ và menu chốt sổ. Bài kiểm tra mở từng mục điều hướng ở cả hai giao diện sáng và tối với ba kích thước vùng nội dung. Chỉ số cuối tên ảnh bắt đầu từ 0, ứng với thứ tự trong tệp `<vai trò>-navigation.txt`. Vẫn cần thử bàn phím trên các màn hình khác, trình đọc màn hình và máy in. Nếu chạy Maven trực tiếp mà không cấu hình môi trường tương ứng, ghi các test bị skip là Chưa chạy.
 
-Kiểm tra không cần MySQL:
+### Đối chiếu các thay đổi với kiểm thử
+
+| Phần cần xác nhận | Kiểm thử tự động | Phần cần xác nhận thêm |
+|---|---|---|
+| F-01, F-05. Chốt sổ, phát hành phí tiện ích | `MySqlPeriodCloseTest`, `MySqlSprint2BillingTest` | Thao tác theo UI-29 trên bản sao dữ liệu |
+| F-02, F-04, F-14. Căn hộ, tài khoản và phạm vi theo hộ | `MySqlBillingFlowTest`, `MySqlAccountLifecycleTest`, `DesktopAcceptanceTest` | Quyền tài khoản phụ và bàn giao hộ chưa được xác nhận |
+| F-03. Danh sách nhân khẩu | `ResidentRosterExporterTest` | Đối chiếu bản xuất với mẫu XLSX được đơn vị tiếp nhận duyệt |
+| F-06, F-07. Mã giao dịch và đối soát | `MySqlPaymentCorrectionTest`, `MySqlBankVarianceTest`, `MySqlBillingFlowTest` | Kiểm tra dữ liệu trùng giữa hai sổ trước khi nâng cấp |
+| F-08, F-13. Thông báo, email và cảnh báo khẩn | `MySqlResidentNoticeTest`, `ResidentNoticeServiceTest` | Chỉ dùng email mô phỏng khi demo. Chạy UI-28 bằng dữ liệu thử |
+| F-09. Xuất và ký báo cáo | `MonthlyReportExportTest` | Chưa kiểm tra chứng thư được đơn vị phê duyệt |
+| F-11. Phân trang và giới hạn xuất | `MySqlPagingTest`, `ResidentDirectoryTest` | Tải đồng thời và độ trễ khi mất kết nối |
+| F-12. Cấu hình kết nối | `DatabaseProfileTest` | Chỉ thử cấu hình cục bộ, chưa triển khai |
+
+F-10 và UX-03 thuộc phạm vi web và điện thoại. Không dùng kết quả JavaFX để kết luận cho các kênh này.
+
+### Kiểm tra không cần MySQL
 
 ```powershell
 .\mvnw.cmd "-Dtest=AuthorizationTest,BillingRulesTest,ResidenceChangeServiceTest,CsvExporterTest,FeeNoticePrinterTest,DemoDataSqlTest" test

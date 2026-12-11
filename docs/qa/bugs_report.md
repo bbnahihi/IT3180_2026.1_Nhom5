@@ -23,7 +23,7 @@ Danh sách lỗi đã phát hiện, bản sửa tương ứng và các điểm t
 
 | Mã | Mức | Nội dung | Trạng thái | Việc cần làm |
 |---|---|---|---|---|
-| R-02 | Cao | Mã giao dịch bắt buộc; repository kiểm tra mã đã tồn tại trong transaction và dùng advisory lock MySQL | Đã sửa và có test; còn giới hạn | Bổ sung ở `51b8448` và `26730f0`. Hai mã khác nhau cho cùng một lần nộp, hoặc ghi SQL trực tiếp, thì không phát hiện được. Tiếp tục hồi quy theo FUN-24 và FUN-30. |
+| R-02 | Cao | Trùng mã giao dịch | `73cfc9f` khóa theo mã và kiểm tra cả phiếu thu lẫn đóng góp trong giao dịch. MySQL ràng buộc duy nhất trong từng bảng. | Ghi trực tiếp qua SQL có thể dùng lại cùng một mã ở hai bảng. Hai mã khác nhau cho cùng một lần nộp vẫn cần đối soát. Hồi quy theo FUN-24 và FUN-30. |
 | R-03 | Cao | Đơn giá phải chọn theo ngày đầu kỳ thu, không theo ngày phát hành | Đã sửa và có test | `BillingRules.rateDate()` và `7c829fa` dùng ngày đầu tháng; test `2f2539b` và ca FUN-29 kiểm tra đổi giá giữa tháng. Hồi quy lại khi sửa công thức tính phí. |
 | R-04 | Trung bình | Chứng từ in lại lấy mã căn và tên hộ theo hồ sơ hiện tại | Còn mở | Chốt thông tin nhận diện nào phải giữ nguyên tại thời điểm phát hành, bổ sung snapshot và xác nhận bằng FUN-28. |
 | R-05 | Trung bình | Tên người liên hệ của căn hộ và tên chủ hộ có thể lệch nhau | Còn mở | Chốt một nguồn tên chủ hộ hoặc tách hai trường, sửa nhãn trên màn hình, công nợ và chứng từ. |
@@ -31,10 +31,11 @@ Danh sách lỗi đã phát hiện, bản sửa tương ứng và các điểm t
 
 ## Trạng thái kiểm thử gần nhất
 
-- `mvnw.cmd test` trên bản hiện tại: 30 test, 28 đạt, 0 lỗi, 2 bỏ qua; hai test bỏ qua là test tích hợp MySQL chưa cấu hình database kiểm thử.
-- Test hồi quy MySQL cho R-02 và R-03 chỉ chạy khi bật `BLUEMOON_IT_EXISTING_DB`; điều kiện và lệnh chạy nằm trong [QA.md](QA.md).
-- Chưa xác nhận trên bản in PDF thực tế và chưa có case đo độ trễ cho R-06.
-- Test bị bỏ qua ghi là Chưa chạy, không tính là đạt khi kết luận nghiệm thu.
+- Ngày 13/12/2026, bản có bộ lọc tầng và kiểm thử bàn phím sau `73cfc9f` trên Windows, JDK 25 và MySQL 8.4 tạm. Chạy `test-isolated.ps1` theo [QA.md](QA.md) được 132 ca đạt, 0 lỗi, 0 bỏ qua. Bốn ca MySQL từng bị bỏ qua đã chạy trong môi trường này.
+- Nâng cấp thử trên MySQL 8.4 tạm với `schema.sql` và `demo-data.sql` của `b034a51`. Chạy `DatabaseBootstrap.initialize()` hai lần và kiểm tra lại mỗi lần. Số dòng giữ nguyên ở 8 bảng gồm 10 căn hộ, 3 tài khoản, 25 nhân khẩu, 1 kỳ thu, 18 khoản phải thu, 9 phiếu thu, 3 đóng góp và 0 dòng sao kê. Đã kiểm tra truy vấn các cột mới. Phép thử này không so sánh từng trường dữ liệu.
+- `MySqlPagingTest` đo p95 cục bộ trên 12.000 dòng với 20 lượt đọc cho từng danh sách. Nhân khẩu đạt 80,2 ms, công nợ 98,5 ms, sao kê 39,5 ms và tìm khoản để ghép 99,1 ms. Chưa đo tải đồng thời hoặc mạng chậm.
+- `DesktopAcceptanceTest` mở các mục điều hướng của ba vai trò ở hai giao diện sáng và tối. Kích thước đo trên vùng nội dung JavaFX là 1080×700, 1280×820 và 1366×768. Ảnh được tạo lại trong `target/ui-review` khi chạy bộ kiểm thử. Chưa xác nhận toàn bộ ca thủ công, máy in thật hoặc trình đọc màn hình.
+- Email và OTP dùng mô phỏng. Chưa nghiệm thu chứng thư của đơn vị hoặc mẫu danh sách nhân khẩu do nơi tiếp nhận phê duyệt.
 
 ## Quy ước trạng thái
 
