@@ -27,7 +27,9 @@ Ban quản trị và kế toán đều có thể mở **Thu phí → Khoản thu
 - **Biến động cư trú** để ghi nhận thường trú, tạm trú hoặc tạm vắng theo ngày và lưu lịch sử. Ngày bắt đầu và ngày kết thúc đều được tính. Khi các khoảng thời gian chồng nhau, dùng bản ghi có ngày bắt đầu gần nhất. Nếu trùng ngày, dùng lần ghi nhận mới nhất.
 - Trong **Nhân khẩu**, tìm theo căn hộ hoặc họ tên, chọn trạng thái cư trú rồi bấm **Tìm kiếm**. **Chưa ghi nhận** nghĩa là không có biến động nào có hiệu lực hôm nay. Bấm **Xóa lọc** để xem lại toàn bộ danh sách.
 - Trong **Nhân khẩu**, chọn **Chuyển đi** ở dòng cần cập nhật, chọn ngày và xác nhận. Nếu chủ hộ chuyển đi và còn người ở lại, chọn chủ hộ mới. Dùng **Gồm người đã chuyển đi** để xem ngày chuyển đi. Khi một người chuyển sang căn hộ khác, ghi nhận chuyển đi ở căn cũ rồi dùng **Thêm nhân khẩu** ở căn mới. Kiểm tra quyền truy cập căn hộ của tài khoản liên quan trong **Tài khoản & phân quyền**.
-- **Xuất Excel** lưu các nhân khẩu đang hiển thị (không gồm căn hộ chưa có nhân khẩu) thành tệp `.xlsx` tiếng Việt. Chưa có tệp mẫu của cơ quan nhà nước để đối chiếu, nên đây không phải biểu mẫu chính thức. Kiểm tra mẫu cơ quan tiếp nhận yêu cầu trước khi gửi; tệp có thông tin định danh cá nhân.
+- **Căn hộ** lưu và tra cứu địa chỉ/vị trí riêng với mã căn. Tài khoản cư dân dùng chung phạm vi dữ liệu của căn hộ, không chứng minh danh tính từng nhân khẩu. Khi ngừng sử dụng căn hoặc nhân khẩu cuối cùng chuyển đi, hệ thống khóa tài khoản cư dân liên quan và thu hồi thông tin khôi phục. Kiểm tra lại chủ thể và thông tin khôi phục trước khi mở khóa. Phản ánh được ghi theo tài khoản đăng nhập.
+- **Nhân khẩu** và **Công nợ theo hộ** phân trang. Xuất tệp lấy toàn bộ kết quả theo bộ lọc, không chỉ trang đang xem. Thu hẹp bộ lọc nếu vượt 10.000 dòng. Excel bỏ các căn chưa có nhân khẩu; bảo vệ tệp vì có thông tin định danh.
+- Mặc định Excel dùng mẫu nội bộ. Để dùng mẫu do cơ quan tiếp nhận phê duyệt, đặt `BLUEMOON_ROSTER_TEMPLATE` là đường dẫn XLSX, `BLUEMOON_ROSTER_UNIT` là đơn vị và `BLUEMOON_ROSTER_VERSION` là phiên bản trước khi mở app. Dùng một trang tính, không macro, công thức hoặc liên kết ngoài. Tiêu đề có thể chứa `{{unit}}`, `{{version}}`, `{{date}}`. Dành đúng một dòng văn bản làm mẫu; mỗi ô dữ liệu chứa một trường: `{{name}}` (bắt buộc), `{{number}}`, `{{apartment}}`, `{{location}}`, `{{household}}`, `{{birth}}`, `{{gender}}`, `{{id}}`, `{{relationship}}`, `{{arrival}}`, `{{status}}`, `{{departure}}`. Lưu sang tệp mới và đối chiếu với mẫu gốc trước khi nộp.
 - **Đóng góp:** chọn quỹ để xem thời gian áp dụng, tổng thực nhận và các phiếu đóng góp; có thể xuất CSV cho quỹ đang chọn.
 - Trong **Tài khoản & phân quyền**, mở **Thao tác** ở dòng tài khoản cần quản lý. Chọn **Khóa tài khoản**, **Mở khóa tài khoản** hoặc **Đổi vai trò**, rồi nhập mật khẩu quản trị để xác nhận. Khi đổi sang vai trò cư dân, chọn căn hộ đang hoạt động. Sau khi bị khóa hoặc đổi vai trò, người dùng cần đăng nhập lại để sử dụng tài khoản với trạng thái mới.
 - Chọn **Xác minh số nhận OTP** sau khi đối chiếu giấy tờ và xác minh cư dân sở hữu số điện thoại hiển thị. Nếu cần hỗ trợ trực tiếp, chọn **Cấp lại mật khẩu**, nhập mật khẩu quản trị hiện tại rồi đặt mật khẩu mới. Gửi mật khẩu mới qua kênh riêng và nhắc người dùng đổi mật khẩu sau khi đăng nhập. Mục **Lịch sử cấp lại mật khẩu** cho biết thời điểm và người thực hiện các lần cấp lại thành công, kể cả qua SMS.
@@ -44,6 +46,10 @@ Trong **Công nợ & thu tiền → Đóng góp**, bấm **Tạo đợt đóng g
 2. Mở **Thu phí → Hóa đơn dịch vụ** để nhập, sửa hoặc xóa hóa đơn của tháng trước khi phát hành.
 3. Mở **Thu phí → Kỳ thu**, chọn tháng, ngày phát hành và hạn nộp, rồi phát hành. Mỗi tháng chỉ có một kỳ.
 4. Trong cột **Thao tác** của kỳ vừa tạo, chọn **Bảng kê** để kiểm tra khoản thu và số tiền trước khi in hoặc gửi thông báo.
+
+### Chốt sổ và mở lại
+
+Trong **Kỳ thu**, kế toán kiểm tra các khoản nợ, sao kê và giao dịch chờ trước khi mở menu **…** bên cạnh **Bảng kê** trên dòng kỳ. Chọn chốt tháng hoặc cả năm và nhập lý do. Chốt năm cần đủ 12 kỳ đã phát hành. Kỳ đã chốt không cho ghi thêm thanh toán, điều chỉnh, khoản chi, đóng góp hay sao kê thuộc kỳ đó. Khoản nợ cũ vẫn hiện trên báo cáo; muốn thu tiếp phải đề nghị Ban quản trị mở lại đúng tháng và ghi lý do. Cả hai vai trò xem được lịch sử thao tác trong cùng menu.
 
 ### Ghi nhận thanh toán
 
@@ -75,13 +81,16 @@ BlueMoon giữ phiếu gốc và lưu ngày, lý do, tài khoản ghi sổ cùng
 
 2. Kiểm tra kết quả. Mã khoản thu `BM` duy nhất và số tiền phù hợp có thể được ghi tự động. Nếu đã có phiếu chuyển khoản khớp mã giao dịch, khoản thu, ngày và số tiền, BlueMoon dùng lại phiếu đó. Nhập lại cùng dữ liệu giữ nguyên số phiếu thu.
 3. Với giao dịch chờ xử lý, chọn dòng và bấm **Ghép khoản thu**. Tìm theo căn hộ, kỳ, tên khoản thu hoặc mã `BM`. Kiểm tra dư nợ và số dư nộp trước sẽ phát sinh (nếu có) trước khi xác nhận.
-4. Bỏ chọn **Chỉ hiện giao dịch chờ xử lý** để xem các dòng đã ghép cùng mã phiếu thu.
+4. Với đóng góp chuyển khoản, ghi đúng mã giao dịch ngân hàng, ngày và số tiền. Sao kê nhập sau sẽ tự ghép khi khớp; nếu đã nhập sao kê trước thì chọn dòng đang chờ và bấm **Ghép đóng góp** sau khi ghi nhận đóng góp. Không tạo thêm phiếu thu cho khoản này.
+5. Bỏ chọn **Chỉ hiện giao dịch chờ xử lý** để xem các dòng đã ghép cùng mã phiếu thu hoặc đóng góp.
 
 Mở **Sổ chi phí** để ghi ngày chi, loại chi phí, nội dung và số tiền. **Báo cáo thu-chi** hiển thị số tiền thực nhận và số đã chi trong tháng, cùng công nợ và tỷ lệ thu hồi của kỳ tương ứng. Quản trị viên cũng có quyền xem báo cáo.
 
 ### Thông báo thu phí và nhắc nợ
 
-Quản trị viên và kế toán dùng **Thu phí → Thông báo thu phí**.
+Kế toán mở **Thu phí → Thông báo thu phí**. Ban quản trị mở **Thu phí → Thông báo & cảnh báo**. Thông báo kỳ thu mới lưu từng khoản, cách tính, số tiền và hạn nộp tại thời điểm gửi; lịch sử cũ không tự bổ sung chi tiết còn thiếu. Mô phỏng email không gửi thư ra ngoài.
+
+Chỉ Ban quản trị có thể vào **Cảnh báo khẩn cấp** để gửi đến tất cả tài khoản cư dân đang hoạt động. Cư dân đang mở app sẽ thấy cảnh báo và có thể xác nhận đã đọc. Đây là cảnh báo trong ứng dụng, không phải SMS hay thông báo đẩy khi tắt app.
 
 1. Trong **Gửi thông báo**, chọn kỳ và loại thông báo. Bấm **Tải danh sách**, chọn các căn cần nhận rồi xác nhận gửi. Với **Thông báo kỳ thu**, chọn **Mô phỏng email** để ghi thêm kết quả mô phỏng theo địa chỉ email của tài khoản cư dân đang hoạt động. Kết quả hiển thị số căn thiếu địa chỉ nhận.
 2. Mở **Lịch sử gửi** để kiểm tra căn hộ, kỳ, số tiền và thời điểm gửi trong ứng dụng. Mỗi căn nhận một thông báo phát hành cho mỗi kỳ và tối đa một nhắc nợ mỗi ngày cho kỳ đó.
