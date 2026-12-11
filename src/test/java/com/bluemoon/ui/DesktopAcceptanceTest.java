@@ -62,6 +62,17 @@ class DesktopAcceptanceTest {
                 resize(1080, 700);
                 capture(role + "-login");
                 if (role == Role.ADMIN) {
+                    fx(() -> {
+                        var identifier = root().lookupAll(".bm-field-label").stream().map(Label.class::cast)
+                                .map(Label::getLabelFor).filter(n -> n instanceof TextField && !(n instanceof PasswordField))
+                                .findFirst().orElseThrow();
+                        identifier.requestFocus();
+                        assertInstanceOf(PasswordField.class, tabForward());
+                        assertEquals("Hiện mật khẩu", tabForward().getAccessibleText());
+                        assertEquals("Lấy lại mật khẩu", assertInstanceOf(Hyperlink.class, tabForward()).getText());
+                        assertSame(root().lookup(".bm-primary"), tabForward());
+                        return null;
+                    });
                     login(username, UUID.randomUUID().toString());
                     waitFor(() -> root().lookupAll(".label").stream().anyMatch(n -> n instanceof Label l
                             && l.getText() != null && l.getText().contains("Thông tin đăng nhập chưa đúng")));
@@ -100,6 +111,27 @@ class DesktopAcceptanceTest {
                                 assertTrue(primary.size() <= 1, name + " " + primary);
                                 assertTrue(root().lookupAll(".label").stream().noneMatch(n -> n instanceof Label l
                                         && l.getText() != null && l.getText().startsWith("Không tải được")), name);
+                                if (button.getText().equals("Căn hộ")) {
+                                    var edit = root().lookupAll(".button").stream().filter(n -> n instanceof Button b
+                                            && b.getText().equals("Sửa")).findFirst().orElseThrow();
+                                    assertTrue(edit.localToScene(edit.getBoundsInLocal()).getMaxX() <= width - 32,
+                                            name + " hidden apartment edit button");
+                                    var floor = assertInstanceOf(ComboBox.class, root().lookup(".combo-box"));
+                                    var table = (TableView<?>) root().lookup(".table-view");
+                                    var areas = table.lookupAll(".table-cell").stream().filter(TableCell.class::isInstance)
+                                            .map(TableCell.class::cast).filter(c -> !c.isEmpty() && c.getText() != null
+                                                    && c.getText().endsWith(" m²")).toList();
+                                    assertFalse(areas.isEmpty(), name);
+                                    assertTrue(areas.stream().noneMatch(Labeled::isTextTruncated), name + " clipped apartment area");
+                                    int count = table.getItems().size();
+                                    floor.getSelectionModel().select(1);
+                                    assertFalse(table.getItems().isEmpty());
+                                    assertTrue(table.getItems().size() < count);
+                                    assertTrue(table.getItems().stream().allMatch(item ->
+                                            ((com.bluemoon.model.Domain.Apartment) item).floor() == 1));
+                                    floor.getSelectionModel().selectFirst();
+                                    assertEquals(count, table.getItems().size());
+                                }
                                 if (button.getText().equals("Kỳ thu")) {
                                     var cells = root().lookupAll(".table-cell").stream().filter(TableCell.class::isInstance)
                                             .map(TableCell.class::cast).filter(c -> !c.isEmpty()).toList();
@@ -167,6 +199,13 @@ class DesktopAcceptanceTest {
         });
     }
 
+    private Node tabForward() {
+        var scene = stage.getScene();
+        scene.getFocusOwner().fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED,
+                "\t", "\t", javafx.scene.input.KeyCode.TAB, false, false, false, false));
+        return scene.getFocusOwner();
+    }
+
     private Parent root() { return stage.getScene().getRoot(); }
 
     private void capture(String file) throws Exception {
@@ -174,7 +213,15 @@ class DesktopAcceptanceTest {
             var viewport = new javafx.scene.SnapshotParameters();
             layoutViewport();
             viewport.setViewport(new javafx.geometry.Rectangle2D(0, 0, viewportWidth, viewportHeight));
-            return root().snapshot(viewport, null);
+            var result = root().snapshot(viewport, null);
+            // The first snapshot can apply a pending native resize to the scene root.
+            if (root().getLayoutBounds().getWidth() != viewportWidth || root().getLayoutBounds().getHeight() != viewportHeight) {
+                layoutViewport();
+                root().snapshot(viewport, result);
+            }
+            assertEquals(viewportWidth, root().getLayoutBounds().getWidth(), file);
+            assertEquals(viewportHeight, root().getLayoutBounds().getHeight(), file);
+            return result;
         });
         int w = (int) image.getWidth(), h = (int) image.getHeight();
         var pixels = new int[w * h];
