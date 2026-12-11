@@ -21,12 +21,16 @@ import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Locale;
 
 final class ApartmentView extends VBox {
     private final AppServices services;
     private final AppUser user;
-    private final javafx.scene.control.TextField search = Ui.textField("Tìm mã căn, vị trí, mã hộ, liên hệ");
+    private static final String ALL_FLOORS = "Tất cả tầng";
+    private final javafx.scene.control.TextField search = Ui.textField("Mã căn, vị trí, mã hộ, liên hệ");
+    private final ComboBox<String> floor = new ComboBox<>();
+    private List<Apartment> matches = List.of();
     private final TableView<Apartment> table = Ui.table();
     private final Label tableStatus = Ui.label("", "muted");
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
@@ -44,10 +48,18 @@ final class ApartmentView extends VBox {
         var refresh = Ui.button("Xóa lọc", false);
         refresh.setOnAction(event -> {
             search.clear();
+            floor.setValue(ALL_FLOORS);
             load();
         });
         var toolbar = Ui.toolbar(search, find, refresh);
         if (user.role() == Role.ADMIN) {
+            floor.setAccessibleText("Lọc căn hộ theo tầng");
+            floor.getStyleClass().add("bm-input");
+            floor.setValue(ALL_FLOORS);
+            floor.valueProperty().addListener((observable, previous, current) -> {
+                if (!loading.get()) applyFloor();
+            });
+            toolbar.getChildren().add(1, floor);
             var add = Ui.button("Thêm căn hộ", true);
             add.setOnAction(event -> edit(null));
             toolbar.getChildren().add(add);
@@ -60,31 +72,37 @@ final class ApartmentView extends VBox {
 
     private void configureTable() {
         table.setPlaceholder(Ui.empty(tableStatus));
-        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
-        table.getColumns().add(Ui.textColumn("Mã căn", 84, 96, Apartment::code));
-        table.getColumns().add(Ui.textColumn("Tầng", 64, 84,
+        table.setAccessibleText("Danh sách căn hộ");
+        Ui.fitTableColumns(table);
+        table.getColumns().add(Ui.textColumn("Mã căn", 80, 84, Apartment::code));
+        table.getColumns().add(Ui.textColumn("Tầng", 60, 64,
                 apartment -> apartment.floor() == 0 ? "Chưa xác định" : Integer.toString(apartment.floor())));
-        table.getColumns().add(Ui.textColumn("Vị trí", 120, 180, Apartment::location));
-        table.getColumns().add(Ui.textColumn("Mã hộ khẩu", 104, 112, Apartment::householdCode));
-        table.getColumns().add(Ui.textColumn("Diện tích", 84, 92,
+        table.getColumns().add(Ui.textColumn("Vị trí", 84, 108, Apartment::location));
+        table.getColumns().add(Ui.textColumn("Mã hộ khẩu", 104, 104, Apartment::householdCode));
+        table.getColumns().add(Ui.textColumn("Diện tích", 104, 106,
                 apartment -> apartment.areaM2().stripTrailingZeros().toPlainString() + " m²"));
-        table.getColumns().add(Ui.textColumn("Người liên hệ", 160, 220, Apartment::householdName));
-        table.getColumns().add(Ui.textColumn("Số điện thoại", 128, 144, Apartment::contactPhone));
-        table.getColumns().add(Ui.textColumn("Tình trạng", 112, 124,
-                apartment -> statusName(apartment.occupancyStatus())));
+        table.getColumns().add(Ui.textColumn("Người liên hệ", 176, 188, Apartment::householdName));
         if (user.role() == Role.ADMIN) {
-            table.getColumns().add(Ui.actionColumn("Thao tác", apartment -> {
+            var actions = Ui.<Apartment>actionColumn("Thao tác", apartment -> {
                 Button edit = Ui.button("Sửa", false);
+                edit.setAccessibleText("Sửa căn hộ " + apartment.code());
                 edit.setOnAction(event -> edit(apartment));
                 return new HBox(edit);
-            }));
+            });
+            actions.setMinWidth(88);
+            actions.setPrefWidth(92);
+            table.getColumns().add(actions);
         }
+        table.getColumns().add(Ui.textColumn("Số điện thoại", 128, 144, Apartment::contactPhone));
+        table.getColumns().add(Ui.textColumn("Tình trạng", 126, 136,
+                apartment -> statusName(apartment.occupancyStatus())));
         table.setSelectionModel(null);
     }
 
     private void load() {
         String term = search.getText().strip().toLowerCase(Locale.ROOT);
         loading.set(true);
+        matches = List.of();
         table.getItems().clear();
         tableStatus.setText("Đang tải danh sách căn hộ…");
         Ui.runInBackground(() -> services.apartments().list(user).stream()
@@ -95,13 +113,32 @@ final class ApartmentView extends VBox {
                         || apartment.contactPhone().contains(term)
                         || Integer.toString(apartment.floor()).equals(term))
                 .toList(), apartments -> {
-            table.getItems().setAll(apartments);
+            matches = apartments;
+            if (user.role() == Role.ADMIN && (term.isEmpty() || floor.getItems().isEmpty())) {
+                String previous = floor.getValue();
+                floor.getItems().setAll(ALL_FLOORS);
+                apartments.stream().mapToInt(Apartment::floor).distinct().sorted()
+                        .mapToObj(ApartmentView::floorLabel).forEach(floor.getItems()::add);
+                floor.setValue(floor.getItems().contains(previous) ? previous : ALL_FLOORS);
+            }
+            applyFloor();
             tableStatus.setText("Không có căn hộ phù hợp.");
             loading.set(false);
         }, failure -> {
             tableStatus.setText("Không tải được danh sách căn hộ. Bấm Tìm kiếm để thử lại.");
             loading.set(false);
         });
+    }
+
+    private static String floorLabel(int number) {
+        return number == 0 ? "Chưa xác định" : "Tầng " + number;
+    }
+
+    private void applyFloor() {
+        String selected = floor.getValue();
+        table.getItems().setAll(selected == null || ALL_FLOORS.equals(selected) ? matches
+                : matches.stream().filter(a -> selected.equals(floorLabel(a.floor()))).toList());
+        table.sort();
     }
 
     private void edit(Apartment current) {

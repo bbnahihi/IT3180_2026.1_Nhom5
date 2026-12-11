@@ -2,7 +2,7 @@
 
 ## Bắt đầu
 
-1. Mở ứng dụng và đăng nhập bằng email hoặc số điện thoại đã đăng ký.
+1. Mở ứng dụng và đăng nhập bằng tên đăng nhập, email hoặc số điện thoại đã đăng ký.
 2. Khi thiết lập BlueMoon lần đầu, tạo tài khoản Ban quản trị theo hướng dẫn trên màn hình.
 3. Thanh bên nhóm các chức năng theo vai trò. Thanh trên hiển thị nhóm và trang đang mở. Xong việc thì chọn **Đăng xuất**. Muốn đổi mật khẩu thì chọn **Đổi mật khẩu**.
 4. Dùng công tắc ở góc trên bên phải để đổi giao diện. Biểu tượng mặt trời là chế độ sáng, biểu tượng mặt trăng là chế độ tối. BlueMoon ghi nhớ lựa chọn cho lần mở sau trên cùng tài khoản hệ điều hành.
@@ -27,7 +27,7 @@ Ban quản trị và kế toán đều có thể mở **Thu phí → Khoản thu
 - **Biến động cư trú** để ghi nhận thường trú, tạm trú hoặc tạm vắng theo ngày và lưu lịch sử. Ngày bắt đầu và ngày kết thúc đều được tính. Khi các khoảng thời gian chồng nhau, dùng bản ghi có ngày bắt đầu gần nhất. Nếu trùng ngày, dùng lần ghi nhận mới nhất.
 - Trong **Nhân khẩu**, tìm theo căn hộ hoặc họ tên, chọn trạng thái cư trú rồi bấm **Tìm kiếm**. **Chưa ghi nhận** nghĩa là không có biến động nào có hiệu lực hôm nay. Bấm **Xóa lọc** để xem lại toàn bộ danh sách.
 - Trong **Nhân khẩu**, chọn **Chuyển đi** ở dòng cần cập nhật, chọn ngày và xác nhận. Nếu chủ hộ chuyển đi và còn người ở lại, chọn chủ hộ mới. Dùng **Gồm người đã chuyển đi** để xem ngày chuyển đi. Khi một người chuyển sang căn hộ khác, ghi nhận chuyển đi ở căn cũ rồi dùng **Thêm nhân khẩu** ở căn mới. Kiểm tra quyền truy cập căn hộ của tài khoản liên quan trong **Tài khoản & phân quyền**.
-- **Căn hộ** lưu và tra cứu địa chỉ/vị trí riêng với mã căn. Tài khoản cư dân dùng chung phạm vi dữ liệu của căn hộ, không chứng minh danh tính từng nhân khẩu. Khi ngừng sử dụng căn hoặc nhân khẩu cuối cùng chuyển đi, hệ thống khóa tài khoản cư dân liên quan và thu hồi thông tin khôi phục. Kiểm tra lại chủ thể và thông tin khôi phục trước khi mở khóa. Phản ánh được ghi theo tài khoản đăng nhập.
+- Trong **Căn hộ**, chọn tầng để lọc ngay danh sách. Dùng **Tìm kiếm** để kết hợp tầng với mã căn, vị trí, mã hộ hoặc liên hệ. **Xóa lọc** trả về toàn bộ danh sách. Cột **Vị trí** lưu địa chỉ riêng với mã căn. Tài khoản cư dân dùng chung phạm vi dữ liệu của căn hộ, không chứng minh danh tính từng nhân khẩu. Khi ngừng sử dụng căn hoặc nhân khẩu cuối cùng chuyển đi, hệ thống khóa tài khoản cư dân liên quan và thu hồi thông tin khôi phục. Kiểm tra lại chủ thể và thông tin khôi phục trước khi mở khóa. Phản ánh được ghi theo tài khoản đăng nhập.
 - **Nhân khẩu** và **Công nợ theo hộ** phân trang. Xuất tệp lấy toàn bộ kết quả theo bộ lọc, không chỉ trang đang xem. Thu hẹp bộ lọc nếu vượt 10.000 dòng. Excel bỏ các căn chưa có nhân khẩu; bảo vệ tệp vì có thông tin định danh.
 - Mặc định Excel dùng mẫu nội bộ. Để dùng mẫu do cơ quan tiếp nhận phê duyệt, đặt `BLUEMOON_ROSTER_TEMPLATE` là đường dẫn XLSX, `BLUEMOON_ROSTER_UNIT` là đơn vị và `BLUEMOON_ROSTER_VERSION` là phiên bản trước khi mở app. Dùng một trang tính, không macro, công thức hoặc liên kết ngoài. Tiêu đề có thể chứa `{{unit}}`, `{{version}}`, `{{date}}`. Dành đúng một dòng văn bản làm mẫu; mỗi ô dữ liệu chứa một trường: `{{name}}` (bắt buộc), `{{number}}`, `{{apartment}}`, `{{location}}`, `{{household}}`, `{{birth}}`, `{{gender}}`, `{{id}}`, `{{relationship}}`, `{{arrival}}`, `{{status}}`, `{{departure}}`. Lưu sang tệp mới và đối chiếu với mẫu gốc trước khi nộp.
 - **Đóng góp:** chọn quỹ để xem thời gian áp dụng, tổng thực nhận và các phiếu đóng góp; có thể xuất CSV cho quỹ đang chọn.
