@@ -74,10 +74,20 @@ class DesktopAcceptanceTest {
                         return null;
                     });
                     login(username, UUID.randomUUID().toString());
-                    waitFor(() -> root().lookupAll(".label").stream().anyMatch(n -> n instanceof Label l
-                            && l.getText() != null && l.getText().contains("Thông tin đăng nhập chưa đúng")));
+                    waitFor(() -> hasMessage("Thông tin đăng nhập chưa đúng"));
                 }
-                login(switch (role) { case ADMIN -> email; case ACCOUNTANT -> username; case RESIDENT -> phone; }, password);
+                String currentPassword = password;
+                if (role == Role.RESIDENT) {
+                    assertEquals("true", System.getenv("BLUEMOON_DESKTOP_DEMO_OTP"));
+                    var identity = repo.listResidents(apartment).stream().map(r -> r.nationalId())
+                            .filter(id -> id != null && id.matches("[0-9]{9}|[0-9]{12}")).findFirst().orElseThrow();
+                    repo.verifyRecoveryPhone(repo.findLoginCredential(username).user().id(), identity, phone);
+                    currentPassword = UUID.randomUUID().toString();
+                    recoverPassword(identity, phone, currentPassword);
+                    login(phone, password);
+                    waitFor(() -> hasMessage("Thông tin đăng nhập chưa đúng"));
+                }
+                login(switch (role) { case ADMIN -> email; case ACCOUNTANT -> username; case RESIDENT -> phone; }, currentPassword);
                 waitFor(() -> root() instanceof MainShell);
                 var buttons = fx(() -> root().lookupAll(".bm-nav-item").stream().map(ToggleButton.class::cast).toList());
                 var titles = buttons.stream().map(ToggleButton::getText).toList();
@@ -186,6 +196,53 @@ class DesktopAcceptanceTest {
         page.layout();
         assertEquals(viewportWidth, page.getWidth());
         assertEquals(viewportHeight, page.getHeight());
+    }
+
+    private boolean hasMessage(String message) {
+        return root().lookupAll(".label").stream().anyMatch(n -> n instanceof Label l && l.isVisible()
+                && l.getText() != null && l.getText().contains(message));
+    }
+
+    private TextField field(String label) {
+        return root().lookupAll(".bm-field-label").stream().map(Label.class::cast)
+                .filter(l -> label.equals(l.getText())).map(Label::getLabelFor).map(TextField.class::cast)
+                .findFirst().orElseThrow(() -> new AssertionError(label));
+    }
+
+    private void recoverPassword(String identity, String phone, String replacement) throws Exception {
+        fx(() -> { ((Hyperlink) root().lookup(".hyperlink")).fire(); return null; });
+        capture("UI-27-recovery");
+        fx(() -> {
+            field("CCCD/CMND").setText(identity);
+            field("Số điện thoại").setText(phone);
+            ((Button) root().lookup(".bm-primary")).fire();
+            return null;
+        });
+        waitFor(() -> hasMessage("Xác minh mã OTP"));
+        fx(() -> {
+            field("Mã OTP").setText("000000");
+            field("Mật khẩu mới").setText(replacement);
+            field("Nhập lại mật khẩu mới").setText(replacement);
+            ((Button) root().lookup(".bm-primary")).fire();
+            return null;
+        });
+        waitFor(() -> hasMessage("Mã không hợp lệ"));
+        fx(() -> {
+            assertSame(field("Mã OTP"), stage.getScene().getFocusOwner());
+            field("Mã OTP").setText(com.bluemoon.recovery.RecoveryService.DEMO_OTP);
+            ((Button) root().lookup(".bm-primary")).fire();
+            return null;
+        });
+        waitFor(() -> {
+            for (var window : javafx.stage.Window.getWindows()) {
+                if (window.getScene().getRoot() instanceof DialogPane pane
+                        && "Đã đặt lại mật khẩu".equals(pane.getHeaderText())) {
+                    ((Button) pane.lookupButton(ButtonType.OK)).fire();
+                    return true;
+                }
+            }
+            return false;
+        });
     }
 
     private void login(String identifier, String password) throws Exception {

@@ -33,7 +33,8 @@ Danh sách lỗi đã phát hiện, bản sửa tương ứng và các điểm t
 
 - Ngày 13/12/2026, bản có bộ lọc tầng và kiểm thử bàn phím sau `73cfc9f` trên Windows, JDK 25 và MySQL 8.4 tạm. Chạy `test-isolated.ps1` theo [QA.md](QA.md) được 132 ca đạt, 0 lỗi, 0 bỏ qua. Bốn ca MySQL từng bị bỏ qua đã chạy trong môi trường này.
 - Nâng cấp thử trên MySQL 8.4 tạm với `schema.sql` và `demo-data.sql` của `b034a51`. Chạy `DatabaseBootstrap.initialize()` hai lần và kiểm tra lại mỗi lần. Số dòng giữ nguyên ở 8 bảng gồm 10 căn hộ, 3 tài khoản, 25 nhân khẩu, 1 kỳ thu, 18 khoản phải thu, 9 phiếu thu, 3 đóng góp và 0 dòng sao kê. Đã kiểm tra truy vấn các cột mới. Phép thử này không so sánh từng trường dữ liệu.
-- `MySqlPagingTest` đo p95 cục bộ trên 12.000 dòng với 20 lượt đọc cho từng danh sách. Nhân khẩu đạt 80,2 ms, công nợ 98,5 ms, sao kê 39,5 ms và tìm khoản để ghép 99,1 ms. Chưa đo tải đồng thời hoặc mạng chậm.
+- Lượt chạy bổ sung UI-27 trên `69f23da` cùng thay đổi kiểm thử ngày 13/12/2026 cũng đạt 132/132, không bỏ qua. JavaFX từ chối mã sai, cho đặt lại mật khẩu bằng mã demo, từ chối mật khẩu cũ và mở đúng màn hình cư dân bằng mật khẩu mới. Hai lượt kiểm tra cùng 35 mục điều hướng theo vai trò. Lượt sau tạo 88 ảnh, gồm biểu mẫu khôi phục trống.
+- `MySqlPagingTest` đo p95 cục bộ trên 12.000 dòng với 20 lượt đọc cho từng danh sách. Hai lượt ghi nhận lần lượt 80,2 và 120,4 ms cho nhân khẩu, 98,5 và 189,2 ms cho công nợ, 39,5 và 71,7 ms cho sao kê, 99,1 và 152,7 ms cho tìm khoản để ghép. Chưa đo tải đồng thời hoặc mạng chậm.
 - `DesktopAcceptanceTest` mở các mục điều hướng của ba vai trò ở hai giao diện sáng và tối. Kích thước đo trên vùng nội dung JavaFX là 1080×700, 1280×820 và 1366×768. Ảnh được tạo lại trong `target/ui-review` khi chạy bộ kiểm thử. Chưa xác nhận toàn bộ ca thủ công, máy in thật hoặc trình đọc màn hình.
 - Email và OTP dùng mô phỏng. Chưa nghiệm thu chứng thư của đơn vị hoặc mẫu danh sách nhân khẩu do nơi tiếp nhận phê duyệt.
 
