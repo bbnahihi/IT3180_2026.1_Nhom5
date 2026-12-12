@@ -29,7 +29,10 @@ public final class RecoveryRepository {
             lockUser(connection, userId);
             String query = """
                     SELECT p.id FROM app_users u JOIN residents p ON p.apartment_id = u.apartment_id
+                    JOIN apartments a ON a.id = p.apartment_id AND a.active
+                    LEFT JOIN household_accounts h ON h.user_id = u.id
                     WHERE u.id = ? AND u.active = TRUE AND u.role = 'RESIDENT' AND u.phone = ? AND p.active_national_id = ?
+                        AND p.move_in_date <= CURRENT_DATE AND (h.user_id IS NULL OR h.current_resident_id = p.id)
                     FOR UPDATE
                     """;
             Long residentId = findId(connection, query, userId, phone, nationalId);
@@ -38,6 +41,9 @@ public final class RecoveryRepository {
             }
             execute(connection, "DELETE FROM account_recovery WHERE user_id = ?", userId);
             try {
+                if (findId(connection, "SELECT user_id FROM household_accounts WHERE user_id = ? FOR UPDATE", userId) == null) {
+                    execute(connection, "INSERT INTO household_accounts(user_id, resident_id) VALUES (?, ?)", userId, residentId);
+                }
                 execute(connection, """
                         INSERT INTO account_recovery(user_id, resident_id, verified_national_id, verified_phone)
                         VALUES (?, ?, ?, ?)

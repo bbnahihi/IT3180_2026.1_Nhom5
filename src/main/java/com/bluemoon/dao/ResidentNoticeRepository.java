@@ -40,15 +40,17 @@ public final class ResidentNoticeRepository {
                     SELECT billing_period_id, apartment_id, apartment_code, kind, amount, sent_by,
                            UNIX_TIMESTAMP(sent_at) AS sent_epoch, NULL AS payment_id, id AS event_id,
                            period_snapshot, due_date_snapshot, body_snapshot
-                    FROM resident_notices
-                    WHERE (? IS NULL OR apartment_id = ?)
+                    FROM resident_notices rn
+                    WHERE (? IS NULL OR (rn.apartment_id = ? AND NOT EXISTS (
+                        SELECT 1 FROM household_handovers h WHERE h.apartment_id = rn.apartment_id AND rn.id <= h.last_notice)))
                     UNION ALL
                     SELECT c.billing_period_id, c.apartment_id, COALESCE(c.apartment_code_snapshot, a.code),
                            'PAYMENT_RECEIVED', pm.amount, pm.recorded_by, UNIX_TIMESTAMP(pm.recorded_at), pm.id, pm.id,
                            NULL, NULL, NULL
                     FROM payments pm JOIN charges c ON c.id = pm.charge_id
                     JOIN apartments a ON a.id = c.apartment_id
-                    WHERE pm.recorded_at IS NOT NULL AND (? IS NULL OR c.apartment_id = ?)
+                    WHERE pm.recorded_at IS NOT NULL AND (? IS NULL OR (c.apartment_id = ? AND NOT EXISTS (
+                        SELECT 1 FROM household_handovers h WHERE h.apartment_id = c.apartment_id AND pm.id <= h.last_payment)))
                 ) n JOIN billing_periods p ON p.id = n.billing_period_id
                 LEFT JOIN app_users u ON u.id = n.sent_by
                 ORDER BY n.sent_epoch DESC, n.event_id DESC, n.kind
@@ -158,6 +160,7 @@ public final class ResidentNoticeRepository {
                     FROM resident_notices n
                     LEFT JOIN app_users u ON u.apartment_id = n.apartment_id AND u.role = 'RESIDENT'
                         AND u.active AND NULLIF(TRIM(u.email), '') IS NOT NULL
+                        AND NOT EXISTS (SELECT 1 FROM household_handovers h WHERE h.apartment_id = n.apartment_id AND n.id <= h.last_notice)
                     WHERE n.billing_period_id = ? AND n.apartment_id = ? AND n.kind = 'FEE_NOTICE'
                         AND n.delivery_key = 'ISSUED'
                     """); var enqueue = connection.prepareStatement("""
@@ -230,6 +233,7 @@ public final class ResidentNoticeRepository {
                     JOIN billing_periods p ON p.id = n.billing_period_id
                     LEFT JOIN app_users u ON u.id = e.recipient_id AND u.apartment_id = n.apartment_id
                         AND u.role = 'RESIDENT' AND u.active AND CAST(u.email AS BINARY) = CAST(e.address AS BINARY)
+                        AND NOT EXISTS (SELECT 1 FROM household_handovers h WHERE h.apartment_id = n.apartment_id AND n.id <= h.last_notice)
                     WHERE e.status = 'QUEUED' ORDER BY e.id LIMIT 1 FOR UPDATE OF e SKIP LOCKED
                     """); var row = query.executeQuery()) {
                 if (!row.next()) return Optional.empty();

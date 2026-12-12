@@ -186,7 +186,8 @@ final class PaymentCorrectionRepository {
                 JOIN charges c ON c.id = pm.charge_id
                 JOIN app_users viewer ON viewer.id = ? AND viewer.active
                 WHERE pc.payment_id = ? AND (viewer.role IN ('ADMIN', 'ACCOUNTANT')
-                   OR (viewer.role = 'RESIDENT' AND viewer.apartment_id = c.apartment_id))
+                   OR (viewer.role = 'RESIDENT' AND viewer.apartment_id = c.apartment_id AND NOT EXISTS (
+                       SELECT 1 FROM household_handovers h WHERE h.apartment_id = c.apartment_id AND pm.id <= h.last_payment)))
                 ORDER BY pc.id DESC
                 """)) {
             query.setLong(1, userId);

@@ -47,7 +47,7 @@ public final class MonthlyReportExporter {
             new Item("Đã thu hồi của kỳ", MonthlyFinanceReport::recovered),
             new Item("Còn nợ của kỳ", MonthlyFinanceReport::outstanding));
 
-    record AnnualLine(YearMonth month, MonthlyFinanceReport report) {}
+    public record AnnualLine(YearMonth month, MonthlyFinanceReport report) {}
 
     @FunctionalInterface
     interface FileWriter {
@@ -234,6 +234,10 @@ public final class MonthlyReportExporter {
     }
 
     static void writeAnnualPdf(Path target, int year, List<AnnualLine> lines, AnnualReportSigner signer) throws IOException {
+        replaceFile(target, temporary -> Files.write(temporary, annualPdf(year, lines, signer)));
+    }
+
+    public static byte[] annualPdf(int year, List<AnnualLine> lines, AnnualReportSigner signer) throws IOException {
         List<String[]> rows = new ArrayList<>();
         for (AnnualLine line : lines) {
             MonthlyFinanceReport report = line.report();
@@ -244,10 +248,10 @@ public final class MonthlyReportExporter {
         String footer = "Cột số liệu: Tiền thu – Chi phí – Chênh lệch – Phải thu – Đã thu hồi – Còn nợ\n"
                 + (signer == null ? "Bản xuất chưa ký số và chưa đóng dấu điện tử."
                 : "Chữ ký số của đơn vị: xem chứng thư trong trình đọc PDF.");
-        replaceFile(target, temporary -> {
-            createPdf(temporary, "BÁO CÁO THU – CHI – CÔNG NỢ NĂM " + year, rows, ANNUAL_EDGES, footer);
-            if (signer != null) signer.sign(temporary);
-        });
+        var output = new ByteArrayOutputStream();
+        createPdf(output, "BÁO CÁO THU – CHI – CÔNG NỢ NĂM " + year, rows, ANNUAL_EDGES, footer);
+        byte[] pdf = output.toByteArray();
+        return signer == null ? pdf : signer.sign(pdf);
     }
 
     private static void writePdf(Path target, String title, List<String[]> rows,

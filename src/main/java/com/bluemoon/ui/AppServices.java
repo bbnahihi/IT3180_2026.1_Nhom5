@@ -19,7 +19,7 @@ import com.bluemoon.service.TransferService;
 import com.bluemoon.service.VehicleService;
 import com.bluemoon.service.UtilityService;
 
-record AppServices(AuthService auth, AccountService accounts, ApartmentService apartments,
+record AppServices(com.bluemoon.config.Database database, AuthService auth, AccountService accounts, ApartmentService apartments,
                    ResidentService residents, FeeService fees,
                    BillingService billing, CollectionService collections,
                    ContributionService contributions, DashboardService dashboard,

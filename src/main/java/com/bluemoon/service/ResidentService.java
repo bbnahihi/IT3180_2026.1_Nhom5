@@ -59,7 +59,7 @@ public final class ResidentService {
         if (filter.includeDeparted() && user.role() != Role.ADMIN) {
             filter = new DirectoryFilter(filter.term(), filter.status(), false, filter.asOf());
         }
-        return repository.residentDirectory(apartmentId, filter, page, export);
+        return repository.residentDirectory(apartmentId, filter, page, export, apartmentId == null ? null : user.id());
     }
 
     public List<Resident> list(AppUser user, long apartmentId) throws SQLException {
@@ -67,7 +67,8 @@ public final class ResidentService {
         if (user.role() == Role.RESIDENT && !Long.valueOf(apartmentId).equals(user.apartmentId())) {
             throw new SecurityException("Bạn chỉ được xem nhân khẩu trong căn hộ của mình.");
         }
-        return repository.listResidents(apartmentId);
+        return user.role() == Role.RESIDENT ? repository.listPersonalResidents(apartmentId, user.id())
+                : repository.listResidents(apartmentId);
     }
 
     public void recordDeparture(AppUser user, long apartmentId, long residentId, LocalDate moveOutDate,

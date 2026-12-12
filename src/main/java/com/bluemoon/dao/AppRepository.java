@@ -106,14 +106,22 @@ public final class AppRepository {
         return findLoginCredential("u.id = ?", userId);
     }
 
+    private static final String ACTIVE_ACCOUNT = """
+            AND u.active AND (u.role <> 'RESIDENT' OR EXISTS (
+                SELECT 1 FROM apartments a WHERE a.id = u.apartment_id AND a.active))
+            AND NOT EXISTS (
+                SELECT 1 FROM household_accounts h LEFT JOIN residents p ON p.id = h.current_resident_id
+                    AND p.apartment_id = u.apartment_id AND p.move_out_date IS NULL AND p.move_in_date <= CURRENT_DATE
+                WHERE h.user_id = u.id AND (p.id IS NULL OR u.role <> 'RESIDENT'))
+            """;
+
     private LoginCredential findLoginCredential(String predicate, Object... parameters) throws SQLException {
         String sql = """
                 SELECT u.id, u.username, u.display_name, u.email, u.phone, u.role, u.apartment_id, u.password_hash,
                        u.session_version, COALESCE(s.locked_until > CURRENT_TIMESTAMP, FALSE) AS login_locked
                 FROM app_users u LEFT JOIN account_login_state s ON s.user_id = u.id
-                WHERE (%s) AND u.active = TRUE AND (u.role <> 'RESIDENT' OR EXISTS (
-                    SELECT 1 FROM apartments a WHERE a.id = u.apartment_id AND a.active = TRUE))
-                """.formatted(predicate);
+                WHERE (%s)
+                """.formatted(predicate) + ACTIVE_ACCOUNT;
         try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
             for (int i = 0; i < parameters.length; i++) {
                 query.setObject(i + 1, parameters[i]);
@@ -131,10 +139,9 @@ public final class AppRepository {
 
     private boolean isCurrentSession(AppUser user) throws SQLException {
         try (var connection = database.openConnection(); var query = connection.prepareStatement("""
-                SELECT 1 FROM app_users u WHERE u.id = ? AND u.active = TRUE AND u.session_version = ?
-                    AND u.role = ? AND u.apartment_id <=> ? AND (u.role <> 'RESIDENT' OR EXISTS (
-                        SELECT 1 FROM apartments a WHERE a.id = u.apartment_id AND a.active = TRUE))
-                """)) {
+                SELECT 1 FROM app_users u WHERE u.id = ? AND u.session_version = ?
+                    AND u.role = ? AND u.apartment_id <=> ?
+                """ + ACTIVE_ACCOUNT)) {
             query.setLong(1, user.id());
             query.setLong(2, user.session().version());
             query.setString(3, user.role().name());
@@ -182,27 +189,8 @@ public final class AppRepository {
                            Long apartmentId, String email, String phone) throws SQLException {
         try (Connection connection = database.openConnection()) {
             connection.setAutoCommit(false);
-            try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT INTO app_users(username, password_hash, display_name, email, phone, role, apartment_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    Statement.RETURN_GENERATED_KEYS)) {
-                requireAccountApartment(connection, role, apartmentId);
-                insert.setString(1, username);
-                insert.setString(2, passwordHash);
-                insert.setString(3, displayName);
-                insert.setString(4, email);
-                insert.setString(5, phone);
-                insert.setString(6, role.name());
-                if (apartmentId == null) insert.setNull(7, Types.BIGINT);
-                else insert.setLong(7, apartmentId);
-                insert.executeUpdate();
-                try (ResultSet keys = insert.getGeneratedKeys()) {
-                    if (!keys.next()) throw new SQLException("Không tạo được tài khoản.");
-                    try (PreparedStatement state = connection.prepareStatement(
-                            "INSERT INTO account_login_state(user_id) VALUES (?)")) {
-                        state.setLong(1, keys.getLong(1));
-                        state.executeUpdate();
-                    }
-                }
+            try {
+                insertUser(connection, username, passwordHash, displayName, role, apartmentId, email, phone);
                 connection.commit();
             } catch (SQLException | RuntimeException exception) {
                 connection.rollback();
@@ -211,13 +199,40 @@ public final class AppRepository {
         }
     }
 
+    static long insertUser(Connection connection, String username, String hash, String name, Role role,
+                           Long apartmentId, String email, String phone) throws SQLException {
+        requireAccountApartment(connection, role, apartmentId);
+        try (var insert = connection.prepareStatement("""
+                INSERT INTO app_users(username, password_hash, display_name, email, phone, role, apartment_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, Statement.RETURN_GENERATED_KEYS)) {
+            insert.setString(1, username);
+            insert.setString(2, hash);
+            insert.setString(3, name);
+            insert.setString(4, email);
+            insert.setString(5, phone);
+            insert.setString(6, role.name());
+            insert.setObject(7, apartmentId, Types.BIGINT);
+            insert.executeUpdate();
+            try (var keys = insert.getGeneratedKeys()) {
+                if (!keys.next()) throw new SQLException("Không tạo được tài khoản.");
+                long id = keys.getLong(1);
+                executeAccountUpdate(connection, "INSERT INTO account_login_state(user_id) VALUES (?)", id);
+                return id;
+            }
+        }
+    }
+
     public void setUserActive(AppUser administrator, long userId, boolean active) throws SQLException {
         manageAccount(administrator, userId, connection -> {
             if (active) {
-                try (var query = connection.prepareStatement("SELECT role, apartment_id FROM app_users WHERE id = ?")) {
+                try (var query = connection.prepareStatement("""
+                        SELECT role, apartment_id FROM app_users WHERE id = ? AND NOT EXISTS (
+                            SELECT 1 FROM household_accounts h WHERE h.user_id = app_users.id AND h.revoked_at IS NOT NULL)
+                        """)) {
                     query.setLong(1, userId);
                     try (var result = query.executeQuery()) {
-                        if (!result.next()) throw new IllegalArgumentException("Tài khoản không tồn tại.");
+                        if (!result.next()) throw new IllegalArgumentException("Tài khoản đã bị thu hồi quyền cư trú.");
                         requireAccountApartment(connection, Role.valueOf(result.getString(1)), result.getObject(2, Long.class));
                     }
                 }
@@ -257,7 +272,15 @@ public final class AppRepository {
                     UPDATE app_users SET role = ?, apartment_id = ?, session_version = session_version + 1
                     WHERE id = ? AND (role <> ? OR NOT (apartment_id <=> ?))
                     """, role.name(), apartmentId, userId, role.name(), apartmentId);
-            if (changed > 0) executeAccountUpdate(connection, "DELETE FROM account_recovery WHERE user_id = ?", userId);
+            if (changed > 0) {
+                try (var query = connection.prepareStatement("SELECT 1 FROM household_accounts WHERE user_id = ? FOR UPDATE")) {
+                    query.setLong(1, userId);
+                    try (var row = query.executeQuery()) {
+                        if (row.next()) throw new IllegalArgumentException("Không thể đổi vai trò hoặc căn hộ của tài khoản đã liên kết nhân khẩu.");
+                    }
+                }
+                executeAccountUpdate(connection, "DELETE FROM account_recovery WHERE user_id = ?", userId);
+            }
         });
     }
 
@@ -326,7 +349,7 @@ public final class AppRepository {
         void run(Connection connection) throws SQLException;
     }
 
-    private static int executeAccountUpdate(Connection connection, String sql, Object... values) throws SQLException {
+    static int executeAccountUpdate(Connection connection, String sql, Object... values) throws SQLException {
         try (var statement = connection.prepareStatement(sql)) {
             for (int i = 0; i < values.length; i++) statement.setObject(i + 1, values[i]);
             return statement.executeUpdate();
@@ -664,19 +687,20 @@ public final class AppRepository {
         }
     }
 
-    public List<ResidentRequest> listResidentRequests(Long apartmentId) throws SQLException {
+    public List<ResidentRequest> listResidentRequests(Long apartmentId, Long creatorId) throws SQLException {
         String sql = """
                 SELECT r.id, r.apartment_id, a.code AS apartment_code, r.reporter_name, r.category,
                        r.subject, r.description, r.status, r.handling_note, r.created_at, r.updated_at,
                        CASE WHEN ? IS NULL THEN u.username END AS creator
                 FROM resident_requests r JOIN apartments a ON a.id = r.apartment_id
                 JOIN app_users u ON u.id = r.created_by
-                WHERE ? IS NULL OR r.apartment_id = ?
+                WHERE ? IS NULL OR (r.apartment_id = ? AND r.created_by = ?)
                 ORDER BY r.updated_at DESC, r.id DESC
                 """;
         List<ResidentRequest> requests = new ArrayList<>();
         try (Connection connection = database.openConnection(); var query = connection.prepareStatement(sql)) {
             for (int i = 1; i <= 3; i++) query.setObject(i, apartmentId, Types.BIGINT);
+            query.setObject(4, creatorId, Types.BIGINT);
             try (ResultSet result = query.executeQuery()) {
                 while (result.next()) requests.add(new ResidentRequest(result.getLong("id"),
                         result.getLong("apartment_id"), result.getString("apartment_code"),
@@ -764,16 +788,36 @@ public final class AppRepository {
         }
     }
 
+    public List<Resident> listPersonalResidents(long apartmentId, long userId) throws SQLException {
+        try (Connection connection = database.openConnection()) {
+            return currentResidents(connection, apartmentId, userId);
+        }
+    }
+
     private static List<Resident> currentResidents(Connection connection, long apartmentId) throws SQLException {
+        return currentResidents(connection, apartmentId, null);
+    }
+
+    private static final String PERSONAL_ROSTER = """
+            AND (r.id = (SELECT current_resident_id FROM household_accounts WHERE user_id = ?)
+                OR (NOT EXISTS (SELECT 1 FROM household_accounts WHERE user_id = ?)
+                    AND NOT EXISTS (SELECT 1 FROM household_handovers h WHERE h.apartment_id = r.apartment_id)))
+            """;
+
+    private static List<Resident> currentResidents(Connection connection, long apartmentId, Long userId) throws SQLException {
         String sql = """
                 SELECT id, apartment_id, full_name, date_of_birth, gender, national_id, relationship,
                        move_in_date, move_out_date
-                FROM residents WHERE apartment_id = ? AND move_out_date IS NULL
-                ORDER BY relationship = 'HEAD' DESC, full_name
-                """;
+                FROM residents r WHERE apartment_id = ? AND move_out_date IS NULL
+                %s ORDER BY relationship = 'HEAD' DESC, full_name
+                """.formatted(userId == null ? "" : PERSONAL_ROSTER);
         List<Resident> residents = new ArrayList<>();
         try (PreparedStatement query = connection.prepareStatement(sql)) {
             query.setLong(1, apartmentId);
+            if (userId != null) {
+                query.setLong(2, userId);
+                query.setLong(3, userId);
+            }
             try (ResultSet result = query.executeQuery()) {
                 while (result.next()) residents.add(readResident(result));
             }
@@ -823,6 +867,11 @@ public final class AppRepository {
 
     public DirectoryPage residentDirectory(Long apartmentId, DirectoryFilter filter, PageRequest page, boolean export)
             throws SQLException {
+        return residentDirectory(apartmentId, filter, page, export, null);
+    }
+
+    public DirectoryPage residentDirectory(Long apartmentId, DirectoryFilter filter, PageRequest page, boolean export,
+                                           Long userId) throws SQLException {
         Date asOf = Date.valueOf(filter.asOf());
         List<Object> params = new ArrayList<>(List.of(asOf, asOf, asOf, filter.includeDeparted()));
         String sql = """
@@ -840,6 +889,11 @@ public final class AppRepository {
                 FROM apartments a LEFT JOIN residents r ON r.apartment_id = a.id
                     AND (? OR r.move_out_date IS NULL)
                 """;
+        if (userId != null) {
+            sql += PERSONAL_ROSTER;
+            params.add(userId);
+            params.add(userId);
+        }
         if (apartmentId != null) {
             sql += " WHERE a.id = ?";
             params.add(apartmentId);
@@ -984,6 +1038,13 @@ public final class AppRepository {
                     update.setLong(2, residentId);
                     update.executeUpdate();
                 }
+                executeAccountUpdate(connection, """
+                        UPDATE household_accounts h JOIN app_users u ON u.id = h.user_id
+                        LEFT JOIN account_recovery r ON r.user_id = h.user_id
+                        SET h.revoked_at = CURRENT_TIMESTAMP, u.active = FALSE, u.session_version = u.session_version + 1,
+                            r.challenge_id = NULL, r.otp_mac = NULL
+                        WHERE h.current_resident_id = ?
+                        """, residentId);
                 if (household.size() == 1) revokeHouseholdAccess(connection, apartmentId);
                 if (replacementHeadId != null) {
                     try (PreparedStatement update = connection.prepareStatement("UPDATE residents SET relationship = 'HEAD' WHERE id = ?")) {
@@ -1475,6 +1536,14 @@ public final class AppRepository {
         }
     }
 
+    // Keep staff ledger snapshots intact. After handover never search or render former household names to residents.
+    private static String householdSnapshot(Long apartmentId) {
+        return apartmentId == null ? "c.household_name_snapshot" : """
+                IF(EXISTS (SELECT 1 FROM household_handovers h WHERE h.apartment_id = c.apartment_id),
+                   NULL, c.household_name_snapshot)
+                """;
+    }
+
     public List<ChargeSummary> listCharges(Long periodId, String search) throws SQLException {
         return listCharges(periodId, search, null);
     }
@@ -1488,10 +1557,10 @@ public final class AppRepository {
                 WITH filtered AS (
                 SELECT c.id, c.billing_period_id, c.apartment_id, p.period_year, p.period_month,
                        COALESCE(c.apartment_code_snapshot, a.code) AS code,
-                       COALESCE(c.household_name_snapshot, a.household_name) AS household_name, f.name AS fee_name,
+                       COALESCE(%1$s, a.household_name) AS household_name, f.name AS fee_name,
                        CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period_label,
                        c.calculation_basis_snapshot, c.quantity_snapshot, c.unit_price_snapshot,
-                       c.amount, c.service_move_in_date_snapshot, p.due_date, %s AS paid
+                       c.amount, c.service_move_in_date_snapshot, p.due_date, %2$s AS paid
                 FROM charges c
                 JOIN apartments a ON a.id = c.apartment_id
                 JOIN fee_types f ON f.id = c.fee_type_id
@@ -1499,10 +1568,10 @@ public final class AppRepository {
                 WHERE (? IS NULL OR c.billing_period_id = ?)
                   AND (? IS NULL OR c.apartment_id = ?)
                   AND (? = '' OR a.code LIKE ? OR a.household_name LIKE ? OR f.name LIKE ?
-                             OR c.apartment_code_snapshot LIKE ? OR c.household_name_snapshot LIKE ?
+                             OR c.apartment_code_snapshot LIKE ? OR %1$s LIKE ?
                              OR CONCAT('BM', c.id) = ? OR CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) LIKE ?)
                 )
-                """.formatted(chargePaidSql("c.id"));
+                """.formatted(householdSnapshot(apartmentId), chargePaidSql("c.id"));
         var params = new ArrayList<Object>();
         sql += selectFiltered("COUNT(*) AS total_rows", "period_year DESC, period_month DESC, code, fee_name, id",
                 page, false, params);
@@ -1583,7 +1652,7 @@ public final class AppRepository {
                 ), debts AS (
                     SELECT a.id AS apartment_id, bp.id AS period_id,
                            COALESCE(MAX(c.apartment_code_snapshot), MAX(a.code)) AS code,
-                           COALESCE(MAX(c.household_name_snapshot), MAX(a.household_name)) AS household_name,
+                           COALESCE(MAX(%s), MAX(a.household_name)) AS household_name,
                            bp.period_year, bp.period_month, bp.due_date,
                            MAX(a.area_m2) AS area_m2, MAX(COALESCE(r.resident_count, 0)) AS resident_count,
                            SUM(c.amount) AS total_due, SUM(COALESCE(p.paid, 0)) AS paid,
@@ -1599,7 +1668,7 @@ public final class AppRepository {
                 ), located AS (
                     SELECT debts.*, %s AS floor FROM debts
                 ), filtered AS (SELECT * FROM located WHERE TRUE
-                """.formatted(EFFECTIVE_ALLOCATION, scope, FLOOR_SQL);
+                """.formatted(EFFECTIVE_ALLOCATION, householdSnapshot(apartmentId), scope, FLOOR_SQL);
         if (filter.apartmentSearch() != null && !filter.apartmentSearch().isBlank()) {
             sql += " AND LOCATE(UPPER(?), UPPER(code)) > 0";
             params.add(filter.apartmentSearch().strip());
@@ -1859,6 +1928,7 @@ public final class AppRepository {
                     JOIN billing_periods p ON p.id = c.billing_period_id
                     JOIN fee_types f ON f.id = c.fee_type_id
                     WHERE u.id = ? AND u.active = TRUE AND u.role = 'RESIDENT'
+                      AND NOT EXISTS (SELECT 1 FROM household_handovers h WHERE h.apartment_id = a.id AND pm.id <= h.last_payment)
                 ), activity AS (
                     SELECT id, DATE(paid_at) AS activity_date, code, fee_name, period_label, amount,
                            'RECEIPT' AS kind, 0 AS correction_id
@@ -1895,7 +1965,7 @@ public final class AppRepository {
     public List<PaymentRecord> listPayments(String search, Long apartmentId) throws SQLException {
         String sql = """
                 SELECT pm.id, COALESCE(c.apartment_code_snapshot, a.code) AS code,
-                       COALESCE(c.household_name_snapshot, a.household_name) AS household_name, f.name AS fee_name,
+                       COALESCE(%1$s, a.household_name) AS household_name, f.name AS fee_name,
                        CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period_label,
                        pm.paid_at, pm.payer_name, pm.amount, pm.applied_amount,
                        pm.method, pm.reference, pm.note, u.display_name
@@ -1905,13 +1975,14 @@ public final class AppRepository {
                 JOIN fee_types f ON f.id = c.fee_type_id
                 JOIN billing_periods p ON p.id = c.billing_period_id
                 JOIN app_users u ON u.id = pm.recorded_by
-                WHERE (? IS NULL OR c.apartment_id = ?)
+                WHERE (? IS NULL OR (c.apartment_id = ? AND NOT EXISTS (
+                    SELECT 1 FROM household_handovers h WHERE h.apartment_id = a.id AND pm.id <= h.last_payment)))
                   AND (? = '' OR a.code LIKE ? OR a.household_name LIKE ? OR f.name LIKE ?
                              OR pm.payer_name LIKE ? OR pm.reference LIKE ? OR pm.note LIKE ?
-                             OR c.apartment_code_snapshot LIKE ? OR c.household_name_snapshot LIKE ?
+                             OR c.apartment_code_snapshot LIKE ? OR %1$s LIKE ?
                              OR CONCAT('PT-', pm.id) = UPPER(?))
                 ORDER BY pm.paid_at DESC, pm.id DESC
-                """;
+                """.formatted(householdSnapshot(apartmentId));
         List<PaymentRecord> payments = new ArrayList<>();
         String term = search == null ? "" : search.trim();
         String pattern = "%" + term + "%";
@@ -1942,12 +2013,14 @@ public final class AppRepository {
                 SELECT pm.id AS receipt_id, pm.reference, pm.method, pm.paid_at AS applied_at,
                        %s AS applied_amount, FALSE AS from_credit
                 FROM selected_charge c JOIN payments pm ON pm.charge_id = c.id
+                WHERE NOT EXISTS (SELECT 1 FROM household_handovers h WHERE h.apartment_id = c.apartment_id AND pm.id <= h.last_payment)
                 UNION ALL
                 SELECT pm.id, pm.reference, pm.method, ca.applied_at, ca.amount, TRUE
                 FROM selected_charge c
                 JOIN credit_applications ca ON ca.charge_id = c.id
                 JOIN apartment_credits ac ON ac.id = ca.credit_id AND ac.apartment_id = c.apartment_id
                 JOIN payments pm ON pm.id = ac.source_payment_id
+                WHERE NOT EXISTS (SELECT 1 FROM household_handovers h WHERE h.apartment_id = c.apartment_id AND pm.id <= h.last_payment)
                 ORDER BY applied_at DESC, receipt_id DESC
                 """.formatted(EFFECTIVE_ALLOCATION);
         List<PaymentApplication> applications = new ArrayList<>();
@@ -1977,7 +2050,8 @@ public final class AppRepository {
                 JOIN apartments a ON a.id = c.apartment_id
                 JOIN fee_types f ON f.id = c.fee_type_id
                 JOIN app_users u ON u.id = c.recorded_by
-                WHERE (? IS NULL OR c.fee_type_id = ?) AND (? IS NULL OR c.apartment_id = ?)
+                WHERE (? IS NULL OR c.fee_type_id = ?) AND (? IS NULL OR (c.apartment_id = ? AND NOT EXISTS (
+                    SELECT 1 FROM household_handovers h WHERE h.apartment_id = a.id AND c.id <= h.last_contribution)))
                 ORDER BY c.received_on DESC, c.id DESC
                 """;
         List<ContributionRecord> records = new ArrayList<>();

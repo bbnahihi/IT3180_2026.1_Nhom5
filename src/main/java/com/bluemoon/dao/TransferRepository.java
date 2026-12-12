@@ -25,7 +25,8 @@ public final class TransferRepository {
             JOIN fee_types f ON f.id = c.fee_type_id
             JOIN billing_periods p ON p.id = c.billing_period_id
             JOIN app_users viewer ON viewer.id = ? AND viewer.active = TRUE
-            WHERE viewer.role = 'ACCOUNTANT' OR (viewer.role = 'RESIDENT' AND viewer.apartment_id = c.apartment_id)
+            WHERE viewer.role = 'ACCOUNTANT' OR (viewer.role = 'RESIDENT' AND viewer.apartment_id = c.apartment_id
+                AND s.submitted_by = viewer.id)
             ORDER BY s.status = 'PENDING' DESC, s.id DESC
             """;
     private final Database database;

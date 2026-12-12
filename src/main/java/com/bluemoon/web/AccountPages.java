@@ -34,7 +34,10 @@ final class AccountPages {
     private final RateLimit requests = new RateLimit(30);
     private final RateLimit attempts = new RateLimit(120);
 
-    AccountPages(AppRepository repository, RecoveryService recovery) {
+    private final com.bluemoon.service.ResidentNoticeService notices;
+
+    AccountPages(AppRepository repository, RecoveryService recovery, com.bluemoon.service.ResidentNoticeService notices) {
+        this.notices = notices;
         this.repository = repository;
         this.accounts = new AccountService(repository);
         this.apartments = new ApartmentService(repository);
@@ -109,7 +112,13 @@ final class AccountPages {
     private String dashboard(WebApp.View v) throws SQLException {
         var summary = dashboard.summary(v.user());
         var currency = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("vi-VN"));
-        return section("Kỳ thu " + summary.period(), "<dl class=\"totals\">"
+        String alerts = "";
+        if (v.user().role() == RESIDENT) {
+            int pending = notices.pendingEmergencies(v.user()).size();
+            if (pending > 0) alerts = "<p class=\"notice\" role=\"alert\"><a href=\"/notices\">Có " + pending
+                    + " cảnh báo khẩn chưa xác nhận. Xem cảnh báo</a></p>";
+        }
+        return alerts + section("Kỳ thu " + summary.period(), "<dl class=\"totals\">"
                 + metric("Phải thu", currency.format(summary.totalAmount()))
                 + metric("Đã thu", currency.format(summary.paidAmount()))
                 + metric("Còn nợ", currency.format(summary.balance()))
@@ -125,7 +134,7 @@ final class AccountPages {
         if (v.user() != null) { v.go("/dashboard"); return ""; }
         if (!repository.hasUsers()) { v.go("/setup"); return ""; }
         return v.form("/login", "Đăng nhập", """
-                <label>Email hoặc số điện thoại<input name="identifier" autocomplete="username" required></label>
+                <label>Tên đăng nhập, email hoặc số điện thoại<input name="identifier" autocomplete="username" required></label>
                 <label>Mật khẩu<input type="password" name="password" autocomplete="current-password" required></label>
                 """) + (recovery == null ? "" : "<p><a href=\"/forgot\">Quên mật khẩu?</a></p>");
     }
@@ -151,7 +160,7 @@ final class AccountPages {
 
     private String profile(WebApp.View v) {
         var user = v.user();
-        return section("Hồ sơ", table(List.of("Tên hiển thị", "Vai trò", "Email", "Số điện thoại"), List.of(List.of(
+        return section("Hồ sơ", table("Hồ sơ cá nhân", List.of("Tên hiển thị", "Vai trò", "Email", "Số điện thoại"), List.of(List.of(
                 text(user.displayName()), text(enumLabel(user.role())), text(user.email()), text(user.phone())))))
                 + section("Đổi mật khẩu", v.form("/profile/password", "Đổi mật khẩu", currentPassword(false) + passwordFields()));
     }
@@ -164,7 +173,7 @@ final class AccountPages {
                 text(account.email()), text(account.phone()), text(status(account)),
                 "<a href=\"/account?id=" + account.id() + "\">Chi tiết</a>")).toList();
         var options = optionMap(homes.stream().filter(Apartment::active).toList(), Apartment::id, Apartment::code);
-        return section("Danh sách tài khoản", table(List.of("Tên hiển thị", "Tên đăng nhập", "Vai trò", "Căn hộ",
+        return section("Danh sách tài khoản", table("Tài khoản và trạng thái truy cập", List.of("Tên hiển thị", "Tên đăng nhập", "Vai trò", "Căn hộ",
                 "Email", "Điện thoại", "Trạng thái", "Thao tác"), rows))
                 + details("Tạo tài khoản", v.form("/accounts/create", "Tạo tài khoản", identityFields()
                 + roleFields(RESIDENT, null, options) + passwordFields()));
@@ -199,7 +208,7 @@ final class AccountPages {
                         v.form("/accounts/revoke", "Thu hồi xác minh", authorization)));
             }
         }
-        return out.append(section("Lịch sử cấp lại mật khẩu", table(List.of("Thời điểm", "Người thực hiện"), history))).toString();
+        return out.append(section("Lịch sử cấp lại mật khẩu", table("Lịch sử cấp lại mật khẩu", List.of("Thời điểm", "Người thực hiện"), history))).toString();
     }
 
     private String forgot(WebApp.View v) {

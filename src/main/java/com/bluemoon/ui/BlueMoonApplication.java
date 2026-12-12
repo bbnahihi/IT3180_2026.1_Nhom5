@@ -55,7 +55,7 @@ public final class BlueMoonApplication extends Application {
         AppRepository repository = new AppRepository(database);
         ExpenseRepository expenseRepository = new ExpenseRepository(database);
         ExpenseService expenses = new ExpenseService(expenseRepository);
-        services = new AppServices(new AuthService(repository), new AccountService(repository),
+        services = new AppServices(database, new AuthService(repository), new AccountService(repository),
                 new ApartmentService(repository), new ResidentService(repository),
                 new FeeService(repository), new BillingService(repository),
                 new CollectionService(repository), new ContributionService(repository),

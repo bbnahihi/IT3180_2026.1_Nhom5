@@ -166,6 +166,8 @@ final class MainShell extends BorderPane {
             addNavigation("Phương tiện", "truck", () -> new VehicleView(services, user));
             addNavigation("Yêu cầu – phản ánh", "message-square", () -> new ResidentRequestView(services, user));
         }
+        if (admin) householdNavigation();
+        addNavigation(admin ? "Thẻ & nhà thầu" : "Nhà thầu", "briefcase", () -> new FacilitiesView(services.database(), user));
         addSection("Thu phí");
         addNavigation("Khoản thu", "tag", () -> new FeeView(services, user));
         if (!admin) {
@@ -176,6 +178,7 @@ final class MainShell extends BorderPane {
         addNavigation(admin ? "Thông báo & cảnh báo" : "Thông báo thu phí", "bell", () -> new ResidentNoticeView(services, user));
         addSection("Công nợ & thu tiền");
         addNavigation("Công nợ theo hộ", "book-open", () -> new DebtView(services, user));
+        addNavigation("Lãi chậm nộp", "percent", () -> new LateFeeView(services.database(), user));
         if (!admin) addNavigation("Thu nợ", "credit-card", () -> new ChargesView(services, user, true));
         addNavigation("Lịch sử thu", "clock", () -> new TransactionsView(services, user));
         if (!admin) {
@@ -207,6 +210,12 @@ final class MainShell extends BorderPane {
         addNavigation("Lịch sử nộp tiền", "clock", () -> new TransactionsView(services, user));
         addSection("Hỗ trợ");
         addNavigation("Yêu cầu của tôi", "message-square", () -> new ResidentRequestView(services, user));
+        householdNavigation();
+    }
+
+    private void householdNavigation() {
+        addNavigation("Tài khoản hộ", "user-check", () -> new HouseholdView(services.database(), user));
+        addNavigation("Cộng đồng", "message-circle", () -> new CommunityView(services.database(), user));
     }
 
     private static Tab tab(String title, Supplier<Node> content) {

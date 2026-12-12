@@ -17,9 +17,14 @@ import com.bluemoon.service.ApartmentService;
 import com.bluemoon.service.ResidenceChangeService;
 import com.bluemoon.service.ResidentRequestService;
 import com.bluemoon.service.ResidentService;
+import com.bluemoon.service.ResidentService.DirectoryFilter;
 import com.bluemoon.service.VehicleService;
+import com.bluemoon.ui.ResidentRosterExporter;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -47,6 +52,7 @@ import static com.bluemoon.web.WebHtml.text;
 final class RecordPages {
     private static final String APARTMENTS = "/apartments";
     private static final String RESIDENTS = "/residents";
+    private static final int RESIDENT_PAGE_SIZE = 25;
     private static final String RESIDENCE = "/residence";
     private static final String VEHICLES = "/vehicles";
     private static final String REQUESTS = "/requests";
@@ -107,6 +113,8 @@ final class RecordPages {
             editor = section(editId == null ? "Thêm căn hộ" : "Cập nhật căn hộ", v.form(APARTMENTS + "/save", "Lưu thông tin",
                     (editId == null ? "" : hidden("id", editId))
                             + input("code", "Mã căn hộ", "text", current.code(), true)
+                            + hidden("locationProvided", true)
+                            + input("location", "Vị trí căn hộ (tối đa 255 ký tự)", "text", current.location(), false)
                             + input("householdCode", "Mã hộ khẩu", "text", current.householdCode(), true)
                             + input("areaM2", "Diện tích (m²)", "text", current.areaM2(), true)
                             + input("householdName", "Chủ hộ", "text", current.householdName(), true)
@@ -116,20 +124,25 @@ final class RecordPages {
                             + select("occupancyStatus", "Tình trạng căn hộ", current.occupancyStatus(), OCCUPANCY, true)
                             + check("active", "Tính phí cho các kỳ mới", current.active())));
         }
-        List<String> headers = new ArrayList<>(List.of("Căn hộ", "Tầng", "Mã hộ", "Chủ hộ", "Điện thoại", "Diện tích (m²)",
+        List<String> headers = new ArrayList<>(List.of("Căn hộ", "Tầng", "Vị trí", "Mã hộ", "Chủ hộ", "Điện thoại", "Diện tích (m²)",
                 "Ngày nhận nhà", "Ngày hộ chuyển đến", "Tình trạng", "Tính phí"));
         if (admin) headers.add("Thao tác");
+        var floors = entries.stream().map(Apartment::floor).distinct().sorted().toList();
+        Integer selectedFloor = v.get("floor").isBlank() ? null : Integer.valueOf(v.get("floor"));
+        String filter = select("floor", "Tầng", selectedFloor, optionMap(floors, n -> n,
+                n -> n == 0 ? "Chưa xác định" : "Tầng " + n), false);
         List<List<String>> rows = entries.stream()
-                .filter(a -> matches(v.get("q"), a.code(), a.householdCode(), a.householdName(), a.contactPhone()))
+                .filter(a -> selectedFloor == null || a.floor() == selectedFloor)
+                .filter(a -> matches(v.get("q"), a.code(), a.location(), a.householdCode(), a.householdName(), a.contactPhone()))
                 .map(a -> {
-                    List<String> cells = row(a.code(), floor(a), a.householdCode(), a.householdName(), a.contactPhone(),
+                    List<String> cells = row(a.code(), floor(a), a.location(), a.householdCode(), a.householdName(), a.contactPhone(),
                             a.areaM2(), a.moveInDate(), a.householdMoveInDate(), OCCUPANCY.get(a.occupancyStatus()),
                             a.active() ? "Có" : "Không");
                     if (admin) cells.add(recordLink(APARTMENTS, "edit", a.id(), "Sửa"));
                     return cells;
                 }).toList();
-        return editor + section("Danh sách căn hộ", search(v, APARTMENTS, "Mã căn hộ, mã hộ, chủ hộ hoặc điện thoại", "")
-                + table(headers, rows));
+        return editor + section("Danh sách căn hộ", search(v, APARTMENTS, "Mã căn hộ, vị trí, mã hộ, chủ hộ hoặc điện thoại", filter)
+                + table("Danh sách căn hộ", headers, rows));
     }
 
     private void saveApartment(WebApp.View v) throws SQLException {
@@ -139,25 +152,46 @@ final class RecordPages {
         } catch (NumberFormatException ex) {
             throw new IllegalArgumentException("Nhập diện tích bằng số, dùng dấu phẩy hoặc dấu chấm cho phần thập phân.");
         }
+        // Older forms omit location. Only an explicit empty field should clear a stored value.
+        String location = v.get("location");
+        if (location.isEmpty() && !v.checked("locationProvided")) location = null;
         apartments.save(v.user(), new Apartment(v.optionalId("id"), v.get("code"), v.get("householdCode"), areaM2,
                 v.get("householdName"), v.get("contactPhone"), date(v, "moveInDate"),
-                choice(v, "occupancyStatus", OccupancyStatus.class), v.checked("active"), date(v, "householdMoveInDate")));
+                choice(v, "occupancyStatus", OccupancyStatus.class), v.checked("active"), date(v, "householdMoveInDate"), location));
     }
 
-    private String residents(WebApp.View v) throws SQLException {
+    private String residents(WebApp.View v) throws SQLException, IOException {
         boolean admin = v.user().role() == ADMIN;
         ResidenceStatus status = choice(v, "status", ResidenceStatus.class);
         boolean includeDeparted = admin && v.checked("includeDeparted");
-        String term = v.get("q");
-        List<ResidentDirectoryEntry> entries = residents.search(v.user(), term, status, includeDeparted);
+        var filter = new DirectoryFilter(v.get("q"), status, includeDeparted, LocalDate.now());
+        if ("xlsx".equals(v.get("format"))) {
+            var rows = residents.exportRows(v.user(), filter);
+            if (rows.isEmpty()) throw new IllegalArgumentException("Không có nhân khẩu phù hợp để xuất.");
+            v.download("danh-sach-nhan-khau-" + filter.asOf() + ".xlsx",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    ResidentRosterExporter.bytes(v.user(), rows, filter.asOf()));
+            return "";
+        }
+        int page = v.get("page").isBlank() ? 1 : Integer.parseInt(v.get("page"));
+        if (page < 1) throw new IllegalArgumentException("Trang không hợp lệ.");
+        var result = residents.searchPage(v.user(), filter, page - 1, RESIDENT_PAGE_SIZE);
+        if (page > 1 && result.rows().isEmpty()) {
+            page = 1;
+            result = residents.searchPage(v.user(), filter, 0, RESIDENT_PAGE_SIZE);
+        }
+        String query = RESIDENTS + "?q=" + URLEncoder.encode(filter.term(), StandardCharsets.UTF_8)
+                + (status == null ? "" : "&status=" + status.name()) + (includeDeparted ? "&includeDeparted=on" : "");
+        String pageUrl = query + "&page=" + page;
         String editor = "";
         if (admin) {
             Long editId = v.optionalId("edit");
             Long departId = v.optionalId("depart");
             Long selectedId = editId == null ? departId : editId;
             if (selectedId != null) {
-                var entry = residents.search(v.user(), "").stream()
-                        .filter(item -> item.resident() != null && item.resident().id().equals(selectedId))
+                var entry = result.rows().stream()
+                        .filter(item -> item.resident() != null && item.resident().moveOutDate() == null
+                                && item.resident().id().equals(selectedId))
                         .findFirst().orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân khẩu đang ở."));
                 editor = editId == null ? departureForm(v, entry) : residentForm(v, entry, Map.of());
             } else {
@@ -167,23 +201,29 @@ final class RecordPages {
         }
         String filters = select("status", "Trạng thái cư trú", status, RESIDENCE_STATUSES, false)
                 + (admin ? check("includeDeparted", "Hiện nhân khẩu đã chuyển đi", includeDeparted) : "");
-        return editor + section("Danh sách nhân khẩu", search(v, RESIDENTS, "Mã căn hộ, tầng, họ tên hoặc CCCD / CMND", filters)
-                + table(List.of("Căn hộ", "Tầng", "Mã hộ", "Họ tên", "Quan hệ", "Cư trú", "Hồ sơ"),
-                entries.stream().map(entry -> residentRow(entry, admin)).toList()));
+        long pages = Math.max(1, Math.ceilDiv(result.total(), RESIDENT_PAGE_SIZE));
+        String links = "<p>Trang " + page + "/" + pages + " · " + result.residentCount() + " nhân khẩu"
+                + (page > 1 ? " · " + recordLink(query, "page", page - 1, "Trang trước") : "")
+                + (page < pages ? " · " + recordLink(query, "page", page + 1L, "Trang sau") : "")
+                + (admin && result.residentCount() > 0 ? " · <a href=\"" + text(query + "&format=xlsx")
+                        + "\">Tải danh sách nhân khẩu theo bộ lọc (XLSX)</a>" : "") + "</p>";
+        return editor + section("Danh sách nhân khẩu", search(v, RESIDENTS, "Mã căn hộ, tầng, vị trí, họ tên hoặc CCCD / CMND", filters)
+                + links + table("Danh sách nhân khẩu", List.of("Căn hộ", "Tầng", "Vị trí căn hộ", "Mã hộ", "Họ tên", "Quan hệ", "Cư trú", "Hồ sơ"),
+                result.rows().stream().map(entry -> residentRow(entry, admin, pageUrl)).toList()));
     }
 
-    private static List<String> residentRow(ResidentDirectoryEntry entry, boolean admin) {
+    private static List<String> residentRow(ResidentDirectoryEntry entry, boolean admin, String pageUrl) {
         Apartment a = entry.apartment();
         Resident r = entry.resident();
         if (r == null) {
-            return row(a.code(), floor(a), a.householdCode(), "Chưa đăng ký", "", "", "");
+            return row(a.code(), floor(a), a.location(), a.householdCode(), "Chưa đăng ký", "", "", "");
         }
         String status = r.moveOutDate() != null ? "Đã chuyển đi" : entry.residenceStatus() == null
                 ? "Chưa ghi nhận" : RESIDENCE_STATUSES.get(entry.residenceStatus());
-        var cells = row(a.code(), floor(a), a.householdCode(), r.fullName(), RELATIONSHIPS.get(r.relationship()), status);
+        var cells = row(a.code(), floor(a), a.location(), a.householdCode(), r.fullName(), RELATIONSHIPS.get(r.relationship()), status);
         String actions = admin && r.moveOutDate() == null
-                ? "<p>" + recordLink(RESIDENTS, "edit", r.id(), "Sửa") + " · "
-                        + recordLink(RESIDENTS, "depart", r.id(), "Chuyển đi") + "</p>" : "";
+                ? "<p>" + recordLink(pageUrl, "edit", r.id(), "Sửa") + " · "
+                        + recordLink(pageUrl, "depart", r.id(), "Chuyển đi") + "</p>" : "";
         cells.add(details("Chi tiết", facts("Giới tính", GENDERS.get(r.gender()), "Ngày sinh", r.dateOfBirth(),
                 "CCCD / CMND", r.nationalId(), "Điện thoại liên hệ", a.contactPhone(), "Ngày chuyển đến", r.moveInDate(),
                 "Ngày chuyển đi", r.moveOutDate()) + actions));
@@ -244,7 +284,7 @@ final class RecordPages {
                                 + area("reason", "Lý do", "", true)));
             }
         }
-        return editor + section("Lịch sử biến động cư trú", table(List.of("Nhân khẩu", "Căn hộ", "Trạng thái", "Từ ngày",
+        return editor + section("Lịch sử biến động cư trú", table("Lịch sử biến động cư trú", List.of("Nhân khẩu", "Căn hộ", "Trạng thái", "Từ ngày",
                 "Đến ngày", "Lý do", "Người ghi nhận", "Thời điểm ghi nhận"), entries.stream()
                 .map(change -> row(change.residentName(), change.apartmentCode(), RESIDENCE_STATUSES.get(change.status()),
                         change.startDate(), change.endDate(), change.reason(), change.recordedBy(), change.recordedAt())).toList()));
@@ -267,7 +307,7 @@ final class RecordPages {
                     return cells;
                 }).toList();
         return editor + section("Danh sách phương tiện", search(v, VEHICLES, "Biển số, căn hộ hoặc chủ hộ", "")
-                + table(List.of("Căn hộ", "Chủ hộ", "Loại phương tiện", "Biển số", "Trạng thái", "Thao tác"), rows));
+                + table("Danh sách phương tiện", List.of("Căn hộ", "Chủ hộ", "Loại phương tiện", "Biển số", "Trạng thái", "Thao tác"), rows));
     }
 
     private String requests(WebApp.View v) throws SQLException {
@@ -298,7 +338,7 @@ final class RecordPages {
                 }).toList();
         return editor + section("Danh sách yêu cầu", search(v, REQUESTS, "Căn hộ, người báo hoặc tiêu đề",
                 select("status", "Trạng thái", status, REQUEST_STATUSES, false))
-                + table(List.of("Căn hộ", "Người báo", "Nhóm", "Tiêu đề", "Trạng thái", "Cập nhật gần nhất", "Hồ sơ"), rows));
+                + table("Danh sách yêu cầu và phản ánh", List.of("Căn hộ", "Người báo", "Nhóm", "Tiêu đề", "Trạng thái", "Cập nhật gần nhất", "Hồ sơ"), rows));
     }
 
     private static String requestForm(WebApp.View v, ResidentRequest current, Map<?, String> options) {
@@ -329,7 +369,7 @@ final class RecordPages {
     }
 
     private static Object floor(Apartment apartment) {
-        return apartment.floor() == 0 ? "" : apartment.floor();
+        return apartment.floor() == 0 ? "Chưa xác định" : apartment.floor();
     }
 
     private static <E extends Enum<E>> E choice(WebApp.View v, String key, Class<E> type) {
@@ -369,7 +409,8 @@ final class RecordPages {
     }
 
     private static String recordLink(String path, String parameter, long id, String label) {
-        return "<a href=\"" + path + "?" + parameter + "=" + id + "\">" + text(label) + "</a>";
+        String url = path + (path.contains("?") ? "&" : "?") + parameter + "=" + id;
+        return "<a href=\"" + text(url) + "\">" + text(label) + "</a>";
     }
 
     private static String search(WebApp.View v, String path, String label, String filters) {

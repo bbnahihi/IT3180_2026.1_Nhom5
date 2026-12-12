@@ -19,9 +19,9 @@ public final class ResidentRequestService {
 
     public List<ResidentRequest> list(AppUser user) throws SQLException {
         AccessRules.requireAnyRole(user, Role.ADMIN, Role.RESIDENT);
-        if (user.role() == Role.ADMIN) return repository.listResidentRequests(null);
+        if (user.role() == Role.ADMIN) return repository.listResidentRequests(null, null);
         if (user.apartmentId() == null) return List.of();
-        return repository.listResidentRequests(user.apartmentId());
+        return repository.listResidentRequests(user.apartmentId(), user.id());
     }
 
     public void save(AppUser user, ResidentRequestInput request) throws SQLException {

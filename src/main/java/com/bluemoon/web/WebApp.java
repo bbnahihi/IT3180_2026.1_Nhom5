@@ -50,20 +50,35 @@ public final class WebApp implements AutoCloseable {
     private final RecoveryService recovery;
     private final ResidentNoticeService notices;
     private final byte[] css;
+    private final WebOrigin origin;
+    private final Database database;
 
     public WebApp(Database database, int port, boolean demoRecovery) throws IOException {
+        this(database, port, demoRecovery, new WebOrigin(""), "127.0.0.1");
+    }
+
+    WebApp(Database database, int port, boolean demoRecovery, WebOrigin origin, String bind) throws IOException {
+        if (!bind.equals("127.0.0.1") && !(origin.proxied() && bind.equals("0.0.0.0"))) {
+            throw new IllegalArgumentException("Cần cấu hình HTTPS trước khi mở cổng ngoài localhost.");
+        }
+        this.database = database;
+        this.origin = origin;
         var repository = new AppRepository(database);
         recovery = demoRecovery ? RecoveryService.localDemo(database) : null;
         notices = new ResidentNoticeService(new ResidentNoticeRepository(database));
-        new AccountPages(repository, recovery).register(this);
+        new AccountPages(repository, recovery, notices).register(this);
         new RecordPages(repository).register(this);
+        new HouseholdPages(database).register(this);
+        new CommunityPages(database).register(this);
+        new FacilitiesPages(database).register(this);
         new BillingPages(database, repository).register(this);
+        new LateFeePages(database).register(this);
         new FinancePages(database, repository).register(this);
         try (var resource = WebApp.class.getResourceAsStream("/web/bluemoon.css")) {
             if (resource == null) throw new IOException("Không tìm thấy giao diện BlueMoon Web.");
             css = resource.readAllBytes();
         }
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 32);
+        server = HttpServer.create(new InetSocketAddress(bind, port), 32);
         server.setExecutor(requests);
         server.createContext("/", this::handle);
     }
@@ -98,12 +113,27 @@ public final class WebApp implements AutoCloseable {
     private void handle(HttpExchange exchange) throws IOException {
         try (exchange) {
             headers(exchange);
-            if (!validHost(exchange)) {
+            String path = exchange.getRequestURI().getRawPath();
+            String method = exchange.getRequestMethod();
+            if ("GET".equals(method) && "/healthz".equals(path)) {
+                try (var connection = database.openConnection()) {
+                    if (!connection.isValid(2)) throw new java.sql.SQLException();
+                    write(exchange, 200, "text/plain", "ok".getBytes(StandardCharsets.US_ASCII));
+                } catch (java.sql.SQLException unavailable) {
+                    write(exchange, 503, "text/plain", "unavailable".getBytes(StandardCharsets.US_ASCII));
+                }
+                return;
+            }
+            var request = exchange.getRequestHeaders();
+            String host = request.getFirst("Host");
+            if (!origin.acceptsHost(host, server.getAddress().getPort(), request.getFirst("X-Forwarded-Proto"))) {
                 send(exchange, 400, "Yêu cầu không hợp lệ.");
                 return;
             }
-            String path = exchange.getRequestURI().getRawPath();
-            String method = exchange.getRequestMethod();
+            if ("GET".equals(method) && ("/favicon.svg".equals(path) || "/favicon.ico".equals(path))) {
+                write(exchange, 200, "image/svg+xml", ICON.getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if ("GET".equals(method) && "/bluemoon.css".equals(path)) {
                 write(exchange, 200, "text/css; charset=utf-8", css);
                 return;
@@ -136,7 +166,7 @@ public final class WebApp implements AutoCloseable {
                     return;
                 }
                 if (route.action != null) {
-                    if (session == null || !validOrigin(exchange)) {
+                    if (session == null || !origin.acceptsPost(host, request.getFirst("Origin"), request.getFirst("Sec-Fetch-Site"))) {
                         send(exchange, 403, "Biểu mẫu đã hết hạn. Mở lại trang rồi thử lại.");
                         return;
                     }
@@ -195,22 +225,16 @@ public final class WebApp implements AutoCloseable {
         if (sessions.size() >= SESSION_LIMIT) throw new HttpProblem(503, "Đang có quá nhiều phiên. Vui lòng thử lại sau.");
         var session = new Session(user);
         sessions.put(session.token, session);
-        exchange.getResponseHeaders().set("Set-Cookie", COOKIE + "=" + session.token + "; Path=/; HttpOnly; SameSite=Strict");
+        exchange.getResponseHeaders().set("Set-Cookie", COOKIE + "=" + session.token + origin.cookieFlags());
         return session;
     }
 
-    private boolean validHost(HttpExchange exchange) {
-        String host = exchange.getRequestHeaders().getFirst("Host");
-        int port = server.getAddress().getPort();
-        return ("127.0.0.1:" + port).equals(host) || ("localhost:" + port).equalsIgnoreCase(host)
-                || port == 80 && ("127.0.0.1".equals(host) || "localhost".equalsIgnoreCase(host));
-    }
-
-    private static boolean validOrigin(HttpExchange exchange) {
-        String origin = exchange.getRequestHeaders().getFirst("Origin");
-        return !"cross-site".equals(exchange.getRequestHeaders().getFirst("Sec-Fetch-Site"))
-                && (origin == null || origin.equalsIgnoreCase("http://" + exchange.getRequestHeaders().getFirst("Host")));
-    }
+    private static final String ICON = """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="8" fill="#11214b"/>
+              <path d="M7 9A11 11 0 1 0 25 8A10 10 0 1 1 7 9" fill="#ffc248"/>
+              <path d="M10 20v-8h3v8m2 0V6h3v14m2 0V10h3v10" fill="#fff"/>
+            </svg>""";
 
     private static String sessionCookie(HttpExchange exchange) {
         String cookie = exchange.getRequestHeaders().getFirst("Cookie");
@@ -281,7 +305,8 @@ public final class WebApp implements AutoCloseable {
     private static String document(String title, String markup) {
         return "<!doctype html><html lang=\"vi\"><head><meta charset=\"utf-8\">"
                 + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>"
-                + text(title) + " · BlueMoon</title><link rel=\"stylesheet\" href=\"/bluemoon.css\"></head><body>"
+                + text(title) + " · BlueMoon</title><link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\">"
+                + "<link rel=\"stylesheet\" href=\"/bluemoon.css\"></head><body>"
                 + markup + "</body></html>";
     }
 
@@ -289,7 +314,8 @@ public final class WebApp implements AutoCloseable {
         var headers = exchange.getResponseHeaders();
         headers.set("Cache-Control", "no-store");
         headers.set("X-Content-Type-Options", "nosniff");
-        headers.set("Referrer-Policy", "no-referrer");
+        // no-referrer makes browsers send Origin: null even on same-origin form posts.
+        headers.set("Referrer-Policy", "same-origin");
         headers.set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self' data:; "
                 + "form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     }
@@ -326,9 +352,12 @@ public final class WebApp implements AutoCloseable {
         new DatabaseBootstrap(database).initialize();
         int port = Integer.parseInt(System.getenv().getOrDefault("BLUEMOON_WEB_PORT", "8090"));
         boolean demo = "true".equalsIgnoreCase(System.getenv("BLUEMOON_WEB_DEMO_OTP"));
-        var app = new WebApp(database, port, demo);
+        var origin = new WebOrigin(System.getenv().getOrDefault("BLUEMOON_WEB_ORIGIN", ""));
+        String bind = System.getenv().getOrDefault("BLUEMOON_WEB_BIND", "127.0.0.1");
+        var app = new WebApp(database, port, demo, origin, bind);
         Runtime.getRuntime().addShutdownHook(new Thread(app::close));
-        LOG.log(System.Logger.Level.INFO, "BlueMoon Web: http://127.0.0.1:" + app.start());
+        int runningPort = app.start();
+        LOG.log(System.Logger.Level.INFO, "BlueMoon Web: " + (origin.proxied() ? origin.origin() : "http://127.0.0.1:" + runningPort));
     }
 
     @FunctionalInterface interface Page { String render(View view) throws Exception; }

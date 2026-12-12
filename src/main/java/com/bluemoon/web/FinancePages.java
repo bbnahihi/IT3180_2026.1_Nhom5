@@ -42,6 +42,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static com.bluemoon.web.BillingPages.PAGE_SIZE;
+import static com.bluemoon.web.BillingPages.pageIndex;
+import static com.bluemoon.web.BillingPages.pager;
 import static com.bluemoon.web.WebHtml.*;
 
 public final class FinancePages {
@@ -70,12 +73,21 @@ public final class FinancePages {
         app.page("/bank", "Đối chiếu ngân hàng", this::bankPage, Role.ACCOUNTANT);
         app.action("/bank/import", "/bank", this::importStatement, Role.ACCOUNTANT);
         app.action("/bank/match", "/bank", this::matchTransaction, Role.ACCOUNTANT);
+        app.action("/bank/contribution", "/bank", v -> {
+            long id = bank.matchContribution(v.user(), v.id("transaction"));
+            v.message("Đã đối chiếu với đóng góp #" + id + ".");
+        }, Role.ACCOUNTANT);
         app.page("/expenses", "Chi phí", this::expensePage, Role.ACCOUNTANT);
         app.action("/expenses/save", "/expenses", this::saveExpense, Role.ACCOUNTANT);
         app.page("/reports", "Báo cáo thu chi tháng", this::reportPage, Role.ADMIN, Role.ACCOUNTANT);
         app.page("/statement", "Sao kê phí hằng năm", this::statementPage, Role.RESIDENT);
         app.page("/notices", "Thông báo", this::noticePage, Role.ADMIN, Role.ACCOUNTANT, Role.RESIDENT);
         app.action("/notices/send", "/notices", this::sendNotice, Role.ADMIN, Role.ACCOUNTANT);
+        app.action("/notices/emergency", "/notices", v -> {
+            int sent = notices.sendEmergency(v.user(), v.get("message"));
+            v.message("Đã gửi cảnh báo trong ứng dụng đến " + sent + " tài khoản cư dân.");
+        }, Role.ADMIN);
+        app.action("/notices/acknowledge", "/notices", v -> notices.acknowledgeEmergency(v.user(), v.id("noticeId")), Role.RESIDENT);
         app.action("/notices/schedule", "/notices", v -> notices.configure(v.user(), v.checked("enabled"),
                 integer(v.get("days"), "Chu kỳ phải từ 1 đến 30 ngày.")), Role.ADMIN, Role.ACCOUNTANT);
     }
@@ -83,27 +95,35 @@ public final class FinancePages {
     private String bankPage(WebApp.View v) throws Exception {
         YearMonth month = month(v.get("month"), YearMonth.now().minusMonths(1));
         var variance = bank.variance(v.user(), month);
-        var transactions = bank.list(v.user());
         boolean pending = v.checked("pending");
+        int page = pageIndex(v, "page");
+        var transactions = bank.page(v.user(), pending, page, PAGE_SIZE);
         Long selected = v.optionalId("transaction");
         String matching = "";
         if (selected != null) {
-            var transaction = transactions.stream().filter(row -> row.id() == selected && row.pending())
-                    .findFirst().orElseThrow(() -> new IllegalArgumentException("Giao dịch không còn chờ đối chiếu."));
-            // shortcut: a select lists every charge; add server-side paging/search if charge volume grows.
-            var charges = optionMap(collections.charges(v.user(), null, ""),
+            var transaction = transactions.rows().stream().filter(row -> row.id() == selected && row.pending())
+                    .findFirst().orElseThrow(() -> new IllegalArgumentException("Giao dịch không còn chờ đối chiếu trên trang này."));
+            int candidatePage = pageIndex(v, "candidatePage");
+            var candidates = collections.matchCandidates(v.user(), v.get("q"), candidatePage, PAGE_SIZE);
+            var charges = optionMap(candidates.rows(),
                     charge -> charge.id() + ":" + charge.balance().toPlainString(),
                     charge -> "BM" + charge.id() + " · " + charge.apartmentCode() + " · " + charge.feeName()
                             + " · " + charge.period() + " · Còn nợ " + money(charge.balance()));
-            matching = section("Ghép khoản thu", "<p>" + text(transaction.input().reference()) + " · "
-                    + money(transaction.input().amount()) + "</p>" + (charges.isEmpty()
-                    ? "<p>Chưa có khoản thu để đối chiếu.</p>"
-                    : v.form("/bank/match", "Xác nhận ghép", hidden("transaction", selected)
+            var entry = transaction.input();
+            matching = section("Ghép giao dịch " + entry.reference(), "<p>" + text(entry.date()) + " · "
+                    + text(entry.payer()) + " · " + money(entry.amount()) + " · " + text(entry.description()) + "</p>"
+                    + getForm("/bank", "Tìm khoản thu", hidden("transaction", selected) + hidden("month", month)
+                            + hidden("page", page + 1) + (pending ? hidden("pending", "on") : "")
+                            + input("q", "Mã BM, căn hộ, chủ hộ, khoản thu hoặc kỳ", "search", v.get("q"), false))
+                    + (charges.isEmpty() ? "<p>Không có khoản thu phù hợp.</p>"
+                    : v.form("/bank/match", "Xác nhận ghép khoản thu", hidden("transaction", selected)
                             + select("charge", "Khoản thu", null, charges, true)
-                            + "<p>Nếu tạo phiếu thu mới, phần vượt số còn nợ được lưu làm số dư nộp trước.</p>")));
+                            + "<p>Nếu tạo phiếu thu mới, phần vượt số còn nợ được lưu làm số dư nộp trước.</p>"))
+                    + pager(v, "/bank", "candidatePage", candidatePage, candidates.total(), "transaction", "month", "pending", "page", "q")
+                    + details("Ghép đóng góp chuyển khoản", v.form("/bank/contribution", "Xác nhận ghép đóng góp",
+                            hidden("transaction", selected) + "<p>Chỉ ghép đóng góp đã ghi nhận trùng mã, ngày và số tiền. Không tạo phiếu mới.</p>")));
         }
-        var rows = transactions.stream().filter(row -> !pending || row.pending())
-                .map(row -> bankRow(row, month, pending)).toList();
+        var rows = transactions.rows().stream().map(row -> bankRow(row, month, pending, page)).toList();
         return section("Nhập sao kê", v.form("/bank/import", "Nhập và đối chiếu", """
                 <p>Dán CSV UTF-8 có dòng tiêu đề <code>reference,date,amount,payer,description</code>.
                 Dùng ngày YYYY-MM-DD và số tiền nguyên VND. Chỉ nhập giao dịch tiền vào đã xác nhận;
@@ -112,17 +132,18 @@ public final class FinancePages {
                 """ + area("csv", "Nội dung CSV", "", true))) + matching
                 + section("Giao dịch sao kê", getForm("/bank", "Lọc giao dịch", hidden("month", month)
                         + check("pending", "Chỉ hiện giao dịch chưa ghép", pending))
-                        + table(List.of("Ngày", "Mã giao dịch", "Người chuyển", "Số tiền", "Nội dung", "Đối chiếu"), rows))
+                        + table("Giao dịch sao kê", List.of("Ngày", "Mã giao dịch", "Người chuyển", "Số tiền", "Nội dung", "Đối chiếu"), rows)
+                        + pager(v, "/bank", "page", page, transactions.total(), "month", "pending"))
                 + section("Chênh lệch theo tháng", getForm("/bank", "Kiểm tra", input("month", "Tháng", "month", month, true)
                         + (pending ? hidden("pending", "on") : "")) + bankVariance(variance));
     }
 
-    private static List<String> bankRow(BankTransaction row, YearMonth month, boolean pending) {
+    private static List<String> bankRow(BankTransaction row, YearMonth month, boolean pending, int page) {
         var values = row.input();
         var cells = new ArrayList<>(cells(values.date(), values.reference(), values.payer(), money(values.amount()),
                 values.description()));
         cells.add(row.pending() ? "<a href=\"/bank?transaction=" + row.id() + "&amp;month=" + text(month)
-                + (pending ? "&amp;pending=on" : "") + "\">Ghép khoản thu</a>"
+                + "&amp;page=" + (page + 1) + (pending ? "&amp;pending=on" : "") + "\">Ghép khoản thu hoặc đóng góp</a>"
                 : text(row.matchLabel()));
         return cells;
     }
@@ -131,10 +152,10 @@ public final class FinancePages {
         String difference = result.difference().map(FinancePages::money).orElse("Chưa có sao kê để so sánh");
         return "<p>Chỉ so sánh dòng tiền vào đã nhập với phiếu thu và đóng góp chuyển khoản đã ghi nhận. "
                 + "Không xác nhận số dư tài khoản và không tính phiếu đã hủy hoặc khoản hoàn tiền.</p>"
-                + table(List.of("Sao kê", "Đã ghi nhận", "Chênh lệch (sao kê trừ ghi nhận)"),
+                + table("So sánh dòng tiền chuyển khoản", List.of("Sao kê", "Đã ghi nhận", "Chênh lệch (sao kê trừ ghi nhận)"),
                 List.of(cells(result.importedCount() + " giao dịch · " + money(result.importedTotal()),
                         result.recognizedCount() + " khoản · " + money(result.recognizedTotal()), difference)))
-                + table(List.of("Nguồn cần kiểm tra", "Mã tham chiếu", "Ngày", "Số tiền", "Tình trạng"),
+                + table("Giao dịch chênh lệch cần kiểm tra", List.of("Nguồn cần kiểm tra", "Mã tham chiếu", "Ngày", "Số tiền", "Tình trạng"),
                         result.exceptions().stream().map(item -> cells(switch (item.source()) {
                             case STATEMENT -> "Sao kê";
                             case RECEIPT -> "Phiếu #" + item.id();
@@ -189,7 +210,7 @@ public final class FinancePages {
         return section(original == null ? "Ghi khoản chi" : "Sửa khoản chi #" + original.id(),
                 v.form("/expenses/save", "Lưu khoản chi", fields)
                         + (original == null ? "" : "<p><a href=\"/expenses\">Hủy sửa</a></p>"))
-                + section("Danh sách khoản chi", table(List.of("Ngày chi", "Loại chi", "Nội dung", "Số tiền",
+                + section("Danh sách khoản chi", table("Danh sách khoản chi", List.of("Ngày chi", "Loại chi", "Nội dung", "Số tiền",
                         "Người ghi", "Thao tác"), rows));
     }
 
@@ -220,6 +241,18 @@ public final class FinancePages {
 
     private String reportPage(WebApp.View v) throws Exception {
         YearMonth month = v.get("month").isBlank() ? reports.months(v.user()).getFirst() : month(v.get("month"), null);
+        if ("annual".equals(v.get("format"))) {
+            int year = month.getYear();
+            var signer = AnnualReportSigner.configured();
+            var lines = new ArrayList<MonthlyReportExporter.AnnualLine>();
+            for (int n = 1; n <= 12; n++) {
+                YearMonth current = YearMonth.of(year, n);
+                lines.add(new MonthlyReportExporter.AnnualLine(current, reports.report(v.user(), current)));
+            }
+            v.download("bao-cao-thu-chi-" + year + (signer == null ? "-chua-ky" : "") + ".pdf", "application/pdf",
+                    MonthlyReportExporter.annualPdf(year, lines, signer));
+            return "";
+        }
         var report = reports.report(v.user(), month);
         String filename = "bao-cao-thu-chi-" + month;
         switch (v.get("format")) {
@@ -238,14 +271,16 @@ public final class FinancePages {
         String url = "/reports?month=" + text(month) + "&amp;format=";
         return getForm("/reports", "Xem báo cáo", input("month", "Tháng báo cáo", "month", month, true))
                 + "<p><a href=\"" + url + "pdf\">Tải PDF</a> · <a href=\"" + url + "xlsx\">Tải Excel (XLSX)</a></p>"
-                + section("Dòng tiền trong tháng", table(List.of("Thu phí", "Đóng góp", "Tổng thu", "Chi phí", "Thu trừ chi"),
+                + "<p><a href=\"" + url + "annual\">Tải báo cáo PDF cả năm " + month.getYear() + "</a>"
+                + " · Báo cáo năm ghi rõ nếu chưa ký số.</p>"
+                + section("Dòng tiền trong tháng", table("Dòng tiền tháng " + month, List.of("Thu phí", "Đóng góp", "Tổng thu", "Chi phí", "Thu trừ chi"),
                         List.of(cells(money(report.cashReceived().subtract(report.contributions())), money(report.contributions()),
                                 money(report.cashReceived()), money(report.expenses()), money(report.netCash())))))
-                + section("Công nợ của kỳ thu", table(List.of("Phải thu", "Đã thu", "Còn nợ", "Tỷ lệ thu"),
+                + section("Công nợ của kỳ thu", table("Công nợ kỳ " + month, List.of("Phải thu", "Đã thu", "Còn nợ", "Tỷ lệ thu"),
                         List.of(cells(money(report.due()), money(report.recovered()), money(report.outstanding()),
                                 report.recoveryPercent().map(value -> NumberFormat.getNumberInstance(VIETNAMESE).format(value) + "%")
                                         .orElse("—")))))
-                + section("Chi tiết", table(List.of("Nhóm", "Khoản mục", "Thu", "Chi", "Phải thu", "Đã thu", "Còn nợ"),
+                + section("Chi tiết", table("Chi tiết thu chi tháng " + month, List.of("Nhóm", "Khoản mục", "Thu", "Chi", "Phải thu", "Đã thu", "Còn nợ"),
                         report.details().stream().map(row -> cells(row.group(), row.name(), money(row.received()),
                                 money(row.spent()), money(row.due()), money(row.recovered()), money(row.outstanding()))).toList()));
     }
@@ -276,7 +311,7 @@ public final class FinancePages {
                 + (entries.isEmpty() ? "" : "<p><a href=\"/statement?year=" + year + "&amp;format=pdf\">Tải sao kê PDF</a>"
                         + " · PDF ghi rõ nếu chưa được ký số.</p>")
                 + section("Sao kê năm " + year, "<p>Tổng đã nộp sau hoàn tiền và hủy phiếu: <strong>" + money(total)
-                        + "</strong></p>" + table(List.of("Ngày", "Phiếu thu", "Căn hộ", "Khoản phí", "Kỳ thu", "Loại", "Số tiền"),
+                        + "</strong></p>" + table("Sao kê phí năm " + year, List.of("Ngày", "Phiếu thu", "Căn hộ", "Khoản phí", "Kỳ thu", "Loại", "Số tiền"),
                         entries.stream().map(row -> cells(row.date(), "PT-" + row.receiptId(), row.apartmentCode(),
                                 row.feeName(), row.period(), switch (row.kind()) {
                                     case RECEIPT -> "Thu phí";
@@ -285,14 +320,45 @@ public final class FinancePages {
                                 }, money(row.amount()))).toList()));
     }
 
+    private String emergencies(WebApp.View v) throws Exception {
+        if (v.user().role() == Role.ACCOUNTANT) return "";
+        boolean admin = v.user().role() == Role.ADMIN;
+        String send = admin ? details("Gửi cảnh báo khẩn cấp", v.form("/notices/emergency", "Gửi đến tất cả cư dân đang hoạt động",
+                area("message", "Nội dung cảnh báo trong ứng dụng (1–1.000 ký tự)", "", true))) : "";
+        var alerts = notices.emergencies(v.user());
+        if (!admin && alerts.isEmpty()) return "";
+        var pending = admin ? java.util.Set.<Long>of() : notices.pendingEmergencies(v.user()).stream()
+                .map(alert -> alert.id()).collect(Collectors.toSet());
+        var rows = alerts.stream().map(alert -> {
+            var row = new ArrayList<>(cells(timestamp(alert.sentAt()), alert.sender()));
+            row.add(lines(alert.message()));
+            if (!admin) row.add(pending.contains(alert.id()) ? v.form("/notices/acknowledge", "Xác nhận đã đọc",
+                    hidden("noticeId", alert.id())) : "Đã đọc");
+            return List.copyOf(row);
+        }).toList();
+        return section("Cảnh báo khẩn cấp", send + table("Lịch sử cảnh báo khẩn cấp", admin
+                ? List.of("Thời điểm", "Người gửi", "Nội dung") : List.of("Thời điểm", "Người gửi", "Nội dung", "Xác nhận"), rows));
+    }
+
+    private static String lines(String value) {
+        return text(value).replace("\n", "<br>");
+    }
+
+    private static List<String> noticeCells(String body, Object... values) {
+        var row = new ArrayList<>(cells(values));
+        row.add(body == null || body.isBlank() ? "—" : details("Xem chi tiết", lines(body)));
+        return List.copyOf(row);
+    }
+
     private String noticePage(WebApp.View v) throws Exception {
+        String alerts = emergencies(v);
         var history = notices.list(v.user());
-        String inApp = section("Thông báo trong ứng dụng", table(List.of("Căn hộ", "Kỳ thu", "Thông báo", "Số tiền lúc gửi",
-                "Hạn nộp", "Thời điểm gửi", "Người gửi"), history.stream().map(row -> cells(row.apartmentCode(), row.period(),
+        String inApp = section("Thông báo trong ứng dụng", table("Thông báo trong ứng dụng", List.of("Căn hộ", "Kỳ thu", "Thông báo", "Số tiền lúc gửi",
+                "Hạn nộp", "Thời điểm gửi", "Người gửi", "Nội dung"), history.stream().map(row -> noticeCells(row.body(), row.apartmentCode(), row.period(),
                 row.kind() == Kind.PAYMENT_RECEIVED ? "Đã nhận tiền · PT-" + row.paymentId() : SEND_KINDS.get(row.kind()),
                 money(row.amount()), row.kind() == Kind.PAYMENT_RECEIVED ? null : row.dueOn(), timestamp(row.sentAt()),
                 row.sender() == null ? "Lịch nhắc tự động" : row.sender())).toList()));
-        if (v.user().role() == Role.RESIDENT) return inApp;
+        if (v.user().role() == Role.RESIDENT) return alerts + inApp;
 
         var schedule = notices.schedule(v.user());
         String scheduling = section("Lịch nhắc nợ", "<p>Lần chạy gần nhất: " + text(schedule.lastRun() == null
@@ -300,8 +366,8 @@ public final class FinancePages {
                 check("enabled", "Bật nhắc nợ trong ứng dụng", schedule.enabled())
                         + input("days", "Số ngày giữa hai lần nhắc (1–30)", "number", schedule.intervalDays(), true)));
         String emailHistory = section("Lịch sử email", "<p>Chế độ mô phỏng chỉ ghi lịch sử, không gửi email thật.</p>"
-                + table(List.of("Căn hộ", "Kỳ thu", "Email nhận", "Trạng thái", "Yêu cầu lúc", "Kết quả lúc", "Người yêu cầu"),
-                notices.emailHistory(v.user()).stream().map(row -> cells(row.apartmentCode(), row.period(), row.address(),
+                + table("Lịch sử email thông báo kỳ thu", List.of("Căn hộ", "Kỳ thu", "Email nhận", "Trạng thái", "Yêu cầu lúc", "Kết quả lúc", "Người yêu cầu", "Nội dung"),
+                notices.emailHistory(v.user()).stream().map(row -> noticeCells(row.body(), row.apartmentCode(), row.period(), row.address(),
                         switch (row.status()) {
                             case QUEUED -> "Đang chờ gửi";
                             case SENDING -> "Đang gửi";
@@ -310,7 +376,7 @@ public final class FinancePages {
                             case UNKNOWN -> "Chưa rõ kết quả";
                             case SIMULATED -> "Đã mô phỏng · không gửi email thật";
                         }, timestamp(row.queuedAt()), timestamp(row.finishedAt()), row.sender())).toList()));
-        return section("Gửi thông báo", noticeForm(v)) + scheduling + inApp + emailHistory;
+        return alerts + section("Gửi thông báo", noticeForm(v)) + scheduling + inApp + emailHistory;
     }
 
     private String noticeForm(WebApp.View v) throws Exception {
@@ -335,7 +401,7 @@ public final class FinancePages {
                 .toList();
         return filters + v.form("/notices/send", "Gửi thông báo", hidden("period", period) + hidden("kind", kind)
                 + check("all", "Gửi đến tất cả căn hộ phù hợp (mọi trang)", false)
-                + table(List.of("Căn hộ", "Người liên hệ", "Số tiền", "Chọn người nhận"), rows)
+                + table("Căn hộ nhận thông báo", List.of("Căn hộ", "Người liên hệ", "Số tiền", "Chọn người nhận"), rows)
                 + (kind == Kind.FEE_NOTICE ? check("email", "Mô phỏng gửi kèm email (không gửi thật)", false) : ""))
                 + (last == 1 ? "" : getForm("/notices", "Đến trang", hidden("period", period) + hidden("kind", kind)
                         + input("page", "Trang người nhận (1–" + last + ")", "number", page, true)));

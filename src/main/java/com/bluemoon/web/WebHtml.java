@@ -109,8 +109,13 @@ final class WebHtml {
     }
 
     static String table(List<String> headers, List<List<String>> rows) {
+        return table(String.join(", ", headers), headers, rows);
+    }
+
+    static String table(String label, List<String> headers, List<List<String>> rows) {
         if (rows.isEmpty()) return "<p class=\"empty\">Chưa có dữ liệu phù hợp.</p>";
-        var html = new StringBuilder("<div class=\"table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"Bảng dữ liệu\"><table><thead><tr>");
+        var html = new StringBuilder("<div class=\"table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"")
+                .append(text(label)).append("\"><table aria-label=\"").append(text(label)).append("\"><thead><tr>");
         for (String header : headers) html.append("<th scope=\"col\">").append(text(header)).append("</th>");
         html.append("</tr></thead><tbody>");
         for (var row : rows) {

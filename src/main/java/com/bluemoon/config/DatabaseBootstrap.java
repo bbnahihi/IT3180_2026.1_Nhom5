@@ -17,16 +17,8 @@ public final class DatabaseBootstrap {
     }
 
     public void initialize() throws SQLException, IOException {
-        String schema;
-        try (InputStream input = getClass().getResourceAsStream("/db/schema.sql")) {
-            if (input == null) throw new IOException("Không tìm thấy cấu trúc cơ sở dữ liệu.");
-            schema = new String(input.readAllBytes(), StandardCharsets.UTF_8);
-        }
-
         try (Connection connection = database.openConnection(); Statement statement = connection.createStatement()) {
-            for (String sql : schema.split(";")) {
-                if (!sql.isBlank()) statement.execute(sql);
-            }
+            applySchema(statement, "schema");
             ensureApartmentProfile(connection);
             ensureResidentProfile(connection);
             ensureUserProfile(connection);
@@ -46,6 +38,18 @@ public final class DatabaseBootstrap {
             if (!columnType(connection, "resident_notice_emails", "status").contains("SIMULATED")) {
                 statement.executeUpdate("ALTER TABLE resident_notice_emails MODIFY status "
                         + "ENUM('QUEUED', 'SENDING', 'ACCEPTED', 'FAILED', 'UNKNOWN', 'SIMULATED') NOT NULL DEFAULT 'QUEUED'");
+            }
+            for (String module : java.util.List.of("household", "community", "facilities", "latefees")) {
+                applySchema(statement, module);
+            }
+        }
+    }
+
+    private static void applySchema(Statement statement, String name) throws IOException, SQLException {
+        try (InputStream input = DatabaseBootstrap.class.getResourceAsStream("/db/" + name + ".sql")) {
+            if (input == null) throw new IOException("Thiếu cấu trúc cơ sở dữ liệu " + name);
+            for (String sql : new String(input.readAllBytes(), StandardCharsets.UTF_8).split(";")) {
+                if (!sql.isBlank()) statement.execute(sql);
             }
         }
     }
