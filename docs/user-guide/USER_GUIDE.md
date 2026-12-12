@@ -108,6 +108,18 @@ Chỉ Ban quản trị có thể vào **Cảnh báo khẩn cấp** để gửi �
 - Sau khi chuyển tiền, nhập tên người chuyển, ngày, số tiền và mã giao dịch do ngân hàng cấp rồi bấm **Gửi đối chiếu**. Mở **Phí & công nợ → Chuyển khoản** để theo dõi kết quả. Công nợ giảm sau khi kế toán xác nhận. Nếu giao dịch bị từ chối, xem lý do trước khi gửi lại.
 - Mở **Yêu cầu của tôi** để gửi nội dung cần hỗ trợ và theo dõi trạng thái. Từ **Tổng quan**, bấm **Gửi yêu cầu mới** để mở biểu mẫu ngay.
 
+## Tài khoản hộ và cộng đồng
+
+- **Tài khoản hộ**: chủ hộ đã xác minh số nhận OTP chọn thành viên đang ở trong căn, nhập số riêng của thành viên và mật khẩu hiện tại của chủ hộ. Sau khi quản trị viên đối chiếu hồ sơ và xác minh số, thành viên dùng **Quên mật khẩu** để đặt mật khẩu riêng. Các tài khoản cùng xem phí của căn hộ, nhưng không xem yêu cầu hỗ trợ hoặc đăng ký khách của nhau.
+- **Bàn giao**: quản trị viên chọn người nhận đã xác minh và xác nhận thu hồi quyền. Các phiên cũ hết hiệu lực; công nợ và số dư vẫn thuộc căn hộ. Phiếu thu trước bàn giao không chuyển cho chủ mới. Ghi nhận chuyển đi riêng tại **Nhân khẩu**.
+- **Cộng đồng**: quản trị viên mở/đóng cuộc bỏ phiếu và duyệt khách. Mỗi căn một phiếu tham khảo. Đăng ký khách qua đêm chỉ là sổ nội bộ, không thay thế khai báo lưu trú. Người gửi yêu cầu bảo trì có thể đánh giá một lần sau khi yêu cầu được giải quyết.
+
+## Thẻ, nhà thầu và lãi chậm nộp
+
+- **Thẻ & nhà thầu**: quản trị viên ghi nhận việc cấp, báo mất hoặc trả thẻ. Đây là sổ theo dõi, không điều khiển cửa hoặc khóa thẻ khi có nợ. Kế toán liên kết khoản chi với nhà thầu khi kỳ còn mở. Hai vai trò đều xem được tổng theo tháng.
+- **Lãi chậm nộp** mặc định tắt. Khi có văn bản phê duyệt, quản trị viên chọn phí dịch vụ, thời gian ân hạn, lãi suất năm và ngày hiệu lực. Kế toán kiểm tra dự tính rồi xác nhận ghi lãi vào kỳ hiện tại còn mở hoặc miễn kèm lý do. Mỗi khoản gốc chỉ có một quyết định, không tính lãi trên lãi.
+- **Kỳ thu**: chốt sổ để ngăn sửa số liệu của kỳ; nếu cần điều chỉnh, dùng thao tác mở lại theo quyền và kiểm tra lịch sử. **Sao kê ngân hàng** cho phép đối chiếu khoản đóng góp chuyển khoản riêng với thu phí.
+
 ## In, xuất và xem số liệu
 
 - Lọc đúng kỳ và căn hộ trước khi in thông báo hoặc xuất CSV.

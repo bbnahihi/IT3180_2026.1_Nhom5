@@ -18,9 +18,9 @@ try {
         if ((Get-Date) -gt $deadline) { throw 'Temporary MySQL did not start.' }
         Start-Sleep -Milliseconds 500
     } while ($true)
-    docker exec -e MYSQL_PWD $instance mysql -e 'CREATE DATABASE bluemoon; CREATE DATABASE close_qa; CREATE DATABASE notices_qa; CREATE DATABASE paging_qa; CREATE DATABASE billing_qa; CREATE DATABASE corrections_qa; CREATE DATABASE bluemoon_residence_qa;'
+    docker exec -e MYSQL_PWD $instance mysql -e 'CREATE DATABASE bluemoon; CREATE DATABASE close_qa; CREATE DATABASE notices_qa; CREATE DATABASE paging_qa; CREATE DATABASE billing_qa; CREATE DATABASE corrections_qa; CREATE DATABASE bluemoon_residence_qa; CREATE DATABASE household_qa; CREATE DATABASE community_qa; CREATE DATABASE facilities_qa; CREATE DATABASE webfinance_qa; CREATE DATABASE records_qa; CREATE DATABASE latefees_qa;'
     if ($LASTEXITCODE) { throw 'Failed to initialize test schemas.' }
-    foreach ($file in @('src/main/resources/db/schema.sql','database/demo-data.sql')) {
+    foreach ($file in @('src/main/resources/db/schema.sql','src/main/resources/db/household.sql','database/demo-data.sql')) {
         docker cp "$PSScriptRoot/$file" "${instance}:/tmp/fixture.sql"
         if ($LASTEXITCODE) { throw 'Failed to copy SQL fixture.' }
         docker exec -e MYSQL_PWD $instance sh -c 'mysql --default-character-set=utf8mb4 bluemoon < /tmp/fixture.sql'
@@ -38,6 +38,9 @@ try {
     $env:BLUEMOON_IT_BILLING_DB_URL = "jdbc:mysql://$endpoint/billing_qa"
     $env:BLUEMOON_IT_CORRECTIONS_DB_URL = "jdbc:mysql://$endpoint/corrections_qa"
     $env:BLUEMOON_RESIDENCE_TEST_DB_URL = "jdbc:mysql://$endpoint/bluemoon_residence_qa"
+    foreach ($module in 'household','community','facilities','webfinance','records','latefees') {
+        [Environment]::SetEnvironmentVariable("BLUEMOON_IT_$($module.ToUpperInvariant())_DB_URL", "jdbc:mysql://$endpoint/${module}_qa")
+    }
     $env:BLUEMOON_PROFILE = 'demo'
     $env:BLUEMOON_DB_URL = $env:BLUEMOON_IT_DB_URL
     $env:BLUEMOON_DB_USER = $env:BLUEMOON_IT_DB_USER
