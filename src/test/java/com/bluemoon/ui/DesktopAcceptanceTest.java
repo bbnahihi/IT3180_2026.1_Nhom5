@@ -89,11 +89,21 @@ class DesktopAcceptanceTest {
                 }
                 login(switch (role) { case ADMIN -> email; case ACCOUNTANT -> username; case RESIDENT -> phone; }, currentPassword);
                 waitFor(() -> root() instanceof MainShell);
-                var buttons = fx(() -> root().lookupAll(".bm-nav-item").stream().map(ToggleButton.class::cast).toList());
-                var titles = buttons.stream().map(ToggleButton::getText).toList();
+                var buttons = fx(() -> {
+                    // ScrollPane exposes its navigation children only after CSS creates its skin.
+                    layoutViewport();
+                    return root().lookupAll(".bm-nav-item").stream().map(ToggleButton.class::cast).toList();
+                });
+                var titles = fx(() -> buttons.stream().map(ToggleButton::getText).toList());
+                assertTrue(titles.contains(role == Role.RESIDENT ? "Tổng quan" : "Bảng điều khiển"), role + " " + titles);
                 assertEquals(role != Role.RESIDENT, titles.contains("Kỳ thu"));
                 assertEquals(role == Role.ACCOUNTANT, titles.contains("Thu nợ"));
                 assertEquals(role == Role.ADMIN, titles.contains("Tài khoản & phân quyền"));
+                assertEquals(role != Role.ACCOUNTANT, titles.contains("Tài khoản hộ"));
+                assertEquals(role != Role.ACCOUNTANT, titles.contains("Cộng đồng"));
+                assertEquals(role != Role.RESIDENT, titles.contains("Lãi chậm nộp"));
+                assertEquals(role == Role.ADMIN, titles.contains("Thẻ & nhà thầu"));
+                assertEquals(role == Role.ACCOUNTANT, titles.contains("Nhà thầu"));
                 for (int width : List.of(1080, 1280, 1366)) {
                     resize(width, width == 1080 ? 700 : width == 1280 ? 820 : 768);
                     for (boolean night : List.of(false, true)) {
@@ -160,7 +170,8 @@ class DesktopAcceptanceTest {
                                 return null;
                             });
                             if (buttons.indexOf(button) == 0 || List.of("Kỳ thu", "Nhân khẩu", "Phí & công nợ", "Công nợ theo hộ",
-                                    "Bảng kê phải thu", "Căn hộ", "Thông báo thu phí").contains(button.getText())) capture(name);
+                                    "Bảng kê phải thu", "Căn hộ", "Thông báo thu phí", "Tài khoản hộ", "Cộng đồng",
+                                    "Thẻ & nhà thầu", "Nhà thầu", "Lãi chậm nộp").contains(button.getText())) capture(name);
                         }
                     }
                 }

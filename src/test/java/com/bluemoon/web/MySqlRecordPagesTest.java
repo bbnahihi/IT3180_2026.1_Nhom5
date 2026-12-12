@@ -1,0 +1,167 @@
+package com.bluemoon.web;
+
+import com.bluemoon.config.Database;
+import com.bluemoon.config.DatabaseBootstrap;
+import com.bluemoon.dao.AppRepository;
+import com.bluemoon.model.Domain.Role;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.Test;
+import org.mindrot.jbcrypt.BCrypt;
+
+import java.io.ByteArrayInputStream;
+import java.net.CookieManager;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+class MySqlRecordPagesTest {
+    private static final String PASSWORD = "RecordQaExample123";
+
+    @Test
+    void apartmentLocationAndFilteredRosterAcrossPagesRespectRoles() throws Exception {
+        String url = System.getenv("BLUEMOON_IT_RECORDS_DB_URL");
+        assumeTrue(url != null && url.endsWith("/records_qa"));
+        var database = new Database(url, System.getenv("BLUEMOON_IT_DB_USER"), System.getenv("BLUEMOON_IT_DB_PASSWORD"));
+        try (var connection = database.openConnection(); var sql = connection.createStatement();
+             var tables = sql.executeQuery("SHOW TABLES")) {
+            assertFalse(tables.next(), "Cần một cơ sở dữ liệu records_qa trống.");
+        }
+        new DatabaseBootstrap(database).initialize();
+        var repository = new AppRepository(database);
+        String hash = BCrypt.hashpw(PASSWORD, BCrypt.gensalt(4));
+        repository.createUser("qa-admin", hash, "Quản trị", Role.ADMIN, null, "admin@example.test", null);
+        try (var app = new WebApp(database, 0, false)) {
+            int port = app.start();
+            var admin = new Browser(port, "admin");
+            var form = new HashMap<>(Map.of("code", "A101", "householdCode", "HK-A101", "areaM2", "55,5",
+                    "householdName", "Hộ An", "contactPhone", "0901234567", "moveInDate", "2020-01-01",
+                    "occupancyStatus", "OCCUPIED", "active", "on", "location", "Sảnh <Đông>"));
+            admin.post("/apartments", "/apartments/save", form);
+            var home = repository.listApartments().getFirst();
+            assertEquals("Sảnh <Đông>", home.location());
+            assertTrue(admin.html("/apartments?edit=" + home.id()).contains("value=\"Sảnh &lt;Đông&gt;\""));
+            form.put("id", home.id().toString());
+            form.put("location", "  Tòa Đông & Bắc  ");
+            admin.post("/apartments", "/apartments/save", form);
+            form.put("location", "x".repeat(256));
+            admin.post("/apartments", "/apartments/save", form);
+            form.remove("location");
+            admin.post("/apartments", "/apartments/save", form);
+            assertEquals("Tòa Đông & Bắc", repository.listApartments().getFirst().location());
+            form.remove("id");
+            form.put("code", "B201");
+            form.put("householdCode", "HK-B201");
+            admin.post("/apartments", "/apartments/save", form);
+            String filtered = admin.html("/apartments?floor=1");
+            assertTrue(filtered.contains("<td>Tòa Đông &amp; Bắc</td>"));
+            assertFalse(filtered.contains("<td>B201</td>"));
+            String location = URLEncoder.encode("Đông", UTF_8);
+            assertTrue(admin.html("/apartments?floor=1&q=" + location).contains("<td>A101</td>"));
+            assertFalse(admin.html("/apartments?floor=2&q=" + location).contains("<td>B201</td>"));
+
+            try (var connection = database.openConnection(); var sql = connection.createStatement()) {
+                sql.executeUpdate("""
+                        INSERT INTO residents(apartment_id, full_name, date_of_birth, gender, relationship, move_in_date)
+                        WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n < 28)
+                        SELECT a.id, CONCAT('Cư dân ', LPAD(n, 2, '0')), '2019-01-01', 'FEMALE', 'CHILD', '2020-01-01'
+                        FROM apartments a CROSS JOIN seq WHERE a.code = 'A101' OR n = 1
+                        """);
+                sql.executeUpdate("""
+                        INSERT INTO residence_changes(resident_id, status, start_date, reason, recorded_by)
+                        SELECT r.id, 'TEMPORARY_RESIDENCE', '2020-01-01', 'QA', u.id FROM residents r CROSS JOIN app_users u
+                        WHERE r.full_name NOT IN ('Cư dân 27', 'Cư dân 28') AND u.username = 'qa-admin'
+                        """);
+                sql.executeUpdate("UPDATE residents SET move_out_date = '2021-01-01' WHERE full_name = 'Cư dân 27'");
+            }
+            String query = "/residents?q=" + URLEncoder.encode("Đông & Bắc", UTF_8) + "&status=TEMPORARY_RESIDENCE";
+            String first = admin.html(query);
+            assertTrue(first.contains("<td>Tòa Đông &amp; Bắc</td>"));
+            assertTrue(first.contains("Cư dân 01"));
+            assertFalse(first.contains("Cư dân 26"));
+            String second = admin.html(link(first, "page=2"));
+            assertTrue(second.contains("Cư dân 26"));
+            assertFalse(second.contains("Cư dân 28"));
+            assertFalse(second.contains("Cư dân 01"));
+            assertTrue(admin.html(link(second, "edit=")).contains("value=\"Cư dân 26\""));
+            assertTrue(admin.html("/residents?includeDeparted=on&page=2").contains("Cư dân 27"));
+            var file = admin.get(link(second, "format=xlsx"));
+            assertEquals(200, file.statusCode());
+            assertTrue(file.headers().firstValue("Content-Disposition").orElseThrow().contains(".xlsx"));
+            try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(file.body()))) {
+                var sheet = workbook.getSheetAt(0);
+                if (System.getenv().getOrDefault("BLUEMOON_ROSTER_TEMPLATE", "").isBlank()) {
+                    assertEquals(29, sheet.getLastRowNum());
+                    assertEquals("Cư dân 01", sheet.getRow(4).getCell(2).getStringCellValue());
+                    assertEquals("Cư dân 26", sheet.getRow(29).getCell(2).getStringCellValue());
+                    assertEquals("Tòa Đông & Bắc", sheet.getRow(29).getCell(10).getStringCellValue());
+                } else {
+                    var properties = workbook.getProperties().getCoreProperties();
+                    assertEquals(System.getenv("BLUEMOON_ROSTER_UNIT"), properties.getSubject());
+                    assertEquals(System.getenv("BLUEMOON_ROSTER_VERSION"), properties.getKeywords());
+                    int people = 0;
+                    for (var row : sheet) for (var cell : row) if (cell.toString().startsWith("Cư dân ")) people++;
+                    assertEquals(26, people);
+                }
+            }
+            repository.createUser("qa-staff", hash, "Kế toán", Role.ACCOUNTANT, null, "staff@example.test", null);
+            repository.createUser("qa-resident", hash, "Cư dân", Role.RESIDENT, home.id(), "resident@example.test", "0901234567");
+            for (String name : new String[]{"staff", "resident"}) {
+                var browser = new Browser(port, name);
+                assertEquals(403, browser.get("/residents?format=xlsx").statusCode());
+                String page = browser.html("/residents?includeDeparted=on&page=2");
+                assertFalse(page.contains("Cư dân 27"));
+                assertFalse(page.contains("format=xlsx"));
+                assertEquals(name.equals("staff"), page.contains("<td>B201</td>"));
+            }
+            form.put("id", home.id().toString());
+            form.put("code", "A101");
+            form.put("householdCode", "HK-A101");
+            form.put("locationProvided", "true");
+            form.put("location", "");
+            admin.post("/apartments", "/apartments/save", form);
+            assertNull(repository.listApartments().getFirst().location());
+        }
+    }
+
+    private static String link(String html, String parameter) {
+        var match = Pattern.compile("href=\"(/residents\\?[^\"]*" + Pattern.quote(parameter) + "[^\"]*)\"").matcher(html);
+        assertTrue(match.find(), parameter);
+        return match.group(1).replace("&amp;", "&");
+    }
+
+    private record Browser(URI origin, HttpClient client) {
+        Browser(int port, String account) throws Exception {
+            this(URI.create("http://127.0.0.1:" + port), HttpClient.newBuilder().cookieHandler(new CookieManager()).build());
+            post("/login", "/login", Map.of("identifier", account + "@example.test", "password", PASSWORD));
+        }
+
+        HttpResponse<byte[]> get(String path) throws Exception {
+            return client.send(HttpRequest.newBuilder(origin.resolve(path)).build(), HttpResponse.BodyHandlers.ofByteArray());
+        }
+
+        String html(String path) throws Exception {
+            var response = get(path);
+            assertEquals(200, response.statusCode(), path);
+            return new String(response.body(), UTF_8);
+        }
+
+        void post(String page, String action, Map<String, String> fields) throws Exception {
+            var csrf = Pattern.compile("name=\"csrf\" value=\"([^\"]+)\"").matcher(html(page));
+            assertTrue(csrf.find());
+            var body = new StringBuilder("csrf=").append(csrf.group(1));
+            fields.forEach((key, value) -> body.append('&').append(key).append('=').append(URLEncoder.encode(value, UTF_8)));
+            var request = HttpRequest.newBuilder(origin.resolve(action)).header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build();
+            assertEquals(303, client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode());
+        }
+    }
+}

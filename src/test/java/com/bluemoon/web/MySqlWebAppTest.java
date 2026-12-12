@@ -60,6 +60,14 @@ class MySqlWebAppTest {
                     .findFirst().orElseThrow().id();
 
             var guest = new Browser(port);
+            var health = guest.get("/healthz");
+            assertEquals(200, health.statusCode());
+            assertEquals("ok", health.body());
+            assertTrue(health.headers().firstValue("Set-Cookie").isEmpty());
+            var loginPage = guest.get("/login");
+            assertTrue(loginPage.body().contains("Tên đăng nhập, email hoặc số điện thoại"));
+            assertEquals("same-origin", loginPage.headers().firstValue("Referrer-Policy").orElseThrow());
+            assertEquals(200, guest.get("/favicon.svg").statusCode());
             assertRedirect("/login", guest.get("/accounts"));
             var admin = new Browser(port);
             var staff = new Browser(port);
@@ -75,7 +83,11 @@ class MySqlWebAppTest {
             assertPages(admin, 403, "/bank", "/expenses", "/statement", "/utilities", "/transfers");
             assertPages(staff, 200, "/bank", "/expenses", "/residence", "/fees", "/reports", "/utilities", "/transfers");
             assertPages(staff, 403, "/accounts", "/vehicles", "/statement", "/requests");
-            assertPages(resident, 200, "/statement", "/requests", "/transfers");
+            assertPages(admin, 200, "/household", "/community", "/cards", "/facilities", "/late-fees");
+            assertPages(staff, 200, "/facilities", "/late-fees");
+            assertPages(staff, 403, "/household", "/community", "/cards");
+            assertPages(resident, 200, "/statement", "/requests", "/transfers", "/community", "/household");
+            assertPages(resident, 403, "/cards", "/facilities", "/late-fees");
             assertPages(resident, 403, "/accounts", "/residence", "/vehicles", "/fees", "/reports", "/bank", "/expenses", "/utilities");
             String residentHome = resident.get("/apartments").body();
             assertTrue(residentHome.contains(">" + home.code() + "<"));
