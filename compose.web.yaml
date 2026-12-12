@@ -1,0 +1,68 @@
+name: bluemoon-web
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: bluemoon
+      MYSQL_USER: webapp
+      MYSQL_PASSWORD: ${WEB_DB_PASSWORD:?Generate the web environment first}
+      MYSQL_ROOT_PASSWORD: ${WEB_ROOT_PASSWORD:?Generate the web environment first}
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - web-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u webapp bluemoon -e 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+    networks: [database]
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      BLUEMOON_PROFILE: demo
+      BLUEMOON_WEB_DEMO_OTP: 'true'
+      BLUEMOON_WEB_BIND: 0.0.0.0
+      BLUEMOON_WEB_ORIGIN: ${WEB_ORIGIN:?Set the HTTPS origin}
+      BLUEMOON_DB_URL: jdbc:mysql://db:3306/bluemoon?connectionTimeZone=Asia/Ho_Chi_Minh&connectTimeout=5000&socketTimeout=30000
+      BLUEMOON_DB_USER: webapp
+      BLUEMOON_DB_PASSWORD: ${WEB_DB_PASSWORD:?Generate the web environment first}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=256m
+    security_opt: [no-new-privileges:true]
+    networks: [database, gateway]
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://app:8090/healthz"]
+      timeout: 5s
+      interval: 5s
+      retries: 25
+    environment:
+      SITE: ${WEB_SITE:-https://localhost}
+      ACCESS_HASH: ${WEB_ACCESS_HASH:?Generate the web environment first}
+    ports:
+      - "${WEB_HTTPS_LISTEN:-127.0.0.1:8443}:443"
+      - "${WEB_HTTP_LISTEN:-127.0.0.1:18091}:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - proxy-config:/config
+    networks: [gateway, public]
+volumes:
+  web-data:
+  certificates:
+  proxy-config:
+networks:
+  database:
+    internal: true
+  gateway:
+    internal: true
+  public: {}

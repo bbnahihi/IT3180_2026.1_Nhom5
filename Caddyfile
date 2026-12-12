@@ -1,0 +1,21 @@
+{
+	admin off
+}
+
+{$SITE} {
+	header {
+		-Server
+		X-Robots-Tag "noindex, nofollow, noarchive"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+	basic_auth {
+		preview {$ACCESS_HASH}
+	}
+	request_body {
+		max_size 1MiB
+	}
+	reverse_proxy app:8090 {
+		header_up -Authorization
+		header_up X-Forwarded-Proto https
+	}
+}

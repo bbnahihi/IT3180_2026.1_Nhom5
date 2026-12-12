@@ -4,6 +4,10 @@ target/
 .env
 db.properties
 .tools/
+node_modules/
+.wrangler/
+.dev.vars*
+.env.*
 *.log
 TECH_STACK.md
 /superpowers/
