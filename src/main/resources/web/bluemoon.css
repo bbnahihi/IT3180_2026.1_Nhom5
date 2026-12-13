@@ -88,6 +88,8 @@ p { max-width: 72ch; }
 .panel, main > details { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); margin-block: 1rem; padding: clamp(.85rem, 2vw, 1.35rem); min-width: 0; }
 summary { cursor: pointer; color: var(--blue); font-weight: 650; }
 summary:hover { color: var(--hover); }
+.floor { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr)); gap: .6rem; padding: 0; list-style: none; }
+.floor li { padding: .6rem; background: var(--tint); border-radius: 8px; overflow-wrap: anywhere; }
 details[open] > summary { margin-bottom: .75rem; }
 form { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: end; margin-block: .75rem; }
 .guest form { display: grid; }
@@ -133,5 +135,9 @@ tbody tr:hover { background: var(--page); }
     .workspace { display: block; }
     .workspace main { padding: 0; }
     .table-wrap { overflow: visible; }
-    .invoice :is(th, td):last-child { display: none; }
+    main:has(.invoice) > :is(h1, .notice) { display: none; }
+    .invoice + .invoice { break-before: page; }
+    .invoice .panel { border: none; margin: 0; padding: 0; }
+    .invoice table { font-size: 10pt; }
+    .invoice :is(th, td):is(:first-child, :nth-child(2), :nth-child(4), :last-child) { display: none; }
 }

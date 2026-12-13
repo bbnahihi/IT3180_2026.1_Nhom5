@@ -397,6 +397,7 @@ CREATE TABLE IF NOT EXISTS bank_transactions (
 CREATE TABLE IF NOT EXISTS expenses (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     expense_date DATE NOT NULL,
+    revision BIGINT NOT NULL DEFAULT 0,
     category VARCHAR(100) NOT NULL,
     description VARCHAR(500) NOT NULL,
     amount DECIMAL(15, 0) NOT NULL,
@@ -405,6 +406,24 @@ CREATE TABLE IF NOT EXISTS expenses (
     KEY ix_expense_date (expense_date),
     CONSTRAINT chk_expense_positive CHECK (amount > 0),
     CONSTRAINT fk_expense_user FOREIGN KEY (recorded_by) REFERENCES app_users(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS expense_history (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    expense_id BIGINT NOT NULL,
+    before_date DATE NOT NULL,
+    before_category VARCHAR(100) NOT NULL,
+    before_description VARCHAR(500) NOT NULL,
+    before_amount DECIMAL(15, 0) NOT NULL,
+    after_date DATE NOT NULL,
+    after_category VARCHAR(100) NOT NULL,
+    after_description VARCHAR(500) NOT NULL,
+    after_amount DECIMAL(15, 0) NOT NULL,
+    edited_by BIGINT NOT NULL,
+    edited_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY ix_expense_history (expense_id, id),
+    FOREIGN KEY (expense_id) REFERENCES expenses(id) ON DELETE RESTRICT,
+    FOREIGN KEY (edited_by) REFERENCES app_users(id) ON DELETE RESTRICT
 );
 
 CREATE TABLE IF NOT EXISTS transfer_submissions (
