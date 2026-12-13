@@ -25,15 +25,21 @@ Với UI-27, bài kiểm thử xác minh số điện thoại của tài khoản
 | Phần cần xác nhận | Kiểm thử tự động | Phần cần xác nhận thêm |
 |---|---|---|
 | F-01, F-05. Chốt sổ, phát hành phí tiện ích | `MySqlPeriodCloseTest`, `MySqlSprint2BillingTest` | Thao tác theo UI-29 trên bản sao dữ liệu |
-| F-02, F-04, F-14. Căn hộ, tài khoản và phạm vi theo hộ | `MySqlBillingFlowTest`, `MySqlAccountLifecycleTest`, `DesktopAcceptanceTest` | Quyền tài khoản phụ và bàn giao hộ chưa được xác nhận |
-| F-03. Danh sách nhân khẩu | `ResidentRosterExporterTest` | Đối chiếu bản xuất với mẫu XLSX được đơn vị tiếp nhận duyệt |
+| F-02, F-04, F-14. Căn hộ, tài khoản và phạm vi theo hộ | `MySqlBillingFlowTest`, `MySqlAccountLifecycleTest`, `MySqlHouseholdTest`, `DesktopAcceptanceTest` | Đối chiếu quyền xem phiếu thu chung trong hộ và quy trình bàn giao với ban quản trị |
+| F-03. Danh sách nhân khẩu | `ResidentRosterExporterTest`, `ResidentRosterInlineTemplateTest`, `MySqlRecordPagesTest` | Đối chiếu bản xuất với mẫu XLSX được đơn vị tiếp nhận duyệt |
 | F-06, F-07. Mã giao dịch và đối soát | `MySqlPaymentCorrectionTest`, `MySqlBankVarianceTest`, `MySqlBillingFlowTest` | Kiểm tra dữ liệu trùng giữa hai sổ trước khi nâng cấp |
 | F-08, F-13. Thông báo, email và cảnh báo khẩn | `MySqlResidentNoticeTest`, `ResidentNoticeServiceTest` | Chỉ dùng email mô phỏng khi demo. Chạy UI-28 bằng dữ liệu thử |
 | F-09. Xuất và ký báo cáo | `MonthlyReportExportTest` | Chưa kiểm tra chứng thư được đơn vị phê duyệt |
 | F-11. Phân trang và giới hạn xuất | `MySqlPagingTest`, `ResidentDirectoryTest` | Tải đồng thời và độ trễ khi mất kết nối |
-| F-12. Cấu hình kết nối | `DatabaseProfileTest` | Chỉ thử cấu hình cục bộ, chưa triển khai |
+| F-12. Cấu hình kết nối | `DatabaseProfileTest`, `WebOriginTest`, `cloudflare/proxy.test.js` | Kiểm tra domain, chứng chỉ và MySQL TLS trên môi trường đích |
+| F-10, UX-02, UX-03, UX-04, UX-06. Web | `MySqlWebAppTest`, `MySqlWebFinanceTest`, `MySqlRecordPagesTest`, `test-web.ps1` | Đối chiếu thao tác bàn phím và bản in thực tế |
+| Khách, đánh giá bảo trì, bỏ phiếu, thẻ, nhà thầu và lãi | `MySqlCommunityTest`, `MySqlFacilitiesTest`, `MySqlLateFeeTest` | Chỉ dùng quy định giả lập; không ghi nhận khoản thật hoặc điều khiển cửa |
 
-F-10 và UX-03 thuộc phạm vi web và điện thoại. Không dùng kết quả JavaFX để kết luận cho các kênh này.
+### Xác minh trình duyệt và triển khai
+
+Chạy [kiểm tra web trong README](../../README.md#kiểm-tra-và-tài-liệu) trên máy có Chrome, Edge và Docker. Kịch bản khởi động stack QA riêng trên `localhost:18443`, yêu cầu 401 nếu thiếu khóa, sau đó đăng nhập ba vai trò, kiểm tra `Origin`, cookie, điều hướng, tên bảng, tràn ngang và tải PDF/XLSX quản trị. Xem ảnh và cây trợ năng tại `target/web-review`. Chỉ ngoại lệ chứng chỉ localhost trong trình duyệt thử. Không suy diễn kết quả thành nghiệm thu mobile, trình đọc màn hình hay mọi luồng nhập liệu.
+
+Lệnh `npm.cmd --prefix cloudflare run check` chỉ dựng image và kiểm tra gói Worker, không phát hành. Sau khi triển khai thật cần thử lại `/healthz`, tạo quản trị viên trên database mới, đăng nhập/đăng xuất và kiểm tra dữ liệu sau khi khởi động lại. Không dùng tài khoản demo trên database thật.
 
 ### Kiểm tra không cần MySQL
 
