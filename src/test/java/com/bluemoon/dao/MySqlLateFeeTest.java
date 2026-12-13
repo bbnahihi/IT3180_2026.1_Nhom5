@@ -22,6 +22,62 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class MySqlLateFeeTest {
     @Test
+    void issuanceWaitsForPaymentBeforeOpeningTheNewMonthAndCalculatingInterest() throws Exception {
+        String url = System.getenv("BLUEMOON_IT_RACE_DB_URL");
+        assumeTrue(url != null && url.endsWith("/race_qa"));
+        var db = new Database(url, System.getenv("BLUEMOON_IT_DB_USER"), System.getenv("BLUEMOON_IT_DB_PASSWORD"));
+        new DatabaseBootstrap(db).initialize();
+        var ledger = new AppRepository(db);
+        var fees = new LateFeeService(db);
+        var admin = new AppUser(1, "admin", "QA", Role.ADMIN);
+        var today = LateFeeRepository.today();
+        var month = YearMonth.from(today);
+        var old = month.minusMonths(1);
+        try (var pool = Executors.newSingleThreadExecutor(); var payment = db.openConnection();
+             var sql = payment.createStatement()) {
+            sql.executeUpdate("INSERT INTO app_users(id,username,password_hash,display_name,role) VALUES (1,'admin','unused','QA','ADMIN'),(2,'acc','unused','QA','ACCOUNTANT')");
+            sql.executeUpdate("INSERT INTO apartments(code,household_code,area_m2,household_name,contact_phone,move_in_date) VALUES ('A1','H1',50,'A','0900000000','2020-01-01')");
+            sql.executeUpdate("INSERT INTO fee_types(id,code,name,required,calculation_basis) VALUES (1,'SERVICE','Phí dịch vụ',TRUE,'PER_M2')");
+            sql.executeUpdate("INSERT INTO fee_rates(fee_type_id,unit_price,effective_from,created_by) VALUES (1,20000,'2020-01-01',1)");
+            ledger.issuePeriod(old.getYear(), old.getMonthValue(), old.atDay(1), today.minusDays(12), 2);
+            fees.enable(admin, 1, "2", "3.65", today.minusDays(30), "QA");
+            assertNull(AppRepository.inPaymentTransaction(db, c -> LateFeeRepository.lockForIssue(c, today, month.atEndOfMonth(), today)));
+            fees.enable(admin, 1, "2", "3.65", today.minusDays(30), "QA", true);
+            // A conflicting type must roll back the entire new period, including its regular charges.
+            sql.executeUpdate("INSERT INTO fee_types(code,name,required,calculation_basis) VALUES ('BM_LATE_SERVICE_" + old + "','Conflict',FALSE,'FIXED')");
+            assertThrows(IllegalStateException.class, () -> ledger.issuePeriod(month.getYear(), month.getMonthValue(), today, month.atEndOfMonth(), 2));
+            assertEquals(1, ledger.listBillingPeriods().size());
+            assertTrue(fees.review(admin).history().isEmpty());
+            sql.executeUpdate("UPDATE fee_types SET code='OTHER' WHERE name='Conflict'");
+            payment.setTransactionIsolation(java.sql.Connection.TRANSACTION_READ_COMMITTED);
+            payment.setAutoCommit(false);
+            AppRepository.lockChargeLedger(payment, 1);
+            var issuance = pool.submit(() -> ledger.issuePeriod(month.getYear(), month.getMonthValue(), today, month.atEndOfMonth(), 2));
+            // Wait for the issuer to reach the held charge, independent of machine speed.
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+            while (true) {
+                try (var wait = sql.executeQuery("""
+                        SELECT 1 FROM performance_schema.data_lock_waits w
+                        JOIN performance_schema.threads t ON t.THREAD_ID=w.BLOCKING_THREAD_ID
+                        WHERE t.PROCESSLIST_ID=CONNECTION_ID()
+                        """)) {
+                    if (wait.next()) break;
+                }
+                assertTrue(System.nanoTime() < deadline && !issuance.isDone(), "Issuer did not wait for the charge");
+                Thread.sleep(10);
+            }
+            AppRepository.postPayment(payment, 1, new BigDecimal("250000"), "A", today, PaymentMethod.CASH,
+                    "qa-payment", null, 2, null);
+            payment.commit();
+            assertEquals(1000750, issuance.get(10, java.util.concurrent.TimeUnit.SECONDS).totalAmount().intValueExact());
+            var decisions = fees.review(admin).history();
+            assertEquals(1, decisions.size());
+            assertEquals(750000, decisions.getFirst().principal().intValueExact());
+            assertTrue(decisions.getFirst().automatic());
+        }
+    }
+
+    @Test
     void onlyReviewedPrincipalCreatesOneSeparateReceivable() throws Exception {
         String url = System.getenv("BLUEMOON_IT_LATEFEES_DB_URL");
         assumeTrue(url != null && url.endsWith("/latefees_qa"));
@@ -116,6 +172,20 @@ class MySqlLateFeeTest {
             var next = month.plusMonths(1);
             var issued = ledger.issuePeriod(next.getYear(), next.getMonthValue(), next.atDay(1), next.atEndOfMonth(), 2);
             assertEquals(4, issued.chargeCount(), "Manual interest must never become a recurring fee");
+
+            // Reproduce the earlier catalogue allowing activation of an already posted interest type.
+            sql.executeUpdate("UPDATE fee_types SET active=TRUE WHERE code='BM_LATE_SERVICE_" + old + "'");
+            sql.executeUpdate("ALTER TABLE late_fee_policies DROP COLUMN auto_on_issue");
+            sql.executeUpdate("ALTER TABLE late_fee_decisions DROP COLUMN automatic");
+            bootstrap.initialize();
+            assertFalse(fees.review(admin).policy().automatic());
+            assertEquals(result.history(), fees.review(admin).history());
+            try (var types = sql.executeQuery("SELECT active,id FROM fee_types WHERE code='BM_LATE_SERVICE_" + old + "'")) {
+                assertTrue(types.next());
+                assertFalse(types.getBoolean(1));
+                long generated = types.getLong(2);
+                assertThrows(java.sql.SQLException.class, () -> ledger.setFeeActive(generated, true));
+            }
         }
     }
 }

@@ -115,6 +115,12 @@ class MySqlHouseholdTest {
                     UPDATE transfer_submissions SET status='REJECTED', reviewed_at=CURRENT_TIMESTAMP,
                            reviewed_by=%d, review_note='QA' WHERE reference='QA-OLD'
                     """.formatted(admin.id()));
+            sql.executeUpdate("INSERT INTO fee_types(id,code,name,required,calculation_basis) VALUES (2,'FUND','Fund',0,'VOLUNTARY')");
+            var contributions = new ContributionService(repo);
+            repo.recordContribution(new Contribution(2, 1, java.math.BigDecimal.TEN, LocalDate.now(),
+                    PaymentMethod.CASH, null, "Before"), admin.id());
+            assertEquals("Before", contributions.list(head).getFirst().note());
+            assertTrue(contributions.list(other).isEmpty());
             AccessRules.requireSignedIn(head);
             household.handover(admin, 1, 12, password);
             assertThrows(SessionExpiredException.class, () -> AccessRules.requireSignedIn(head));
@@ -126,6 +132,11 @@ class MySqlHouseholdTest {
             assertEquals(memberId, next.id());
             assertTrue(requests.list(next).isEmpty());
             assertEquals(1, requests.list(admin).size());
+            assertTrue(contributions.list(next).isEmpty());
+            repo.recordContribution(new Contribution(2, 1, java.math.BigDecimal.ONE, LocalDate.now(),
+                    PaymentMethod.CASH, null, "After"), admin.id());
+            assertEquals(java.util.List.of("After"), contributions.list(next).stream().map(ContributionRecord::note).toList());
+            assertEquals(2, contributions.list(admin).size());
             assertTrue(fees.payments(next, "").isEmpty());
             assertTrue(fees.paymentsForCharge(next, 1).isEmpty());
             assertTrue(notices.list(next).isEmpty());

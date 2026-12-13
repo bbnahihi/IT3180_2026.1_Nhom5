@@ -3,6 +3,8 @@ package com.bluemoon.web;
 import com.bluemoon.config.Database;
 import com.bluemoon.config.DatabaseBootstrap;
 import com.bluemoon.dao.AppRepository;
+import com.bluemoon.model.Domain.HouseholdRelationship;
+import com.bluemoon.model.Domain.Resident;
 import com.bluemoon.model.Domain.Role;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
@@ -129,7 +131,73 @@ class MySqlRecordPagesTest {
             form.put("location", "");
             admin.post("/apartments", "/apartments/save", form);
             assertNull(repository.listApartments().getFirst().location());
+            String edit = admin.html("/apartments?edit=" + home.id());
+            assertTrue(edit.contains("khóa tài khoản cư dân") && edit.contains("thu hồi xác minh"));
+            var resident = new Browser(port, "resident");
+            verifyPersonalRequest(repository, admin, resident, home.id());
+            verifyHouseholdActivation(repository, admin, resident, home.id());
+
+            var staff = new Browser(port, "staff");
+            staff.post("/expenses", "/expenses/save", Map.of("date", "2020-02-10", "category", "Bảo trì",
+                    "description", "Kiểm tra báo cáo", "amount", "125000"));
+            String report = staff.html("/reports?month=2020-02");
+            assertTrue(report.contains("<td>125.000 ₫</td>") && report.contains("<td>-125.000 ₫</td>"));
+            assertFalse(staff.html("/reports?month=2020-03").contains("125.000 ₫"));
+            assertEquals(403, resident.get("/reports?month=2020-02").statusCode());
         }
+    }
+
+    private static void verifyPersonalRequest(AppRepository repository, Browser admin, Browser resident, Long apartment) throws Exception {
+        String requests = resident.html("/requests");
+        assertFalse(requests.contains("name=\"reporterName\""));
+        assertTrue(requests.contains("<dt>Người báo</dt><dd>Cư dân</dd>"));
+        assertTrue(admin.html("/requests").contains("name=\"reporterName\""));
+        resident.post("/requests", "/requests/save", Map.of("apartmentId", apartment.toString(),
+                "reporterName", "Giả mạo", "category", "OTHER", "subject", "Kiểm tra", "description", "QA"));
+        assertEquals("Cư dân", repository.listResidentRequests(null, null).getFirst().reporterName());
+        assertTrue(resident.html("/requests").contains("<td>Kiểm tra</td>"));
+    }
+
+    private static void verifyHouseholdActivation(AppRepository repository, Browser admin, Browser resident, Long apartment) throws Exception {
+        var person = new HashMap<>(Map.of("apartmentId", apartment.toString(), "fullName", "Chủ hộ QA",
+                "dateOfBirth", "1980-01-01", "gender", "FEMALE", "nationalId", "100000011",
+                "relationship", "HEAD", "moveInDate", "2020-01-01"));
+        admin.post("/residents", "/residents/save", person);
+        person.put("fullName", "Thành viên QA");
+        person.put("nationalId", "100000012");
+        var duplicate = admin.submit("/residents", "/residents/save", person);
+        assertEquals(303, duplicate.statusCode());
+        assertEquals("/residents", duplicate.headers().firstValue("Location").orElseThrow());
+        assertTrue(admin.html("/residents").contains("Hộ đã có chủ hộ"));
+        assertEquals(java.util.List.of("Chủ hộ QA"), repository.listResidents(apartment).stream()
+                .filter(r -> r.relationship() == HouseholdRelationship.HEAD).map(Resident::fullName).toList());
+
+        person.put("relationship", "OTHER");
+        admin.post("/residents", "/residents/save", person);
+        long memberId = repository.listResidents(apartment).stream().filter(r -> "100000012".equals(r.nationalId()))
+                .findFirst().orElseThrow().id();
+        long headId = repository.listUserAccounts().stream().filter(u -> "qa-resident".equals(u.username()))
+                .findFirst().orElseThrow().id();
+        repository.verifyRecoveryPhone(headId, "100000011", "0901234567");
+        resident.post("/household", "/household/create", Map.of("resident", Long.toString(memberId),
+                "phone", "0900000012", "current", PASSWORD));
+        String instructions = resident.html("/household");
+        assertFalse(instructions.contains("Quên mật khẩu"));
+        assertTrue(instructions.contains("Cấp lại mật khẩu"));
+        String id = Long.toString(repository.listUserAccounts().stream().filter(u -> "0900000012".equals(u.phone()))
+                .findFirst().orElseThrow().id());
+        String page = "/account?id=" + id;
+        admin.post(page, "/accounts/verify", Map.of("id", id, "nationalId", "100000012", "phone", "0900000012", "current", PASSWORD));
+        String initial = "InitialQaExample123";
+        admin.post(page, "/accounts/reset", Map.of("id", id, "current", PASSWORD, "password", initial, "confirmation", initial));
+        var member = new Browser(resident.origin(), HttpClient.newBuilder().cookieHandler(new CookieManager()).build());
+        member.post("/login", "/login", Map.of("identifier", "0900000012", "password", initial));
+        assertFalse(member.html("/requests").contains("<td>Kiểm tra</td>"));
+        assertEquals(403, member.get("/accounts").statusCode());
+        String personal = "PersonalQaExample456";
+        member.post("/profile", "/profile/password", Map.of("current", initial, "password", personal, "confirmation", personal));
+        member.post("/login", "/login", Map.of("identifier", "0900000012", "password", personal));
+        assertTrue(member.html("/profile").contains("Thành viên QA"));
     }
 
     private static String link(String html, String parameter) {
@@ -155,13 +223,17 @@ class MySqlRecordPagesTest {
         }
 
         void post(String page, String action, Map<String, String> fields) throws Exception {
+            assertEquals(303, submit(page, action, fields).statusCode());
+        }
+
+        HttpResponse<Void> submit(String page, String action, Map<String, String> fields) throws Exception {
             var csrf = Pattern.compile("name=\"csrf\" value=\"([^\"]+)\"").matcher(html(page));
             assertTrue(csrf.find());
             var body = new StringBuilder("csrf=").append(csrf.group(1));
             fields.forEach((key, value) -> body.append('&').append(key).append('=').append(URLEncoder.encode(value, UTF_8)));
             var request = HttpRequest.newBuilder(origin.resolve(action)).header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build();
-            assertEquals(303, client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode());
+            return client.send(request, HttpResponse.BodyHandlers.discarding());
         }
     }
 }

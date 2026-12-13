@@ -128,7 +128,266 @@ class MySqlWebFinanceTest {
             resident.save("/notices/acknowledge", Map.of("noticeId", field(alerts, "noticeId")));
             assertFalse(resident.get("/notices").contains("action=\"/notices/acknowledge\""));
             assertTrue(notices.emergencies(3L, true).isEmpty());
+            verifyCampaign(staff, admin, resident, repo);
+            verifyOperations(staff, admin, resident, repo, notices, bank, charge);
+            assertAll(() -> verifyCardLock(staff, admin, resident),
+                    () -> verifyFloorMap(admin, resident),
+                    () -> {
+                        var campaign = repo.listContributionFunds().stream().filter(f -> !f.legacy()).findFirst().orElseThrow();
+                        assertTrue(staff.get("/contributions?fundId=" + campaign.feeTypeId()).contains("70 đ"));
+                        assertTrue(resident.get("/contributions").contains("80 đ"));
+                    });
         }
+    }
+
+    private void verifyCardLock(Browser staff, Browser admin, Browser resident) throws Exception {
+        admin.save("/cards/issue", Map.of("apartment", "1", "code", "QA-CARD"));
+        var lock = Map.of("card", "1", "original", "ACTIVE", "status", "LOCKED");
+        assertEquals(403, staff.post("/cards/status", lock));
+        assertEquals(403, resident.post("/cards/status", lock));
+        admin.save("/cards/status", lock);
+        assertTrue(admin.get("/cards").contains("Tạm khóa"));
+        admin.save("/cards/status", Map.of("card", "1", "original", "LOCKED", "status", "ACTIVE"));
+        assertFalse(admin.get("/cards").contains("Tạm khóa"));
+    }
+
+    private void verifyFloorMap(Browser admin, Browser resident) throws Exception {
+        String floor = admin.get("/apartments?floor=1&q=A101");
+        assertTrue(floor.contains("Sơ đồ theo tầng"));
+        assertTrue(floor.contains("/apartments?edit=1\">A101"));
+        assertFalse(floor.contains("A102"));
+        assertFalse(resident.get("/apartments").contains("/apartments?edit="));
+        assertFalse(admin.get("/apartments?floor=2").contains("/apartments?edit=1\""));
+    }
+
+    private void verifyCampaign(Browser staff, Browser admin, Browser resident, AppRepository repo) throws Exception {
+        staff.save("/contributions/campaign", Map.of("code", "SPRING", "name", "Spring QA",
+                "startDate", "2025-02-01", "endDate", "2025-02-28"));
+        var fund = repo.listContributionFunds().stream().filter(f -> f.code().equals("SPRING")).findFirst().orElseThrow();
+        String id = Long.toString(fund.feeTypeId());
+        String action = "/contributions/active";
+        assertTrue(staff.get("/contributions").contains("action=\"" + action + "\""));
+        var stop = Map.of("fundId", id, "active", "false");
+        assertEquals(403, resident.post(action, stop));
+        assertEquals(403, admin.post(action, stop));
+        var gift = Map.of("fundId", id, "apartmentId", "1", "amount", "35", "receivedOn", "2025-02-28", "method", "CASH");
+        staff.save("/contributions/record", gift);
+        staff.save(action, stop);
+        staff.save("/contributions/record", gift);
+        assertEquals(1, repo.listContributions(fund.feeTypeId(), null).size());
+        staff.save(action, Map.of("fundId", "1", "active", "false"));
+        assertTrue(repo.listFeeTypes().stream().anyMatch(f -> f.id() == 1 && f.active()));
+        staff.save(action, Map.of("fundId", id, "active", "true"));
+        assertTrue(repo.listContributionFunds().contains(fund));
+        staff.save("/contributions/record", gift);
+        assertEquals(2, repo.listContributions(fund.feeTypeId(), null).size());
+    }
+
+    private void verifyOperations(Browser staff, Browser admin, Browser resident, AppRepository repo,
+                                  ResidentNoticeRepository notices, BankTransactionRepository bank, String charge) throws Exception {
+        admin.save("/fees/create", Map.of("code", "PARK", "name", "Parking QA", "basis", "FIXED",
+                "price", "10", "effectiveFrom", "2025-02-01"));
+        var fee = repo.listFeeTypes().stream().filter(f -> f.code().equals("PARK")).findFirst().orElseThrow();
+        String id = String.valueOf(fee.id());
+        staff.save("/fees/rate", Map.of("feeId", id, "price", "20", "effectiveFrom", "2025-03-01"));
+        admin.save("/fees/active", Map.of("feeId", id));
+        assertTrue(repo.listFeeTypes().stream().anyMatch(f -> f.id() == fee.id() && !f.active() && f.unitPrice().intValueExact() == 20));
+        staff.save("/utilities/save", Map.of("period", "2025-02", "apartmentId", "1", "amount", "150",
+                "type", "WATER", "provider", "Test utility"));
+        var bill = repo.listUtilityBills().getFirst();
+        assertEquals(150, bill.amount().intValueExact());
+        staff.save("/utilities/delete", Map.of("billId", Long.toString(bill.id())));
+        assertTrue(repo.listUtilityBills().isEmpty());
+        staff.save("/expenses/save", Map.of("date", "2025-02-03", "category", "Cleaning", "description", "QA hallway", "amount", "350"));
+        assertTrue(staff.get("/expenses").contains("QA hallway"));
+        String edit = "/expenses?edit=1";
+        String initialVersion = field(staff.get(edit), "version");
+        var form = new java.util.HashMap<>(Map.of("expense", "1", "version", initialVersion, "date", "2025-02-03",
+                "category", "Cleaning", "description", "QA hallway", "amount", "400"));
+        staff.save("/expenses/save", form);
+        form.put("version", field(staff.get(edit), "version"));
+        form.put("amount", "350");
+        staff.save("/expenses/save", form);
+        assertNotEquals(initialVersion, field(staff.get(edit), "version"));
+        form.put("version", initialVersion);
+        form.put("amount", "500");
+        staff.save("/expenses/save", form);
+        assertTrue(staff.get("/expenses").contains("Khoản chi đã thay đổi"));
+        String oneDay = staff.get("/expenses?from=2025-02-03&to=2025-02-03");
+        assertTrue(oneDay.contains("QA hallway") && oneDay.contains("350 ₫"));
+        assertTrue(oneDay.contains("Tổng chi"));
+        assertFalse(staff.get("/expenses?from=2025-02-04").contains("QA hallway"));
+        assertFalse(staff.get("/expenses?to=2025-02-02").contains("QA hallway"));
+        String changes = staff.get("/expenses?history=1");
+        assertTrue(changes.contains("400 ₫") && changes.contains("350 ₫"));
+        assertFalse(changes.contains("500 ₫"));
+        staff.save("/notices/schedule", Map.of("days", "14", "enabled", "on"));
+        assertTrue(notices.schedule().enabled());
+        assertEquals(14, notices.schedule().intervalDays());
+        staff.save("/notices/schedule", Map.of("days", "7"));
+        assertFalse(notices.schedule().enabled());
+        staff.save("/bank/import", Map.of("csv", "reference,date,amount,payer,description\nMANUAL-1,2025-01-04,25,QA,Manual"));
+        long tx = bank.list().stream().filter(t -> t.pending()).findFirst().orElseThrow().id();
+        staff.save("/bank/match", Map.of("transaction", String.valueOf(tx), "charge", charge + ":100"));
+        assertTrue(bank.list().stream().anyMatch(t -> t.id() == tx && t.paymentId() != null));
+        for (String choice : java.util.List.of("reject", "confirm")) {
+            resident.save("/transfers/submit", Map.of("chargeId", charge, "amount", "15", "payerName", "QA",
+                    "transferredOn", "2025-01-05", "reference", "QA-" + choice));
+            String submission = field(staff.get("/transfers"), "submissionId");
+            assertEquals(403, resident.post("/transfers/" + choice, Map.of("submissionId", submission)));
+            staff.save("/transfers/" + choice, Map.of("submissionId", submission, "reason", "QA incorrect detail"));
+            if (choice.equals("reject")) assertTrue(resident.get("/transfers").contains("QA incorrect detail"));
+            else assertEquals(1, repo.listPayments("QA-confirm").size());
+        }
+    }
+
+    @Test
+    void approvedAutomaticInterestIsPostedOnceAtIssueExceptWaivedDebt() throws Exception {
+        String url = System.getenv("BLUEMOON_IT_AUTOLATE_DB_URL");
+        assumeTrue(url != null && url.endsWith("/autolate_qa"));
+        var db = new Database(url, System.getenv("BLUEMOON_IT_DB_USER"), System.getenv("BLUEMOON_IT_DB_PASSWORD"));
+        new DatabaseBootstrap(db).initialize();
+        var repo = new AppRepository(db);
+        String hash = BCrypt.hashpw(PASSWORD, BCrypt.gensalt(4));
+        repo.createUser("admin", hash, "QA Admin", Role.ADMIN, null, "admin@example.test", null);
+        repo.createUser("staff", hash, "QA Staff", Role.ACCOUNTANT, null, "staff@example.test", null);
+        try (var conn = db.openConnection(); var sql = conn.createStatement()) {
+            sql.executeUpdate("INSERT INTO apartments(code,household_code,area_m2,household_name,contact_phone,move_in_date) VALUES "
+                    + "('A1','H1',50,'QA','0900000000','2020-01-01'),('A2','H2',50,'QB','0900000001','2020-01-01')");
+        }
+        var today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        var month = java.time.YearMonth.from(today);
+        var old = month.minusMonths(1);
+        try (var app = new WebApp(db, 0, true)) {
+            int port = app.start();
+            var admin = new Browser(port, "admin");
+            var staff = new Browser(port, "staff");
+            admin.save("/fees/create", Map.of("code", "SERVICE", "name", "Phí dịch vụ", "basis", "PER_M2",
+                    "price", "20000", "effectiveFrom", "2020-01-01"));
+            staff.save("/billing/issue", Map.of("period", old.toString(), "issueDate", old.atDay(1).toString(),
+                    "dueDate", today.minusDays(12).toString()));
+            var policy = Map.of("fee", "1", "start", today.minusDays(30).toString(), "rate", "3.65", "grace", "2",
+                    "reference", "QA policy", "automatic", "on");
+            assertEquals(403, staff.post("/late-fees/enable", policy));
+            admin.save("/late-fees/enable", policy);
+            String preview = staff.get("/late-fees");
+            staff.save("/late-fees/waive", Map.of("source", field(preview, "source"), "token", field(preview, "token"), "reason", "QA waiver"));
+            var issued = repo.issuePeriod(month.getYear(), month.getMonthValue(), today, month.atEndOfMonth(), 2);
+            assertEquals(3, issued.chargeCount());
+            assertEquals(2001000, issued.totalAmount().intValueExact());
+            assertEquals(3, repo.listCharges(issued.id(), "").size());
+            String history = staff.get("/late-fees");
+            assertTrue(history.contains("QA waiver"));
+            assertTrue(history.contains("Tự ghi khi phát hành BM"));
+            assertFalse(staff.get("/fees").contains("BM_LATE_SERVICE_"), "Generated interest is not a recurring fee");
+            assertTrue(admin.get("/late-fees").contains("name=\"automatic\""));
+            var future = month.plusMonths(1);
+            assertEquals(2, repo.issuePeriod(future.getYear(), future.getMonthValue(), future.atDay(1), future.atEndOfMonth(), 2).chargeCount());
+        }
+    }
+
+    @Test
+    void octoberAndNovemberAcceptanceScenarios() throws Exception {
+        String url = System.getenv("BLUEMOON_IT_SCENARIO_DB_URL");
+        assumeTrue(url != null && url.endsWith("/scenario_qa"));
+        var db = new Database(url, System.getenv("BLUEMOON_IT_DB_USER"), System.getenv("BLUEMOON_IT_DB_PASSWORD"));
+        new DatabaseBootstrap(db).initialize();
+        var repo = new AppRepository(db);
+        repo.createUser("staff", BCrypt.hashpw(PASSWORD, BCrypt.gensalt(4)), "QA Staff", Role.ACCOUNTANT, null, "staff@example.test", null);
+        try (var conn = db.openConnection(); var sql = conn.prepareStatement("""
+                INSERT INTO apartments(code,household_code,area_m2,household_name,contact_phone,move_in_date)
+                VALUES (?,?,?,'QA','0900000000','2020-01-01')
+                """)) {
+            int index = 101;
+            for (String area : java.util.List.of("48", "52.50", "65", "70", "78.50", "86.25", "92", "105.50")) {
+                sql.setString(1, "A" + index);
+                sql.setString(2, "HK-000" + index++);
+                sql.setBigDecimal(3, new java.math.BigDecimal(area));
+                sql.executeUpdate();
+            }
+        }
+        try (var app = new WebApp(db, 0, true)) {
+            var staff = new Browser(app.start(), "staff");
+            for (String code : java.util.List.of("SERVICE", "MANAGEMENT")) {
+                staff.save("/fees/create", Map.of("code", code, "name", code, "basis", "PER_M2",
+                        "price", code.equals("SERVICE") ? "10000" : "7000", "effectiveFrom", "2026-01-01"));
+            }
+            var issue = Map.of("period", "2026-10", "issueDate", "2026-10-01", "dueDate", "2026-11-15");
+            staff.save("/billing/issue", issue);
+            staff.save("/billing/issue", issue);
+            assertTrue(staff.get("/billing").contains("Kỳ thu tháng 10/2026 đã được phát hành."));
+            assertEquals(1, repo.listBillingPeriods().size());
+            var october = repo.listBillingPeriods().getFirst();
+            assertEquals(16, october.chargeCount());
+            assertEquals(10161750, october.totalAmount().intValueExact());
+            var first = repo.listCharges(october.id(), "A101");
+            assertTrue(first.stream().anyMatch(c -> c.amount().intValueExact() == 336000));
+            long a = first.stream().filter(c -> c.feeName().equals("SERVICE")).findFirst().orElseThrow().id();
+            long b = repo.listCharges(october.id(), "A102").stream().filter(c -> c.feeName().equals("SERVICE")).findFirst().orElseThrow().id();
+            collect(staff, a, "480000", "100000", "CASH");
+            assertTrue(repo.listCharges(october.id(), "A101").stream().anyMatch(c -> c.id() == a && c.balance().intValueExact() == 380000));
+            collect(staff, a, "380000", "380000", "BANK_TRANSFER");
+            collect(staff, b, "525000", "600000", "CASH");
+            var debts = repo.listHouseholdDebts(october.id());
+            assertEquals(9156750, debts.stream().mapToInt(d -> d.balance().intValueExact()).sum());
+            assertTrue(debts.stream().anyMatch(d -> d.apartmentCode().equals("A102") && d.creditBalance().intValueExact() == 75000));
+            staff.save("/billing/issue", Map.of("period", "2026-11", "issueDate", "2026-11-01", "dueDate", "2026-12-15"));
+            var november = repo.listBillingPeriods().getFirst();
+            assertEquals(11, november.month());
+            assertTrue(repo.listHouseholdDebts(november.id()).stream().anyMatch(d -> d.apartmentCode().equals("A102")
+                    && d.balance().intValueExact() == 817500 && d.creditBalance().signum() == 0));
+            assertEquals(9156750, repo.listHouseholdDebts(october.id()).stream().mapToInt(d -> d.balance().intValueExact()).sum());
+            var request = HttpRequest.newBuilder(staff.origin.resolve("/reports?month=2026-10&format=xlsx")).GET().build();
+            var response = staff.client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            try (var input = response.body(); var workbook = org.apache.poi.ss.usermodel.WorkbookFactory.create(input)) {
+                var sheet = workbook.getSheet("Công nợ theo căn");
+                assertNotNull(sheet);
+                assertEquals(8, sheet.getLastRowNum());
+                assertEquals("A101", sheet.getRow(1).getCell(0).getStringCellValue());
+                assertEquals(336000, sheet.getRow(1).getCell(3).getNumericCellValue());
+                assertEquals(367500, sheet.getRow(2).getCell(3).getNumericCellValue());
+                double outstanding = 0;
+                for (int i = 1; i <= 8; i++) outstanding += sheet.getRow(i).getCell(3).getNumericCellValue();
+                assertEquals(9156750, outstanding);
+            }
+            repo.createUser("admin", BCrypt.hashpw(PASSWORD, BCrypt.gensalt(4)), "QA Admin", Role.ADMIN, null, "admin@example.test", null);
+            verifyNewHousehold(new Browser(staff.origin.getPort(), "admin"), staff, repo);
+        }
+    }
+
+    private static void verifyNewHousehold(Browser admin, Browser staff, AppRepository repo) throws Exception {
+        var home = Map.of("code", "P0508", "householdCode", "HK-P0508", "areaM2", "80,25", "householdName", "QA",
+                "contactPhone", "0900000000", "moveInDate", "2020-01-01", "occupancyStatus", "OCCUPIED", "active", "on");
+        assertEquals(403, staff.post("/apartments/save", home));
+        admin.save("/apartments/save", home);
+        var apartment = repo.listApartments().stream().filter(a -> a.code().equals("P0508")).findFirst().orElseThrow();
+        assertEquals(5, apartment.floor());
+        var person = new java.util.HashMap<>(Map.of("apartmentId", apartment.id().toString(), "fullName", "Chủ hộ QA",
+                "dateOfBirth", "1980-01-01", "gender", "FEMALE", "nationalId", "100000021",
+                "relationship", "HEAD", "moveInDate", "2020-01-01"));
+        admin.save("/residents/save", person);
+        person.put("fullName", "Con QA");
+        person.put("nationalId", "100000022");
+        person.put("dateOfBirth", "2005-01-01");
+        person.put("relationship", "CHILD");
+        admin.save("/residents/save", person);
+        person.put("nationalId", "100000023");
+        person.put("relationship", "HEAD");
+        admin.save("/residents/save", person);
+        assertTrue(admin.get("/residents").contains("Hộ đã có chủ hộ"));
+        var members = repo.listResidents(apartment.id());
+        assertEquals(2, members.size());
+        assertEquals(1, members.stream().filter(r -> r.relationship() == com.bluemoon.model.Domain.HouseholdRelationship.HEAD).count());
+        var next = Map.of("period", "2027-01", "issueDate", "2027-01-01", "dueDate", "2027-01-31");
+        assertEquals(403, admin.post("/billing/issue", next));
+        staff.save("/billing/issue", next);
+        var charges = repo.listCharges(repo.listBillingPeriods().getFirst().id(), "P0508");
+        assertEquals(java.util.List.of(561750, 802500), charges.stream().map(c -> c.amount().intValueExact()).sorted().toList());
+    }
+
+    private static void collect(Browser staff, long id, String balance, String amount, String method) throws Exception {
+        staff.save("/payments/record", Map.of("chargeId", String.valueOf(id), "expectedBalance", balance, "credit", "on",
+                "amount", amount, "paidOn", "2026-10-14", "method", method, "reference", "QA-" + amount, "payerName", "QA"));
     }
 
     private static String field(String page, String name) {

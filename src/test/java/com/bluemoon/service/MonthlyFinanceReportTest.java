@@ -54,8 +54,8 @@ class MonthlyFinanceReportTest {
                 contribution(LocalDate.of(2026, 10, 20), 50_000),
                 contribution(LocalDate.of(2026, 11, 2), 80_000));
         List<Expense> expenses = List.of(
-                new Expense(1, LocalDate.of(2026, 10, 31), "Điện", "Hành lang", vnd(20_000), "Kế toán"),
-                new Expense(2, LocalDate.of(2026, 11, 1), "Nước", "Sân", vnd(99_000), "Kế toán"));
+                new Expense(1, LocalDate.of(2026, 10, 31), "Điện", "Hành lang", vnd(20_000), "Kế toán", 0),
+                new Expense(2, LocalDate.of(2026, 11, 1), "Nước", "Sân", vnd(99_000), "Kế toán", 0));
 
         MonthlyFinanceReport report = MonthlyFinanceReportService.summarize(
                 october, charges, payments, contributions, expenses);

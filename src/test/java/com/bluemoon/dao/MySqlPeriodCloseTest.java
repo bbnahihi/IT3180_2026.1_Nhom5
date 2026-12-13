@@ -39,7 +39,11 @@ class MySqlPeriodCloseTest {
             var period = billing.issue(accountant, 2026, 1, date, date.plusDays(15));
             long charge = repo.listCharges(period.id(), "").getFirst().id();
             expenses.recordExpense(date, "QA", "Original", amount, 1);
+            sql.executeUpdate("ALTER TABLE expenses DROP COLUMN revision");
+            new DatabaseBootstrap(db).initialize();
             var original = expenses.listExpenses().getFirst();
+            assertEquals(0, original.revision());
+            assertEquals(amount, original.amount());
             repo.recordPayment(charge, amount, "QA", date, PaymentMethod.CASH, "QA-FIRST", null, 1, null);
             long payment = repo.listPayments("QA-FIRST").getFirst().id();
             assertThrows(SecurityException.class, () -> billing.changeLock(admin, period, true, false, "Wrong role"));
@@ -53,13 +57,13 @@ class MySqlPeriodCloseTest {
                     null, null, "QA correction", java.util.UUID.randomUUID().toString());
             assertThrows(IllegalStateException.class, () -> repo.correctPayment(payment, request, 1, date.plusMonths(1)));
             assertThrows(IllegalStateException.class, () -> expenses.recordExpense(date, "QA", "New", amount, 1));
-            assertThrows(IllegalStateException.class, () -> expenses.updateExpense(original, date.plusMonths(1), "QA", "Moved", amount));
+            assertThrows(IllegalStateException.class, () -> expenses.updateExpense(original, date.plusMonths(1), "QA", "Moved", amount, accountant.id()));
             assertThrows(IllegalStateException.class, () -> repo.addFeeRate(1, amount, date, 1));
             assertThrows(IllegalStateException.class, () -> repo.recordPayment(charge, amount, "QA", date.plusMonths(1), PaymentMethod.CASH, "QA-LOCK", null, 1, null));
             assertEquals(1, expenses.listExpenses().size());
             billing.changeLock(admin, period, false, false, "Correction");
             assertEquals(2, billing.history(admin, period.id()).size());
-            expenses.updateExpense(original, date, "QA", "Corrected", amount);
+            expenses.updateExpense(original, date, "QA", "Corrected", amount, accountant.id());
             for (int m = 2; m <= 12; m++) {
                 billing.issue(accountant, 2026, m, date.withMonth(m), date.withMonth(m).plusDays(15));
             }

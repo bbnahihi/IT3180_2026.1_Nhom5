@@ -27,6 +27,7 @@ class ExpenseServiceTest {
     void otherRolesCannotRecordOrReviewExpenses(Role role) {
         var user = new AppUser(1, "user", "User", role);
         assertThrows(SecurityException.class, () -> service.list(user));
+        assertThrows(SecurityException.class, () -> service.history(user, 1));
         assertThrows(SecurityException.class, () -> service.record(user, today, "Điện", "Hành lang", BigDecimal.ONE));
     }
 
@@ -34,7 +35,7 @@ class ExpenseServiceTest {
     @EnumSource(value = Role.class, names = {"ADMIN", "RESIDENT"})
     void onlyAccountantsCanCorrectAnExpense(Role role) {
         var user = new AppUser(1, "user", "User", role);
-        var original = new com.bluemoon.model.Expense(1, today, "Điện", "Hành lang", BigDecimal.ONE, "QA");
+        var original = new com.bluemoon.model.Expense(1, today, "Điện", "Hành lang", BigDecimal.ONE, "QA", 0);
         assertThrows(SecurityException.class, () -> service.update(user, original, today,
                 "Điện", "Chiếu sáng hành lang", BigDecimal.TEN));
         assertThrows(SQLException.class, () -> service.update(accountant, original, today,
@@ -44,6 +45,7 @@ class ExpenseServiceTest {
     @Test
     void signedOutUsersCannotRecordOrReviewExpenses() {
         assertThrows(SecurityException.class, () -> service.list(null));
+        assertThrows(SecurityException.class, () -> service.history(null, 1));
         assertThrows(SecurityException.class, () -> service.record(null, today, "Điện", "Hành lang", BigDecimal.ONE));
     }
 

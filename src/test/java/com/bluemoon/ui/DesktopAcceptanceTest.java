@@ -2,7 +2,13 @@ package com.bluemoon.ui;
 
 import com.bluemoon.config.Database;
 import com.bluemoon.dao.AppRepository;
-import com.bluemoon.model.Domain.Role;
+import com.bluemoon.dao.ExpenseRepository;
+import com.bluemoon.model.Domain.*;
+import com.bluemoon.service.*;
+import javafx.scene.Scene;
+import javafx.stage.Window;
+import java.time.LocalDate;
+import java.time.YearMonth;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -31,6 +37,125 @@ import static org.junit.jupiter.api.Assertions.*;
 class DesktopAcceptanceTest {
     private Stage stage;
     private final Path output = Path.of("target", "ui-review");
+
+    private AppServices isolatedServices() {
+        assertEquals(System.getenv("BLUEMOON_IT_DB_URL"), System.getenv("BLUEMOON_DB_URL"));
+        assertTrue(System.getenv("BLUEMOON_DB_URL").startsWith("jdbc:mysql://127.0.0.1:"));
+        var db = new Database();
+        var repo = new AppRepository(db);
+        return new AppServices(db, null, null, new ApartmentService(repo), new ResidentService(repo), null,
+                new BillingService(repo), new CollectionService(repo), null, null, null, null,
+                new ResidentRequestService(repo), null, null, new MonthlyFinanceReportService(repo, new ExpenseRepository(db)),
+                null, null, null);
+    }
+
+    private void showView(Callable<Parent> view) throws Exception {
+        try { Platform.startup(() -> {}); } catch (IllegalStateException running) { /* shared JavaFX toolkit */ }
+        fx(() -> {
+            Platform.setImplicitExit(false);
+            stage = new Stage(StageStyle.UNDECORATED);
+            stage.setX(-2500);
+            stage.setScene(new Scene(view.call(), 1200, 710));
+            AppTheme.applyStylesheets(stage.getScene());
+            stage.show();
+            return null;
+        });
+    }
+
+    private DialogPane dialog() {
+        return Window.getWindows().stream().filter(w -> w instanceof Stage s && s.getOwner() == stage)
+                .map(w -> w.getScene().getRoot()).filter(DialogPane.class::isInstance).map(DialogPane.class::cast)
+                .findFirst().orElse(null);
+    }
+
+    @Test
+    void departedDetailsShowSelectedPersonAndDepartureDate() throws Exception {
+        var services = isolatedServices();
+        var admin = new AppUser(1, "qa", "QA", Role.ADMIN);
+        var home = services.apartments().list(admin).getFirst();
+        var departed = new Resident(99999L, home.id(), "QA chuyển đi", LocalDate.of(1995, 1, 1), Gender.FEMALE,
+                null, HouseholdRelationship.OTHER, LocalDate.of(2020, 1, 1), LocalDate.of(2022, 3, 14));
+        showView(() -> new ResidentView(services, admin));
+        try {
+            waitFor(() -> !((TableView<?>) root().lookup(".table-view")).getItems().isEmpty());
+            fx(() -> {
+                @SuppressWarnings("unchecked") var table = (TableView<ResidentDirectoryEntry>) root().lookup(".table-view");
+                table.getItems().setAll(new ResidentDirectoryEntry(home, departed, null));
+                table.refresh();
+                table.layout();
+                return null;
+            });
+            waitFor(() -> root().lookupAll(".button").stream().anyMatch(b -> b instanceof Button button && "Chi tiết".equals(button.getText())));
+            fx(() -> {
+                var details = root().lookupAll(".button").stream().filter(b -> b instanceof Button button && "Chi tiết".equals(button.getText()))
+                        .map(Button.class::cast).findFirst().orElseThrow();
+                Platform.runLater(details::fire);
+                return null;
+            });
+            waitFor(() -> dialog() != null);
+            fx(() -> {
+                String header = dialog().getHeaderText();
+                assertTrue(header.contains("QA chuyển đi") && header.contains("14/03/2022"));
+                assertTrue(dialog().getContentText().contains("01/01/2020"));
+                return null;
+            });
+        } finally { fx(() -> { stage.close(); return null; }); }
+    }
+
+    @Test
+    void requestEditorExplainsPersonalScope() throws Exception {
+        var services = isolatedServices();
+        var home = services.apartments().list(new AppUser(1, "qa", "QA", Role.ADMIN)).getFirst();
+        var resident = new AppUser(99999, "member", "QA member", Role.RESIDENT, home.id());
+        showView(() -> new ResidentRequestView(services, resident, true));
+        try {
+            waitFor(() -> dialog() != null);
+            fx(() -> {
+                assertTrue(dialog().getHeaderText().contains("tài khoản của bạn"));
+                assertTrue(dialog().getHeaderText().contains("Ban quản trị"));
+                return null;
+            });
+        } finally { fx(() -> { stage.close(); return null; }); }
+    }
+
+    @Test
+    void monthlyReportOpensOlderMonthAndMatchesSharedTotals() throws Exception {
+        var reports = isolatedServices().reports();
+        var user = new AppUser(1, "qa", "QA", Role.ACCOUNTANT);
+        var older = YearMonth.of(2020, 2);
+        var billed = YearMonth.of(2026, 11);
+        var totals = reports.report(user, billed);
+        assertTrue(totals.cashReceived().signum() > 0 && totals.outstanding().signum() > 0);
+        showView(() -> new MonthlyReportView(reports, user));
+        try {
+            waitFor(() -> hasMessage("Tỷ lệ thu hồi kỳ"));
+            var field = fx(() -> root().lookupAll(".text-field").stream().filter(n -> "Tháng báo cáo".equals(n.getAccessibleText()))
+                    .map(TextField.class::cast).findFirst().orElseThrow());
+            fx(() -> {
+                field.setText("2020-13");
+                field.fireEvent(new javafx.event.ActionEvent());
+                assertTrue(hasMessage("YYYY-MM"));
+                assertTrue(root().lookupAll(".button").stream().filter(b -> b instanceof Button btn && btn.getText().startsWith("Xuất"))
+                        .allMatch(Node::isDisabled));
+                field.setText(older.toString());
+                field.fireEvent(new javafx.event.ActionEvent());
+                return null;
+            });
+            waitFor(() -> hasMessage("Tỷ lệ thu hồi kỳ 02/2020"));
+            fx(() -> {
+                field.setText(billed.toString());
+                field.fireEvent(new javafx.event.ActionEvent());
+                return null;
+            });
+            waitFor(() -> hasMessage("Tỷ lệ thu hồi kỳ 11/2026"));
+            fx(() -> {
+                assertTrue(hasMessage(Ui.money(totals.cashReceived())));
+                assertTrue(hasMessage(Ui.money(totals.expenses())));
+                assertTrue(hasMessage(Ui.money(totals.outstanding())));
+                return null;
+            });
+        } finally { fx(() -> { stage.close(); return null; }); }
+    }
 
     @Test
     void roleNavigationAtSupportedSizes() throws Exception {
@@ -104,6 +229,9 @@ class DesktopAcceptanceTest {
                 assertEquals(role != Role.RESIDENT, titles.contains("Lãi chậm nộp"));
                 assertEquals(role == Role.ADMIN, titles.contains("Thẻ & nhà thầu"));
                 assertEquals(role == Role.ACCOUNTANT, titles.contains("Nhà thầu"));
+                assertAll(() -> assertTrue(titles.contains("Đóng góp"), role + " contributions"),
+                        () -> assertEquals(role != Role.RESIDENT, titles.contains("Căn hộ"), role + " apartments"),
+                        () -> assertEquals(role != Role.RESIDENT, titles.contains("Biến động cư trú"), role + " changes"));
                 for (int width : List.of(1080, 1280, 1366)) {
                     resize(width, width == 1080 ? 700 : width == 1280 ? 820 : 768);
                     for (boolean night : List.of(false, true)) {
@@ -131,11 +259,42 @@ class DesktopAcceptanceTest {
                                 assertTrue(primary.size() <= 1, name + " " + primary);
                                 assertTrue(root().lookupAll(".label").stream().noneMatch(n -> n instanceof Label l
                                         && l.getText() != null && l.getText().startsWith("Không tải được")), name);
+                                if (role == Role.RESIDENT && button.getText().equals("Tài khoản hộ")) {
+                                    assertTrue(root().lookupAll(".label").stream().anyMatch(n -> n instanceof Label l
+                                            && l.getText() != null && l.getText().contains("Cấp lại mật khẩu")));
+                                }
+                                if (role == Role.RESIDENT && button.getText().equals("Đóng góp")) {
+                                    var rows = ((TableView<?>) root().lookup(".table-view")).getItems();
+                                    assertFalse(rows.isEmpty());
+                                    assertTrue(rows.stream().allMatch(item -> ((com.bluemoon.model.Domain.ContributionRecord) item)
+                                            .apartmentCode().equals("A101")));
+                                    assertTrue(hasMessage("Tổng đóng góp của hộ: " + Ui.money(java.math.BigDecimal.valueOf(50000))));
+                                    var received = root().lookupAll(".table-cell").stream()
+                                            .filter(n -> n instanceof TableCell<?, ?> cell && !cell.isEmpty()
+                                                    && "Ngày nhận".equals(cell.getTableColumn().getText()))
+                                            .map(Labeled.class::cast).findFirst().orElseThrow();
+                                    assertFalse(received.isTextTruncated(), name + " clipped contribution date");
+                                    assertTrue(root().lookupAll(".button").stream().anyMatch(n -> n instanceof Button b
+                                            && "Xuất CSV".equals(b.getText()) && !b.isDisabled()));
+                                    assertNull(root().lookup(".combo-box"));
+                                    assertNull(root().lookup(".bm-primary"));
+                                }
+                                if (button.getText().equals("Lãi chậm nộp")) {
+                                    var formula = root().lookupAll(".label").stream().filter(Label.class::isInstance)
+                                            .map(Label.class::cast).filter(l -> l.getText() != null && l.getText().startsWith("Lãi đơn"))
+                                            .findFirst().orElseThrow();
+                                    assertFalse(formula.isTextTruncated(), name + " clipped interest formula");
+                                }
+                                if (button.getText().equals("Biến động cư trú")) {
+                                    assertEquals(role == Role.ADMIN, root().lookupAll(".button").stream()
+                                            .anyMatch(n -> n instanceof Button b && "Ghi nhận biến động".equals(b.getText())));
+                                }
                                 if (button.getText().equals("Căn hộ")) {
                                     var edit = root().lookupAll(".button").stream().filter(n -> n instanceof Button b
-                                            && b.getText().equals("Sửa")).findFirst().orElseThrow();
-                                    assertTrue(edit.localToScene(edit.getBoundsInLocal()).getMaxX() <= width - 32,
-                                            name + " hidden apartment edit button");
+                                            && "Sửa".equals(b.getText())).findFirst();
+                                    assertEquals(role == Role.ADMIN, edit.isPresent());
+                                    edit.ifPresent(b -> assertTrue(b.localToScene(b.getBoundsInLocal()).getMaxX() <= width - 32,
+                                            name + " hidden apartment edit button"));
                                     var floor = assertInstanceOf(ComboBox.class, root().lookup(".combo-box"));
                                     var table = (TableView<?>) root().lookup(".table-view");
                                     var areas = table.lookupAll(".table-cell").stream().filter(TableCell.class::isInstance)
@@ -149,6 +308,14 @@ class DesktopAcceptanceTest {
                                     assertTrue(table.getItems().size() < count);
                                     assertTrue(table.getItems().stream().allMatch(item ->
                                             ((com.bluemoon.model.Domain.Apartment) item).floor() == 1));
+                                    var map = root().lookupAll(".button").stream().filter(Button.class::isInstance)
+                                            .map(Button.class::cast).filter(b -> "Sơ đồ theo tầng".equals(b.getText())).findFirst().orElseThrow();
+                                    map.fire();
+                                    var units = root().lookupAll(".floor-unit");
+                                    assertEquals(table.getItems().size(), units.size());
+                                    assertTrue(units.stream().anyMatch(n -> n instanceof Labeled l && l.getText().startsWith("A101")));
+                                    assertTrue(units.stream().allMatch(n -> (n instanceof Button) == (role == Role.ADMIN)));
+                                    map.fire();
                                     floor.getSelectionModel().selectFirst();
                                     assertEquals(count, table.getItems().size());
                                 }
@@ -171,7 +338,7 @@ class DesktopAcceptanceTest {
                             });
                             if (buttons.indexOf(button) == 0 || List.of("Kỳ thu", "Nhân khẩu", "Phí & công nợ", "Công nợ theo hộ",
                                     "Bảng kê phải thu", "Căn hộ", "Thông báo thu phí", "Tài khoản hộ", "Cộng đồng",
-                                    "Thẻ & nhà thầu", "Nhà thầu", "Lãi chậm nộp").contains(button.getText())) capture(name);
+                                    "Thẻ & nhà thầu", "Nhà thầu", "Lãi chậm nộp", "Đóng góp", "Sổ chi phí").contains(button.getText())) capture(name);
                         }
                     }
                 }
