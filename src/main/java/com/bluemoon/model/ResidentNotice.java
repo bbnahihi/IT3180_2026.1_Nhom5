@@ -12,6 +12,9 @@ import java.util.Locale;
 public record ResidentNotice(long periodId, String period, String apartmentCode, Kind kind, BigDecimal amount,
                              LocalDate dueOn, Instant sentAt, String sender, Long paymentId, String body) {
     private static final Locale VI = Locale.forLanguageTag("vi-VN");
+    public static final String TRANSFER_GUIDANCE =
+            "Chuyển riêng từng khoản còn nợ. Nội dung chuyển khoản chỉ ghi mã BM của khoản đó. "
+            + "Nếu đã chuyển gộp, gửi mã giao dịch cho kế toán để đối soát thủ công.";
 
     public record Emergency(long id, String message, String sender, Instant sentAt) {}
 
@@ -43,7 +46,8 @@ public record ResidentNotice(long periodId, String period, String apartmentCode,
                 Tổng tiền lúc phát hành %s VND
                 Hạn nộp %s
                 Mở Phí & công nợ trong BlueMoon để xem số dư hiện tại.
-                """.formatted(code, period, lines == null ? "Thông báo cũ chưa lưu chi tiết từng khoản." : lines,
+                """.formatted(code, period, lines == null ? "Thông báo cũ chưa lưu chi tiết từng khoản."
+                        : lines + "\n" + TRANSFER_GUIDANCE,
                 NumberFormat.getIntegerInstance(VI).format(total), due.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
     }
 

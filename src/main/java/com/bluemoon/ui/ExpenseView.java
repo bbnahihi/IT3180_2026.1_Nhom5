@@ -20,6 +20,10 @@ import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.stream.Collectors;
 
 final class ExpenseView extends VBox {
     private final ExpenseService service;
@@ -40,6 +44,9 @@ final class ExpenseView extends VBox {
         Button edit = Ui.button("Sửa khoản chi", false);
         edit.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
         edit.setOnAction(event -> showExpenseForm(table.getSelectionModel().getSelectedItem()));
+        Button history = Ui.button("Lịch sử sửa", false);
+        history.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
+        history.setOnAction(event -> showHistory(table.getSelectionModel().getSelectedItem()));
         Button refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> load());
         fromDate.setPromptText("Từ ngày");
@@ -51,7 +58,7 @@ final class ExpenseView extends VBox {
         table.setPlaceholder(Ui.empty(tableStatus));
         total.getStyleClass().add("bm-card");
         total.setPadding(new Insets(14, 16, 14, 16));
-        var toolbar = Ui.toolbar(fromDate, toDate, refresh, edit, record);
+        var toolbar = Ui.toolbar(fromDate, toDate, refresh, history, edit, record);
         toolbar.disableProperty().bind(loading);
         getChildren().addAll(total, Ui.tableCard(table, toolbar));
         configureTable();
@@ -76,20 +83,47 @@ final class ExpenseView extends VBox {
         table.getItems().clear();
         total.setText("Tổng chi: —");
         tableStatus.setText("Đang tải sổ chi…");
-        // shortcut: the ledger is filtered in memory; move the range into SQL if it grows large.
-        Ui.runInBackground(() -> service.list(user).stream()
-                .filter(row -> from == null || !row.date().isBefore(from))
-                .filter(row -> to == null || !row.date().isAfter(to))
-                .toList(), rows -> {
+        Ui.runInBackground(() -> service.list(user, from, to), rows -> {
             tableStatus.setText("Chưa có khoản chi phù hợp.");
             table.getItems().setAll(rows);
             BigDecimal spent = rows.stream().map(Expense::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
             total.setText("Tổng chi: " + Ui.money(spent));
             loading.set(false);
         }, failure -> {
-            tableStatus.setText("Không tải được sổ chi. Bấm Làm mới để thử lại.");
+            tableStatus.setText(failure instanceof IllegalArgumentException ? failure.getMessage()
+                    : "Không tải được sổ chi. Bấm Làm mới để thử lại.");
             loading.set(false);
         });
+    }
+
+    private void showHistory(Expense expense) {
+        var dialog = new Dialog<ButtonType>();
+        dialog.initOwner(getScene().getWindow());
+        dialog.setTitle("Lịch sử sửa khoản chi #" + expense.id());
+        dialog.setHeaderText(expense.category() + " · " + Ui.date(expense.date()));
+        var content = new TextArea("Đang tải lịch sử…");
+        content.setAccessibleHelp(dialog.getTitle());
+        content.setEditable(false);
+        content.setWrapText(true);
+        content.setPrefColumnCount(56);
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        Ui.runInBackground(() -> service.history(user, expense.id()),
+                changes -> content.setText(historyText(changes)),
+                failure -> content.setText("Không tải được lịch sử. Hãy đóng và mở lại để thử lại."));
+        dialog.showAndWait();
+    }
+
+    static String historyText(List<Expense.Change> changes) {
+        if (changes.isEmpty()) return "Chưa có lần chỉnh sửa nào.";
+        var time = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
+        return changes.stream().map(change -> time.format(change.editedAt()) + " · Người sửa: " + change.editor()
+                + "\nTrước khi sửa: " + snapshot(change.before()) + "\nSau khi sửa: " + snapshot(change.after()))
+                .collect(Collectors.joining("\n\n"));
+    }
+
+    private static String snapshot(Expense row) {
+        return Ui.date(row.date()) + " · " + row.category() + " · " + Ui.money(row.amount()) + "\n" + row.description();
     }
 
     private void showExpenseForm(Expense original) {

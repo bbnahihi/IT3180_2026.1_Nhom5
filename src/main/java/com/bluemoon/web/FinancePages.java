@@ -193,7 +193,14 @@ public final class FinancePages {
     }
 
     private String expensePage(WebApp.View v) throws Exception {
-        var all = expenses.list(v.user());
+        Long historyId = v.optionalId("history");
+        if (historyId != null) return expenseHistory(historyId, expenses.history(v.user(), historyId));
+        LocalDate from = v.get("from").isBlank() ? null : date(v.get("from"));
+        LocalDate to = v.get("to").isBlank() ? null : date(v.get("to"));
+        var all = expenses.list(v.user(), from, to);
+        var total = all.stream().map(Expense::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        String filter = getForm("/expenses", "Lọc khoản chi", input("from", "Từ ngày", "date", v.get("from"), false)
+                + input("to", "Đến ngày", "date", v.get("to"), false));
         Long editId = v.optionalId("edit");
         Expense original = editId == null ? null : all.stream().filter(row -> row.id() == editId).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khoản chi cần sửa."));
@@ -204,14 +211,29 @@ public final class FinancePages {
         if (original != null) fields += hidden("expense", original.id()) + hidden("version", expenseVersion(original));
         var rows = all.stream().map(row -> {
             var cells = new ArrayList<>(cells(row.date(), row.category(), row.description(), money(row.amount()), row.recordedBy()));
-            cells.add("<a href=\"/expenses?edit=" + row.id() + "\">Sửa khoản chi #" + row.id() + "</a>");
+            cells.add("<a href=\"/expenses?edit=" + row.id() + "\">Sửa khoản chi #" + row.id() + "</a> · "
+                    + "<a href=\"/expenses?history=" + row.id() + "\">Lịch sử sửa #" + row.id() + "</a>");
             return List.copyOf(cells);
         }).toList();
         return section(original == null ? "Ghi khoản chi" : "Sửa khoản chi #" + original.id(),
                 v.form("/expenses/save", "Lưu khoản chi", fields)
                         + (original == null ? "" : "<p><a href=\"/expenses\">Hủy sửa</a></p>"))
-                + section("Danh sách khoản chi", table("Danh sách khoản chi", List.of("Ngày chi", "Loại chi", "Nội dung", "Số tiền",
+                + section("Danh sách khoản chi", filter + "<p>Tổng chi: <strong>" + money(total) + "</strong></p>"
+                        + table("Danh sách khoản chi", List.of("Ngày chi", "Loại chi", "Nội dung", "Số tiền",
                         "Người ghi", "Thao tác"), rows));
+    }
+
+    static String expenseHistory(long id, List<Expense.Change> history) {
+        String title = "Lịch sử sửa khoản chi #" + id;
+        var rows = history.stream().map(change -> List.of(text(timestamp(change.editedAt())), text(change.editor()),
+                expenseSnapshot(change.before()), expenseSnapshot(change.after()))).toList();
+        return section(title, "<p><a href=\"/expenses\">Quay lại sổ chi phí</a></p>"
+                + (rows.isEmpty() ? "<p>Chưa có lần chỉnh sửa nào.</p>"
+                : table(title, List.of("Thời điểm", "Người sửa", "Trước khi sửa", "Sau khi sửa"), rows)));
+    }
+
+    private static String expenseSnapshot(Expense row) {
+        return lines(row.date() + " · " + row.category() + " · " + money(row.amount()) + "\n" + row.description());
     }
 
     private void saveExpense(WebApp.View v) throws Exception {
@@ -232,7 +254,8 @@ public final class FinancePages {
 
     private static String expenseVersion(Expense row) throws NoSuchAlgorithmException {
         var digest = MessageDigest.getInstance("SHA-256");
-        for (String value : List.of(Long.toString(row.id()), row.date().toString(), row.category(), row.description(),
+        for (String value : List.of(Long.toString(row.id()), Long.toString(row.revision()), row.date().toString(),
+                row.category(), row.description(),
                 row.amount().toPlainString())) {
             digest.update((value.length() + ":" + value).getBytes(StandardCharsets.UTF_8));
         }

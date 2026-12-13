@@ -2,23 +2,37 @@ package com.bluemoon.ui;
 
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.WriterException;
+import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 import javafx.scene.image.WritableImage;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.Optional;
 
-record PaymentQr(String bankBin, String account) {
+public record PaymentQr(String bankBin, String account) {
     private static final BigDecimal MAX_QR_AMOUNT = new BigDecimal("9999999999999");
 
-    PaymentQr {
+    public PaymentQr {
         if (!validRecipient(bankBin, account)) {
             throw new IllegalArgumentException("BIN ngân hàng hoặc số tài khoản nhận không hợp lệ.");
         }
     }
 
-    static Optional<PaymentQr> configured() {
+    public static String bankInformation() {
+        String bank = setting("BLUEMOON_BANK_NAME");
+        String account = setting("BLUEMOON_BANK_ACCOUNT");
+        String holder = setting("BLUEMOON_BANK_HOLDER");
+        return bank.isEmpty() || account.isEmpty() || holder.isEmpty()
+                ? "Thông tin chuyển khoản: Liên hệ Ban quản trị."
+                : "Chuyển khoản: " + bank + " · " + account + " · " + holder;
+    }
+
+    public static Optional<PaymentQr> configured() {
         String bin = setting("BLUEMOON_BANK_BIN");
         String account = setting("BLUEMOON_BANK_ACCOUNT");
         return validRecipient(bin, account) && !setting("BLUEMOON_BANK_NAME").isEmpty()
@@ -26,7 +40,7 @@ record PaymentQr(String bankBin, String account) {
                 ? Optional.of(new PaymentQr(bin, account)) : Optional.empty();
     }
 
-    static String reference(long chargeId) {
+    public static String reference(long chargeId) {
         if (chargeId <= 0) throw new IllegalArgumentException("Mã khoản phải thu không hợp lệ.");
         return "BM" + chargeId;
     }
@@ -36,7 +50,7 @@ record PaymentQr(String bankBin, String account) {
                 && amount.stripTrailingZeros().scale() <= 0;
     }
 
-    WritableImage image(long chargeId, BigDecimal amount) throws WriterException {
+    private BitMatrix matrix(long chargeId, BigDecimal amount) throws WriterException {
         if (!supportsAmount(amount)) throw new IllegalArgumentException("Số tiền không thể dùng với VietQR.");
         String recipient = field("00", bankBin) + field("01", account);
         String merchant = field("00", "A000000727") + field("01", recipient) + field("02", "QRIBFTTA");
@@ -44,7 +58,30 @@ record PaymentQr(String bankBin, String account) {
                 + field("54", amount.setScale(0).toPlainString()) + "5802VN"
                 + field("62", field("08", reference(chargeId))) + "6304";
         String payload = body + "%04X".formatted(checksum(body));
-        var matrix = new QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 240, 240);
+        return new QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 240, 240);
+    }
+
+    public static Optional<byte[]> configuredPng(long chargeId, BigDecimal amount) {
+        var qr = configured();
+        if (qr.isEmpty() || !supportsAmount(amount)) return Optional.empty();
+        try {
+            var matrix = qr.get().matrix(chargeId, amount);
+            var image = new BufferedImage(matrix.getWidth(), matrix.getHeight(), BufferedImage.TYPE_BYTE_BINARY);
+            for (int y = 0; y < matrix.getHeight(); y++) {
+                for (int x = 0; x < matrix.getWidth(); x++) {
+                    image.setRGB(x, y, matrix.get(x, y) ? 0 : 0xFFFFFF);
+                }
+            }
+            var output = new ByteArrayOutputStream();
+            return ImageIO.write(image, "png", output) ? Optional.of(output.toByteArray()) : Optional.empty();
+        } catch (IOException | WriterException failure) {
+            // Keep the manual transfer instructions available even if image generation fails.
+            return Optional.empty();
+        }
+    }
+
+    WritableImage image(long chargeId, BigDecimal amount) throws WriterException {
+        var matrix = matrix(chargeId, amount);
         var image = new WritableImage(matrix.getWidth(), matrix.getHeight());
         var writer = image.getPixelWriter();
         for (int y = 0; y < matrix.getHeight(); y++) {

@@ -18,7 +18,7 @@ import static com.bluemoon.model.Domain.Role.*;
 
 public final class FacilitiesRepository {
     public enum Status {
-        ACTIVE("Đang sử dụng"), LOST("Báo mất"), RETURNED("Đã trả");
+        ACTIVE("Đang sử dụng"), LOCKED("Tạm khóa"), LOST("Báo mất"), RETURNED("Đã trả");
         private final String label;
         Status(String label) { this.label = label; }
         public String label() { return label; }

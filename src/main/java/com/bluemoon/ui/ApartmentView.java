@@ -32,6 +32,8 @@ final class ApartmentView extends VBox {
     private final ComboBox<String> floor = new ComboBox<>();
     private List<Apartment> matches = List.of();
     private final TableView<Apartment> table = Ui.table();
+    private final VBox floors = new VBox(8);
+    private final javafx.scene.control.ScrollPane plan = new javafx.scene.control.ScrollPane(floors);
     private final Label tableStatus = Ui.label("", "muted");
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
 
@@ -52,7 +54,7 @@ final class ApartmentView extends VBox {
             load();
         });
         var toolbar = Ui.toolbar(search, find, refresh);
-        if (user.role() == Role.ADMIN) {
+        if (user.role() != Role.RESIDENT) {
             floor.setAccessibleText("Lọc căn hộ theo tầng");
             floor.getStyleClass().add("bm-input");
             floor.setValue(ALL_FLOORS);
@@ -60,12 +62,26 @@ final class ApartmentView extends VBox {
                 if (!loading.get()) applyFloor();
             });
             toolbar.getChildren().add(1, floor);
+        }
+        if (user.role() == Role.ADMIN) {
             var add = Ui.button("Thêm căn hộ", true);
             add.setOnAction(event -> edit(null));
             toolbar.getChildren().add(add);
         }
+        plan.setVisible(false);
+        plan.managedProperty().bind(plan.visibleProperty());
+        plan.setFitToWidth(true);
+        plan.setPrefViewportHeight(180);
+        plan.setMaxHeight(200);
+        var map = Ui.button("Sơ đồ theo tầng", false);
+        map.setOnAction(event -> {
+            plan.setVisible(!plan.isVisible());
+            map.setText(plan.isVisible() ? "Ẩn sơ đồ" : "Sơ đồ theo tầng");
+            renderFloors();
+        });
+        toolbar.getChildren().add(map);
         toolbar.disableProperty().bind(loading);
-        getChildren().add(Ui.tableCard(table, toolbar));
+        getChildren().add(Ui.tableCard(table, toolbar, plan));
         configureTable();
         load();
     }
@@ -104,6 +120,7 @@ final class ApartmentView extends VBox {
         loading.set(true);
         matches = List.of();
         table.getItems().clear();
+        floors.getChildren().clear();
         tableStatus.setText("Đang tải danh sách căn hộ…");
         Ui.runInBackground(() -> services.apartments().list(user).stream()
                 .filter(apartment -> term.isEmpty() || apartment.code().toLowerCase(Locale.ROOT).contains(term)
@@ -114,7 +131,7 @@ final class ApartmentView extends VBox {
                         || Integer.toString(apartment.floor()).equals(term))
                 .toList(), apartments -> {
             matches = apartments;
-            if (user.role() == Role.ADMIN && (term.isEmpty() || floor.getItems().isEmpty())) {
+            if (user.role() != Role.RESIDENT && (term.isEmpty() || floor.getItems().isEmpty())) {
                 String previous = floor.getValue();
                 floor.getItems().setAll(ALL_FLOORS);
                 apartments.stream().mapToInt(Apartment::floor).distinct().sorted()
@@ -139,6 +156,27 @@ final class ApartmentView extends VBox {
         table.getItems().setAll(selected == null || ALL_FLOORS.equals(selected) ? matches
                 : matches.stream().filter(a -> selected.equals(floorLabel(a.floor()))).toList());
         table.sort();
+        renderFloors();
+    }
+
+    private void renderFloors() {
+        floors.getChildren().clear();
+        if (!plan.isVisible()) return;
+        com.bluemoon.service.ApartmentService.byFloor(table.getItems()).forEach((number, units) -> {
+            var row = Ui.toolbar();
+            for (Apartment unit : units) {
+                String label = unit.code() + " · " + statusName(unit.occupancyStatus());
+                if (user.role() == Role.ADMIN) {
+                    var button = Ui.button(label, false);
+                    button.getStyleClass().add("floor-unit");
+                    button.setOnAction(event -> edit(unit));
+                    row.getChildren().add(button);
+                } else {
+                    row.getChildren().add(Ui.label(label, "floor-unit"));
+                }
+            }
+            floors.getChildren().addAll(Ui.label(floorLabel(number), "muted"), row);
+        });
     }
 
     private void edit(Apartment current) {

@@ -18,7 +18,9 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.TilePane;
 import javafx.scene.layout.VBox;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -181,14 +183,7 @@ final class DebtView extends VBox {
         loading.set(true);
         footer.setText("Đang xuất công nợ trên tất cả các trang…");
         Ui.runInBackground(() -> {
-            var rows = services.collections().exportDebts(user, filter);
-            DateTimeFormatter date = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-            MonthlyReportExporter.replaceFile(target, temporary -> CsvExporter.write(temporary,
-                    List.of("Kỳ thu", "Căn hộ", "Người liên hệ", "Hạn thanh toán", "Phải thu (đ)",
-                            "Đã thanh toán (đ)", "Còn nợ (đ)", "Trạng thái"),
-                    rows.stream().map(row -> List.of(row.period(), row.apartmentCode(), row.householdName(),
-                            row.dueDate().format(date), row.totalDue().toPlainString(), row.paid().toPlainString(),
-                            row.balance().toPlainString(), status(row.status()))).toList()));
+            writeDebts(target, services.collections().exportDebts(user, filter));
             return target;
         }, saved -> {
             footer.setText(summary);
@@ -199,6 +194,16 @@ final class DebtView extends VBox {
             loading.set(false);
             if (getScene() != null) Ui.error("Không xuất được công nợ", failure);
         });
+    }
+
+    static void writeDebts(Path target, List<HouseholdDebt> rows) throws IOException {
+        DateTimeFormatter date = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        MonthlyReportExporter.replaceFile(target, temporary -> CsvExporter.write(temporary,
+                List.of("Kỳ thu", "Căn hộ", "Người liên hệ", "Hạn thanh toán", "Phải thu (đ)",
+                        "Đã thanh toán (đ)", "Còn nợ (đ)", "Số dư nộp trước (đ)", "Trạng thái"),
+                rows.stream().map(row -> List.of(row.period(), row.apartmentCode(), row.householdName(),
+                        row.dueDate().format(date), row.totalDue().toPlainString(), row.paid().toPlainString(),
+                        row.balance().toPlainString(), row.creditBalance().toPlainString(), status(row.status()))).toList()));
     }
 
     private void showLoadFailure(String message) {

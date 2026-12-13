@@ -34,7 +34,8 @@ final class ContributionView extends VBox {
     private final TableView<ContributionRecord> table = Ui.table();
     private final ComboBox<ContributionFund> fundFilter = fundPicker();
     private final Label fundWindow = Ui.label("", "muted");
-    private final Label total = Ui.label("Tổng quỹ đã nhận: —", "section-title");
+    private final Label total = Ui.label("", "section-title");
+    private final String totalLabel;
     private final Button exportCsv = Ui.button("Xuất CSV", false);
     private final Label tableStatus = Ui.label("", "muted");
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
@@ -42,6 +43,7 @@ final class ContributionView extends VBox {
     ContributionView(AppServices services, AppUser user) {
         this.services = services;
         this.user = user;
+        totalLabel = user.role() == Role.RESIDENT ? "Tổng đóng góp của hộ: " : "Tổng quỹ đã nhận: ";
         boolean canRecord = user.role() == Role.ACCOUNTANT;
         setSpacing(18);
         Button record = Ui.button("Ghi nhận đóng góp", true);
@@ -69,8 +71,28 @@ final class ContributionView extends VBox {
         exportCsv.setOnAction(event -> exportVisibleRows());
         table.setPlaceholder(Ui.empty(tableStatus));
         table.setSelectionModel(null);
-        var toolbar = Ui.toolbar(fundFilter, refresh, exportCsv);
-        if (canRecord) toolbar.getChildren().addAll(createCampaign, record);
+        var toolbar = Ui.toolbar(refresh, exportCsv);
+        if (user.role() != Role.RESIDENT) toolbar.getChildren().addFirst(fundFilter);
+        if (canRecord) {
+            Button toggle = Ui.button("Dừng đợt", false);
+            toggle.setDisable(true);
+            fundFilter.valueProperty().addListener((o, old, fund) -> {
+                toggle.setDisable(fund == null || fund.legacy());
+                toggle.setText(fund != null && !fund.active() ? "Mở lại đợt" : "Dừng đợt");
+            });
+            toggle.setOnAction(event -> {
+                var fund = fundFilter.getValue();
+                busy.set(true);
+                Ui.runInBackground(() -> {
+                    services.fees().setCampaignActive(user, fund.feeTypeId(), !fund.active());
+                    return null;
+                }, ignored -> load(), failure -> {
+                    busy.set(false);
+                    Ui.error("Không đổi được trạng thái đợt đóng góp", failure);
+                });
+            });
+            toolbar.getChildren().addAll(createCampaign, toggle, record);
+        }
         toolbar.disableProperty().bind(busy);
         var context = Ui.label("Các quỹ đóng góp tự nguyện không phát sinh công nợ.", "bm-muted");
         context.setWrapText(true);
@@ -81,7 +103,7 @@ final class ContributionView extends VBox {
 
     private void configureTable() {
         table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
-        table.getColumns().add(Ui.textColumn("Ngày nhận", 100, 112, row -> row.receivedOn().format(DAY)));
+        table.getColumns().add(Ui.textColumn("Ngày nhận", 132, 132, row -> row.receivedOn().format(DAY)));
         table.getColumns().add(Ui.textColumn("Căn hộ", 78, 90, ContributionRecord::apartmentCode));
         table.getColumns().add(Ui.textColumn("Người liên hệ", 140, 180, ContributionRecord::householdName));
         table.getColumns().add(Ui.textColumn("Quỹ đóng góp", 160, 220, ContributionRecord::feeName));
@@ -94,6 +116,10 @@ final class ContributionView extends VBox {
     }
 
     private void load() {
+        if (user.role() == Role.RESIDENT) {
+            loadRows(null);
+            return;
+        }
         var selected = fundFilter.getValue();
         load(selected == null ? "" : selected.code());
     }
@@ -121,14 +147,19 @@ final class ContributionView extends VBox {
             busy.set(false);
             return;
         }
+        fundWindow.setText((fund.legacy() ? "Quỹ cũ · Không giới hạn ngày nhận"
+                : "Thời gian áp dụng: " + Ui.date(fund.startDate()) + " – " + Ui.date(fund.endDate()))
+                + (fund.active() ? "" : " · Ngừng áp dụng"));
+        loadRows(fund.feeTypeId());
+    }
+
+    private void loadRows(Long fundId) {
         startLoading("Đang tải sổ đóng góp…");
-        fundWindow.setText(fund.legacy() ? "Quỹ cũ · Không giới hạn ngày nhận" + (fund.active() ? "" : " · Ngừng áp dụng")
-                : "Thời gian áp dụng: " + Ui.date(fund.startDate()) + " – " + Ui.date(fund.endDate()));
-        Ui.runInBackground(() -> services.contributions().list(user, fund.feeTypeId()), rows -> {
+        Ui.runInBackground(() -> services.contributions().list(user, fundId), rows -> {
             table.getItems().setAll(rows);
-            tableStatus.setText("Quỹ này chưa có khoản đóng góp được ghi nhận.");
+            tableStatus.setText("Chưa có khoản đóng góp được ghi nhận.");
             BigDecimal received = rows.stream().map(ContributionRecord::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
-            total.setText("Tổng quỹ đã nhận: " + Ui.money(received));
+            total.setText(totalLabel + Ui.money(received));
             exportCsv.setDisable(rows.isEmpty());
             busy.set(false);
         }, failure -> showLoadFailure());
@@ -139,7 +170,7 @@ final class ContributionView extends VBox {
         table.getItems().clear();
         exportCsv.setDisable(true);
         tableStatus.setText(message);
-        total.setText("Tổng quỹ đã nhận: —");
+        total.setText(totalLabel + "—");
     }
 
     private void showLoadFailure() {

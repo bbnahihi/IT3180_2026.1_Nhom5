@@ -22,7 +22,7 @@ public final class LateFeeRepository {
         this.database = database;
     }
 
-    private static LocalDate today() {
+    static LocalDate today() {
         return LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
     }
 
@@ -55,7 +55,7 @@ public final class LateFeeRepository {
         });
     }
 
-    public void changePolicy(AppUser actor, Long requested, Terms terms) throws SQLException {
+    public void changePolicy(AppUser actor, Long requested, Terms terms, boolean automatic) throws SQLException {
         if (actor.role() != Role.ADMIN) throw new SecurityException();
         AppRepository.inPaymentTransaction(database, c -> {
             Long fee = serviceFee(c, actor, true);
@@ -70,8 +70,8 @@ public final class LateFeeRepository {
             } else {
                 if (fee == null || !fee.equals(requested)) throw new IllegalArgumentException("Chỉ áp dụng cho phí dịch vụ SERVICE đang hoạt động, tính theo m².");
                 try (var q = c.prepareStatement("""
-                        INSERT INTO late_fee_policies(fee_type_id,enabled,grace_days,annual_percent,effective_from,approval_reference,changed_by)
-                        VALUES (?,TRUE,?,?,?,?,?)
+                        INSERT INTO late_fee_policies(fee_type_id,enabled,grace_days,annual_percent,effective_from,approval_reference,changed_by,auto_on_issue)
+                        VALUES (?,TRUE,?,?,?,?,?,?)
                         """)) {
                     q.setLong(1, fee);
                     q.setInt(2, terms.grace());
@@ -79,6 +79,7 @@ public final class LateFeeRepository {
                     q.setObject(4, terms.start());
                     q.setString(5, terms.reference());
                     q.setLong(6, actor.id());
+                    q.setBoolean(7, automatic);
                     q.executeUpdate();
                 }
             }
@@ -89,11 +90,13 @@ public final class LateFeeRepository {
     private static Policy policy(Connection c) throws SQLException {
         try (var q = c.createStatement(); var r = q.executeQuery("""
                 SELECT p.* FROM late_fee_policies p JOIN fee_types f ON f.id=p.fee_type_id
-                WHERE f.code='SERVICE' ORDER BY p.id DESC LIMIT 1
+                WHERE f.code='SERVICE' ORDER BY p.id DESC LIMIT 1 FOR SHARE
                 """)) {
             if (!r.next() || !r.getBoolean("enabled")) return null;
-            return new Policy(r.getLong("id"), new Terms(r.getInt("grace_days"), r.getBigDecimal("annual_percent"),
-                    r.getObject("effective_from", LocalDate.class), r.getString("approval_reference")));
+            return new Policy(r.getLong("id"), r.getLong("fee_type_id"),
+                    new Terms(r.getInt("grace_days"), r.getBigDecimal("annual_percent"),
+                            r.getObject("effective_from", LocalDate.class), r.getString("approval_reference")),
+                    r.getBoolean("auto_on_issue"));
         }
     }
 
@@ -145,26 +148,65 @@ public final class LateFeeRepository {
             if (rows.isEmpty() || !rows.getFirst().token().equals(token)) {
                 throw new IllegalStateException("Khoản thu hoặc chính sách đã thay đổi. Hãy xem lại bảng dự tính.");
             }
-            Preview row = rows.getFirst();
-            Long posted = reason == null ? post(c, row) : null;
-            try (var q = c.prepareStatement("""
-                    INSERT INTO late_fee_decisions(source_charge_id,policy_id,due_date,as_of_date,principal,
-                        interest_days,interest_amount,posted_charge_id,waiver_reason,decided_by) VALUES (?,?,?,?,?,?,?,?,?,?)
-                    """)) {
-                q.setLong(1, source);
-                q.setLong(2, policy.id());
-                q.setObject(3, row.due());
-                q.setObject(4, row.today());
-                q.setBigDecimal(5, row.principal());
-                q.setInt(6, row.days());
-                q.setBigDecimal(7, row.amount());
-                q.setObject(8, posted);
-                q.setString(9, reason);
-                q.setLong(10, actor.id());
-                q.executeUpdate();
-            }
+            saveDecision(c, rows.getFirst(), actor.id(), reason, false);
             return null;
         });
+    }
+
+    // Lock the source ledgers before issuance takes its repeatable-read snapshot.
+    static Policy lockForIssue(Connection c, LocalDate issueDate, LocalDate dueDate, LocalDate date) throws SQLException {
+        if (!YearMonth.from(date).equals(YearMonth.from(issueDate)) || date.isBefore(issueDate) || date.isAfter(dueDate)) return null;
+        try (var q = c.createStatement(); var r = q.executeQuery("""
+                SELECT id FROM fee_types WHERE code='SERVICE' AND active AND required
+                    AND calculation_basis='PER_M2' FOR UPDATE
+                """)) {
+            if (!r.next()) return null;
+        }
+        var policy = policy(c);
+        if (policy == null || !policy.automatic() || date.isBefore(policy.terms().start())) return null;
+        try (var q = c.prepareStatement("""
+                SELECT s.id FROM charges s JOIN billing_periods p ON p.id=s.billing_period_id
+                WHERE s.fee_type_id=? AND p.due_date<? AND s.calculation_basis_snapshot='PER_M2'
+                  AND NOT EXISTS (SELECT 1 FROM late_fee_decisions d WHERE d.source_charge_id=s.id)
+                ORDER BY s.id FOR UPDATE OF s
+                """)) {
+            q.setLong(1, policy.feeId());
+            q.setObject(2, date);
+            try (var rows = q.executeQuery()) { while (rows.next()) { /* hold locks until commit */ } }
+        }
+        return policy;
+    }
+
+    static List<Preview> postAtIssue(Connection c, Policy policy, LocalDate date, long periodId, long actor) throws SQLException {
+        if (policy == null) return List.of();
+        var posted = new ArrayList<Preview>();
+        for (var row : previews(c, policy.feeId(), policy, date, null)) {
+            if (!row.canPost() || row.target() != periodId) continue;
+            saveDecision(c, row, actor, null, true);
+            posted.add(row);
+        }
+        return posted;
+    }
+
+    private static void saveDecision(Connection c, Preview row, long actor, String reason, boolean automatic) throws SQLException {
+        Long posted = reason == null ? post(c, row) : null;
+        try (var q = c.prepareStatement("""
+                INSERT INTO late_fee_decisions(source_charge_id,policy_id,due_date,as_of_date,principal,
+                    interest_days,interest_amount,posted_charge_id,waiver_reason,decided_by,automatic) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                """)) {
+            q.setLong(1, row.source());
+            q.setLong(2, row.policyId());
+            q.setObject(3, row.due());
+            q.setObject(4, row.today());
+            q.setBigDecimal(5, row.principal());
+            q.setInt(6, row.days());
+            q.setBigDecimal(7, row.amount());
+            q.setObject(8, posted);
+            q.setString(9, reason);
+            q.setLong(10, actor);
+            q.setBoolean(11, automatic);
+            q.executeUpdate();
+        }
     }
 
     private static long post(Connection c, Preview row) throws SQLException {
@@ -224,7 +266,7 @@ public final class LateFeeRepository {
             while (r.next()) result.add(new Decision(r.getLong("source_charge_id"), r.getString("apartment_code_snapshot"),
                     r.getObject("decided_at", LocalDateTime.class), r.getString("username"), r.getBigDecimal("principal"),
                     r.getInt("interest_days"), r.getBigDecimal("interest_amount"), r.getString("approval_reference"),
-                    r.getObject("posted_charge_id", Long.class), r.getString("waiver_reason")));
+                    r.getObject("posted_charge_id", Long.class), r.getString("waiver_reason"), r.getBoolean("automatic")));
         }
         return result;
     }

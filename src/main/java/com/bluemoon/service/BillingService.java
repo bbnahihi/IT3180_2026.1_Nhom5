@@ -46,6 +46,13 @@ public final class BillingService {
         if (issueDate.getYear() != year || issueDate.getMonthValue() != month) {
             throw new IllegalArgumentException("Ngày phát hành phải thuộc tháng của kỳ thu.");
         }
-        return repository.issuePeriod(year, month, issueDate, dueDate, user.id());
+        try {
+            return repository.issuePeriod(year, month, issueDate, dueDate, user.id());
+        } catch (SQLException error) {
+            if (error.getErrorCode() == 1062 && String.valueOf(error.getMessage()).contains("uq_billing_month")) {
+                throw new IllegalArgumentException("Kỳ thu tháng " + month + "/" + year + " đã được phát hành.");
+            }
+            throw error;
+        }
     }
 }

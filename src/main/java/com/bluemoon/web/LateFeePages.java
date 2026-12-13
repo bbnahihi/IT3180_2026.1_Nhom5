@@ -31,7 +31,7 @@ final class LateFeePages {
         app.action(PATH + "/enable", PATH, v -> {
             try {
                 service.enable(v.user(), v.id("fee"), v.get("grace"), v.get("rate"),
-                        LocalDate.parse(v.get("start")), v.get("reference"));
+                        LocalDate.parse(v.get("start")), v.get("reference"), v.checked("automatic"));
             } catch (DateTimeParseException invalid) {
                 throw new IllegalArgumentException("Chọn ngày bắt đầu theo văn bản phê duyệt.");
             }
@@ -51,7 +51,7 @@ final class LateFeePages {
         var review = service.review(v.user());
         var history = review.history().stream().map(d -> List.of(text(d.time().withNano(0).toString().replace('T', ' ')),
                 text(d.actor()), text(d.apartment()) + " · BM" + d.source(), money(d.principal()), String.valueOf(d.days()),
-                money(d.amount()), text(d.reference()), d.posted() == null ? "Miễn · " + text(d.reason()) : "Đã ghi BM" + d.posted())).toList();
+                money(d.amount()), text(d.reference()), text(d.outcome()))).toList();
         var rows = review.previews().stream().map(p -> List.of(text(p.apartment()) + " · BM" + p.source(),
                 text(p.month()), text(p.due()), money(p.principal()), String.valueOf(p.days()), money(p.amount()), actions(v, p))).toList();
         return section("Chính sách phí dịch vụ", policy(v, review))
@@ -68,7 +68,8 @@ final class LateFeePages {
         if (review.policy() != null) {
             var t = review.policy().terms();
             status = "<p>SERVICE · " + t.rate().stripTrailingZeros().toPlainString() + "%/năm · Ân hạn " + t.grace()
-                    + " ngày · Áp dụng từ " + t.start() + " · " + text(t.reference()) + "</p>";
+                    + " ngày · Áp dụng từ " + t.start() + " · " + text(t.reference())
+                    + (review.policy().automatic() ? " · Tự ghi khi phát hành kỳ hiện tại. Miễn lãi trước khi phát hành." : " · Kế toán duyệt từng khoản.") + "</p>";
             if (v.user().role() == ADMIN) status += v.form(PATH + "/disable", "Tắt chính sách", "");
         }
         if (review.feeId() == null) return status + "<p>Chưa có phí SERVICE bắt buộc theo m² đang hoạt động. Tạm ngừng xử lý.</p>";
@@ -78,7 +79,8 @@ final class LateFeePages {
                 + input("start", "Ngày bắt đầu tính lãi", "date", null, true)
                 + input("grace", "Ân hạn sau ngày đến hạn (ngày)", "number", null, true)
                 + input("rate", "Lãi suất (%/năm, cơ sở 365 ngày)", "number", null, true)
-                + input("reference", "Văn bản phê duyệt", "text", null, true)));
+                + input("reference", "Văn bản phê duyệt", "text", null, true)
+                + check("automatic", "Tự ghi lãi khi phát hành kỳ hiện tại theo văn bản này", false)));
     }
 
     private String actions(WebApp.View v, Preview p) {

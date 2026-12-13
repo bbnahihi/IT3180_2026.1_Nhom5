@@ -30,7 +30,7 @@ final class HouseholdView extends VBox {
         admin = user.role() == Role.ADMIN;
         var description = Ui.label(admin
                 ? "Chỉ bàn giao cho người cùng hộ đã xác minh số nhận OTP. Tên và điện thoại liên hệ sẽ thay đổi. Các phiên cũ sẽ kết thúc. Giữ công nợ và số dư của căn hộ, không chuyển phiếu thu cũ hoặc dữ liệu khôi phục. Ghi nhận chuyển đi riêng trong Nhân khẩu."
-                : "Thành viên có quyền cư dân, xem thông báo, công nợ và phiếu thu chung của hộ hiện tại, kể cả tên người nộp và ghi chú. Yêu cầu và báo chuyển khoản được tách theo tài khoản. Sau khi quản trị viên xác minh số điện thoại, thành viên chọn Quên mật khẩu để tự đặt mật khẩu bằng OTP.", "muted");
+                : "Thành viên có quyền cư dân, xem thông báo, công nợ và phiếu thu chung của hộ hiện tại, kể cả tên người nộp và ghi chú. Yêu cầu và báo chuyển khoản được tách theo tài khoản. Sau khi đối chiếu giấy tờ và xác minh số điện thoại, thành viên có thể dùng Lấy lại mật khẩu nếu có OTP hoặc nhờ quản trị viên chọn Cấp lại mật khẩu. Đăng nhập bằng số điện thoại rồi đổi mật khẩu.", "muted");
         description.setWrapText(true);
         status.setWrapText(true);
         people.setPromptText(admin ? "Chọn căn hộ và người nhận" : "Chọn thành viên");
@@ -93,7 +93,7 @@ final class HouseholdView extends VBox {
         }, ignored -> {
             load();
             Ui.success("Tài khoản hộ gia đình", admin ? "Đã bàn giao. Chủ hộ mới cần đăng nhập lại bằng tài khoản riêng."
-                    : "Đã tạo tài khoản. Thành viên cần xác minh số điện thoại với quản trị viên rồi chọn Quên mật khẩu.");
+                    : "Đã tạo tài khoản. Thành viên cần gặp quản trị viên để xác minh số điện thoại và nhận hướng dẫn đặt mật khẩu.");
         }, this::failed);
     }
 

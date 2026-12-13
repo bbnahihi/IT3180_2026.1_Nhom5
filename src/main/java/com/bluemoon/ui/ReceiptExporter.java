@@ -85,9 +85,14 @@ public final class ReceiptExporter {
     }
 
     public static byte[] pdf(PaymentRecord payment) throws IOException {
+        return pdf(List.of(payment));
+    }
+
+    public static byte[] pdf(List<PaymentRecord> payments) throws IOException {
+        if (payments.isEmpty()) throw new IllegalArgumentException("Chọn ít nhất một phiếu thu.");
         var output = new ByteArrayOutputStream();
         try (var document = new PDDocument()) {
-            addReceipts(document, List.of(payment));
+            addReceipts(document, payments);
             document.save(output);
         }
         return output.toByteArray();

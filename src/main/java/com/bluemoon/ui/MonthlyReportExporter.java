@@ -148,6 +148,18 @@ public final class MonthlyReportExporter {
                     }
                 }
             }
+            Sheet debts = workbook.createSheet("Công nợ theo căn");
+            row(debts.createRow(0), "Căn hộ", "Phải thu (VND)", "Đã thu hồi (VND)", "Còn nợ (VND)");
+            debts.createFreezePane(0, 1);
+            debts.setDefaultColumnWidth(22);
+            int index = 1;
+            for (var debt : report.debts()) {
+                Row entry = debts.createRow(index++);
+                row(entry, debt.code());
+                entry.createCell(1).setCellValue(debt.due().doubleValue());
+                entry.createCell(2).setCellValue(debt.recovered().doubleValue());
+                entry.createCell(3).setCellValue(debt.outstanding().doubleValue());
+            }
             workbook.write(output);
         }
     }

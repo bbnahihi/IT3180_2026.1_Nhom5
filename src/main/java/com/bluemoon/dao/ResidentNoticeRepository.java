@@ -11,6 +11,7 @@ import com.bluemoon.model.ResidentNotice.EmailStatus;
 import com.bluemoon.model.ResidentNotice.Kind;
 import com.bluemoon.model.ResidentNotice.Schedule;
 import com.bluemoon.model.ResidentNotice.Target;
+import com.bluemoon.ui.PaymentQr;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -343,7 +344,7 @@ public final class ResidentNoticeRepository {
         boolean fee = kind == Kind.FEE_NOTICE;
         String amount = fee ? "c.amount" : "c.amount - " + AppRepository.chargePaidSql("c.id");
         String sql = """
-                SELECT p.id AS period_id, a.id AS apartment_id,
+                SELECT p.id AS period_id, a.id AS apartment_id, c.id AS charge_id,
                        COALESCE(c.apartment_code_snapshot, a.code) AS code,
                        COALESCE(c.household_name_snapshot, a.household_name) AS household_name,
                        CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period, p.due_date,
@@ -375,7 +376,8 @@ public final class ResidentNoticeRepository {
                     do {
                         var billed = result.getBigDecimal("amount");
                         total = total.add(billed);
-                        if (fee) lines.add(ResidentNotice.feeLine(result.getString("name"),
+                        if (fee) lines.add(PaymentQr.reference(result.getLong("charge_id")) + " · "
+                                + ResidentNotice.feeLine(result.getString("name"),
                                 CalculationBasis.valueOf(result.getString("calculation_basis_snapshot")),
                                 result.getBigDecimal("quantity_snapshot"), result.getBigDecimal("unit_price_snapshot"),
                                 result.getObject("service_move_in_date_snapshot", LocalDate.class), billed));

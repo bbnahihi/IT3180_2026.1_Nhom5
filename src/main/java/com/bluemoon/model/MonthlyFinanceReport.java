@@ -10,9 +10,19 @@ import java.util.Optional;
  * selected billing period, so a month-specific cash sum is never compared with a billing-period ratio.
  */
 public record MonthlyFinanceReport(BigDecimal cashReceived, BigDecimal expenses, BigDecimal contributions,
-                                   BigDecimal due, BigDecimal recovered, List<Detail> details) {
+                                   BigDecimal due, BigDecimal recovered, List<Detail> details, List<UnitDebt> debts) {
     public MonthlyFinanceReport {
         details = List.copyOf(details);
+        debts = List.copyOf(debts);
+    }
+
+    public record UnitDebt(String code, BigDecimal due, BigDecimal recovered) {
+        public BigDecimal outstanding() { return due.subtract(recovered); }
+    }
+
+    public MonthlyFinanceReport(BigDecimal cashReceived, BigDecimal expenses, BigDecimal contributions,
+                                BigDecimal due, BigDecimal recovered, List<Detail> details) {
+        this(cashReceived, expenses, contributions, due, recovered, details, List.of());
     }
 
     public MonthlyFinanceReport(BigDecimal cashReceived, BigDecimal expenses, BigDecimal contributions,

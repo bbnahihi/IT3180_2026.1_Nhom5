@@ -122,7 +122,9 @@ final class RecordPages {
                             + input("moveInDate", "Ngày nhận nhà", "date", current.moveInDate(), true)
                             + input("householdMoveInDate", "Ngày hộ thực tế chuyển đến", "date", current.householdMoveInDate(), false)
                             + select("occupancyStatus", "Tình trạng căn hộ", current.occupancyStatus(), OCCUPANCY, true)
-                            + check("active", "Tính phí cho các kỳ mới", current.active())));
+                            + check("active", "Tính phí cho các kỳ mới", current.active())
+                            + "<p>Bỏ chọn sẽ ngừng tính phí cho các kỳ mới, khóa tài khoản cư dân của căn hộ, "
+                            + "kết thúc các phiên đăng nhập và thu hồi xác minh số điện thoại.</p>"));
         }
         List<String> headers = new ArrayList<>(List.of("Căn hộ", "Tầng", "Vị trí", "Mã hộ", "Chủ hộ", "Điện thoại", "Diện tích (m²)",
                 "Ngày nhận nhà", "Ngày hộ chuyển đến", "Tình trạng", "Tính phí"));
@@ -131,10 +133,20 @@ final class RecordPages {
         Integer selectedFloor = v.get("floor").isBlank() ? null : Integer.valueOf(v.get("floor"));
         String filter = select("floor", "Tầng", selectedFloor, optionMap(floors, n -> n,
                 n -> n == 0 ? "Chưa xác định" : "Tầng " + n), false);
-        List<List<String>> rows = entries.stream()
+        var visible = entries.stream()
                 .filter(a -> selectedFloor == null || a.floor() == selectedFloor)
                 .filter(a -> matches(v.get("q"), a.code(), a.location(), a.householdCode(), a.householdName(), a.contactPhone()))
-                .map(a -> {
+                .toList();
+        var plan = new StringBuilder();
+        ApartmentService.byFloor(visible).forEach((number, units) -> {
+            plan.append("<h3>").append(number == 0 ? "Chưa xác định" : "Tầng " + number).append("</h3><ul class=\"floor\">");
+            for (Apartment unit : units) {
+                plan.append("<li>").append(admin ? recordLink(APARTMENTS, "edit", unit.id(), unit.code()) : text(unit.code()))
+                        .append("<br>").append(text(OCCUPANCY.get(unit.occupancyStatus()))).append("</li>");
+            }
+            plan.append("</ul>");
+        });
+        List<List<String>> rows = visible.stream().map(a -> {
                     List<String> cells = row(a.code(), floor(a), a.location(), a.householdCode(), a.householdName(), a.contactPhone(),
                             a.areaM2(), a.moveInDate(), a.householdMoveInDate(), OCCUPANCY.get(a.occupancyStatus()),
                             a.active() ? "Có" : "Không");
@@ -142,6 +154,7 @@ final class RecordPages {
                     return cells;
                 }).toList();
         return editor + section("Danh sách căn hộ", search(v, APARTMENTS, "Mã căn hộ, vị trí, mã hộ, chủ hộ hoặc điện thoại", filter)
+                + (visible.isEmpty() ? "" : details("Sơ đồ theo tầng", plan.toString()))
                 + table("Danh sách căn hộ", headers, rows));
     }
 
@@ -348,7 +361,8 @@ final class RecordPages {
         String apartment = creating ? select("apartmentId", "Căn hộ", resident ? v.user().apartmentId() : null, options, true)
                 : hidden("id", current.id()) + hidden("apartmentId", current.apartmentId()) + facts("Căn hộ", current.apartmentCode());
         return section(title, v.form(REQUESTS + "/save", resident ? title : "Lưu yêu cầu", apartment
-                + input("reporterName", "Người báo", "text", creating ? (resident ? v.user().displayName() : "") : current.reporterName(), true)
+                + (resident ? facts("Người báo", v.user().displayName())
+                        : input("reporterName", "Người báo", "text", creating ? "" : current.reporterName(), true))
                 + select("category", "Nhóm yêu cầu", creating ? null : current.category(), CATEGORIES, true)
                 + input("subject", "Tiêu đề", "text", creating ? "" : current.subject(), true)
                 + area("description", "Nội dung", creating ? "" : current.description(), true)

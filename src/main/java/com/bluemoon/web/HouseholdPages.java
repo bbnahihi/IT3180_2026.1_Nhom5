@@ -12,6 +12,9 @@ import static com.bluemoon.model.Domain.Role.RESIDENT;
 import static com.bluemoon.web.WebHtml.*;
 
 final class HouseholdPages {
+    private static final String ACTIVATION = "Thành viên cần gặp quản trị viên để đối chiếu giấy tờ và xác minh số điện thoại. "
+            + "Quản trị viên chọn Cấp lại mật khẩu trong chi tiết tài khoản và giao riêng mật khẩu cho thành viên. "
+            + "Đăng nhập bằng số điện thoại rồi đổi mật khẩu trong Hồ sơ.";
     private final HouseholdService service;
 
     HouseholdPages(Database database) { service = new HouseholdService(database); }
@@ -20,7 +23,7 @@ final class HouseholdPages {
         app.page("/household", "Tài khoản hộ gia đình", this::household, ADMIN, RESIDENT);
         app.action("/household/create", "/household", v -> {
             service.create(v.user(), v.id("resident"), v.get("phone"), v.get("current"));
-            v.message("Đã tạo tài khoản. Thành viên cần xác minh số điện thoại với quản trị viên rồi dùng Quên mật khẩu để đặt mật khẩu riêng.");
+            v.message("Đã tạo tài khoản. Xem hướng dẫn kích hoạt bên dưới.");
         }, RESIDENT);
         app.action("/household/handover", "/household", v -> {
             if (!v.checked("confirm")) throw new IllegalArgumentException("Cần xác nhận thu hồi quyền truy cập trước khi bàn giao.");
@@ -47,6 +50,6 @@ final class HouseholdPages {
                 optionMap(candidates, Candidate::residentId, Candidate::toString), true)
                 + input("phone", "Số điện thoại riêng của thành viên", "tel", "", true) + password);
         return section("Tài khoản phụ", "<p>Thành viên có quyền cư dân, xem thông báo, công nợ và phiếu thu chung của hộ hiện tại, kể cả tên người nộp và ghi chú. Yêu cầu và báo chuyển khoản được tách theo tài khoản."
-                + " Sau khi quản trị viên xác minh số điện thoại, thành viên chọn Quên mật khẩu để tự đặt mật khẩu bằng OTP.</p>" + fields);
+                + "</p><p><strong>Kích hoạt tài khoản phụ</strong> · " + ACTIVATION + "</p>" + fields);
     }
 }

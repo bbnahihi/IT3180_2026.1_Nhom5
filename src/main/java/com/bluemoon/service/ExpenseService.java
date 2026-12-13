@@ -20,8 +20,20 @@ public final class ExpenseService {
     }
 
     public List<Expense> list(AppUser user) throws SQLException {
+        return list(user, null, null);
+    }
+
+    public List<Expense> list(AppUser user, LocalDate from, LocalDate to) throws SQLException {
         AccessRules.requireRole(user, Role.ACCOUNTANT);
-        return repository.listExpenses();
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new IllegalArgumentException("Ngày bắt đầu không được sau ngày kết thúc.");
+        }
+        return repository.listExpenses(from, to);
+    }
+
+    public List<Expense.Change> history(AppUser user, long expenseId) throws SQLException {
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
+        return repository.history(expenseId);
     }
 
     public void record(AppUser user, LocalDate date, String category, String description, BigDecimal amount)
@@ -40,7 +52,7 @@ public final class ExpenseService {
                 && expense.description().equals(original.description()) && expense.amount().compareTo(original.amount()) == 0) {
             return;
         }
-        repository.updateExpense(original, expense.date(), expense.category(), expense.description(), expense.amount());
+        repository.updateExpense(original, expense.date(), expense.category(), expense.description(), expense.amount(), user.id());
     }
 
     private record ExpenseInput(LocalDate date, String category, String description, BigDecimal amount) {}

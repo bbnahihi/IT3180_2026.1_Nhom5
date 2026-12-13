@@ -1145,6 +1145,7 @@ public final class AppRepository {
                     SELECT r2.id FROM fee_rates r2 WHERE r2.fee_type_id = f.id
                     ORDER BY r2.effective_from DESC LIMIT 1)
                 WHERE f.calculation_basis <> 'EXTERNAL_BILL'
+                  AND (f.required OR f.calculation_basis = 'VOLUNTARY')
                   AND NOT EXISTS (SELECT 1 FROM contribution_campaigns c WHERE c.fee_type_id = f.id)
                 ORDER BY f.name
                 """;
@@ -1242,7 +1243,7 @@ public final class AppRepository {
 
     public void setFeeActive(long feeId, boolean active) throws SQLException {
         try (Connection connection = database.openConnection(); PreparedStatement update = connection.prepareStatement(
-                "UPDATE fee_types SET active = ? WHERE id = ?")) {
+                "UPDATE fee_types SET active = ? WHERE id = ? AND (required OR calculation_basis = 'VOLUNTARY')")) {
             update.setBoolean(1, active);
             update.setLong(2, feeId);
             if (update.executeUpdate() != 1) throw new SQLException("Không tìm thấy khoản thu.");
@@ -1321,6 +1322,9 @@ public final class AppRepository {
                 ORDER BY a.code, f.name
                 """;
         return inPaymentTransaction(database, Connection.TRANSACTION_REPEATABLE_READ, connection -> {
+            // Payments lock the source charge before checking the payment month. Keep that order here.
+            LocalDate today = LateFeeRepository.today();
+            var policy = LateFeeRepository.lockForIssue(connection, issueDate, dueDate, today);
             long periodId;
             try (PreparedStatement insert = connection.prepareStatement(addPeriod, Statement.RETURN_GENERATED_KEYS)) {
                 insert.setInt(1, year);
@@ -1397,9 +1401,11 @@ public final class AppRepository {
             }
             UtilityChargeTotal utilities = issueUtilityBills(connection, periodId, year, month);
             total = total.add(utilities.amount());
+            var interest = LateFeeRepository.postAtIssue(connection, policy, today, periodId, userId);
+            for (var row : interest) total = total.add(row.amount());
             applyCredits(connection, periodId, year, month);
             return new BillingPeriod(periodId, year, month, issueDate, dueDate,
-                    inputs.size() + utilities.count(), total);
+                    inputs.size() + utilities.count() + interest.size(), total);
         });
     }
 

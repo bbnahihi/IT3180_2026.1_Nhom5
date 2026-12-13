@@ -15,7 +15,7 @@ import javafx.scene.chart.CategoryAxis;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
+import javafx.scene.control.TextField;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
@@ -23,7 +23,6 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import javafx.util.StringConverter;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -34,7 +33,8 @@ import java.util.List;
 final class MonthlyReportView extends VBox {
     private final MonthlyFinanceReportService reports;
     private final AppUser user;
-    private final ComboBox<YearMonth> month = new ComboBox<>();
+    private final TextField month = Ui.textField("YYYY-MM");
+    private YearMonth selectedMonth;
     private final VBox body = new VBox(20);
     private final BooleanProperty busy = new SimpleBooleanProperty();
     private final ObjectProperty<MonthlyFinanceReport> current = new SimpleObjectProperty<>();
@@ -43,18 +43,14 @@ final class MonthlyReportView extends VBox {
         this.reports = reports;
         this.user = user;
         setSpacing(18);
-        month.getStyleClass().add("bm-input");
-        month.setConverter(new StringConverter<>() {
-            @Override public String toString(YearMonth value) {
-                return value == null ? "" : "Tháng %02d/%d".formatted(value.getMonthValue(), value.getYear());
-            }
-            @Override public YearMonth fromString(String value) { return null; }
-        });
-        month.valueProperty().addListener((ignored, old, value) -> {
-            if (value != null) load(value);
-        });
         month.setAccessibleText("Tháng báo cáo");
-        month.disableProperty().bind(busy.or(month.valueProperty().isNull()));
+        month.setPrefColumnCount(8);
+        month.disableProperty().bind(busy);
+        month.textProperty().addListener((ignored, old, value) -> current.set(null));
+        var view = Ui.button("Xem báo cáo", true);
+        view.disableProperty().bind(busy);
+        view.setOnAction(event -> selectMonth());
+        month.setOnAction(event -> view.fire());
         ScrollPane scroll = new ScrollPane(body);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -62,30 +58,43 @@ final class MonthlyReportView extends VBox {
         var exportExcel = exportButton("Xuất Excel tháng", MonthlyReportExporter::saveWorkbook);
         var exportPdf = exportButton("Xuất PDF tháng", MonthlyReportExporter::saveMonthlyPdf);
         var exportYear = Ui.button("Xuất PDF năm", false);
-        exportYear.disableProperty().bind(month.disableProperty());
+        exportYear.disableProperty().bind(exportPdf.disableProperty());
         exportYear.setOnAction(ignored -> exportYear(exportYear));
-        getChildren().addAll(Ui.toolbar(month, exportExcel, exportPdf, exportYear), scroll);
-        loadMonths();
+        var label = new Label("Tháng (YYYY-MM)");
+        label.setLabelFor(month);
+        getChildren().addAll(Ui.toolbar(label, month, view, exportExcel, exportPdf, exportYear), scroll);
+        loadDefaultMonth();
     }
 
-    private void loadMonths() {
+    private void loadDefaultMonth() {
         busy.set(true);
         body.getChildren().setAll(Ui.label("Đang tải kỳ báo cáo…", "muted"));
-        Ui.runInBackground(() -> reports.months(user), months -> {
-            month.getItems().setAll(months);
-            month.setValue(months.getFirst());
-        }, failure -> showLoadFailure("Không tải được kỳ báo cáo.", this::loadMonths));
+        Ui.runInBackground(() -> reports.months(user).getFirst(), this::load,
+                failure -> showLoadFailure("Không tải được kỳ báo cáo.", this::loadDefaultMonth));
+    }
+
+    private void selectMonth() {
+        try {
+            var selected = YearMonth.parse(month.getText().trim());
+            if (selected.getYear() >= 1000 && selected.getYear() <= 2200) {
+                load(selected);
+                return;
+            }
+        } catch (java.time.DateTimeException ignored) {
+            // Use the same feedback for malformed and out-of-range months.
+        }
+        body.getChildren().setAll(Ui.label("Nhập tháng hợp lệ (YYYY-MM), từ năm 1000 đến 2200.", "inline-error"));
     }
 
     private Button exportButton(String text, MonthExport export) {
         Button button = Ui.button(text, false);
         button.disableProperty().bind(busy.or(current.isNull()));
-        button.setOnAction(ignored -> export.save(getScene().getWindow(), month.getValue(), current.get()));
+        button.setOnAction(ignored -> export.save(getScene().getWindow(), selectedMonth, current.get()));
         return button;
     }
 
     private void exportYear(Button button) {
-        int year = month.getValue().getYear();
+        int year = selectedMonth.getYear();
         busy.set(true);
         button.setText("Đang tải báo cáo năm…");
         Ui.runInBackground(() -> {
@@ -109,6 +118,8 @@ final class MonthlyReportView extends VBox {
     private void load(YearMonth selected) {
         busy.set(true);
         current.set(null);
+        selectedMonth = selected;
+        month.setText(selected.toString());
         body.getChildren().setAll(Ui.label("Đang tải số liệu…", "muted"));
         Ui.runInBackground(() -> reports.report(user, selected), report -> {
             current.set(report);

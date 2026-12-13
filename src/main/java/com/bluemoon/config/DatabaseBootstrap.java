@@ -42,6 +42,25 @@ public final class DatabaseBootstrap {
             for (String module : java.util.List.of("household", "community", "facilities", "latefees")) {
                 applySchema(statement, module);
             }
+            if (!columnType(connection, "access_cards", "status").contains("LOCKED")) {
+                statement.executeUpdate("ALTER TABLE access_cards MODIFY status "
+                        + "ENUM('ACTIVE', 'LOST', 'RETURNED', 'LOCKED') NOT NULL DEFAULT 'ACTIVE'");
+            }
+            if (!hasColumn(connection, "expenses", "revision")) {
+                statement.executeUpdate("ALTER TABLE expenses ADD COLUMN revision BIGINT NOT NULL DEFAULT 0");
+            }
+            if (!hasColumn(connection, "late_fee_decisions", "automatic")) {
+                // Earlier catalogues allowed reactivating a generated interest type.
+                statement.executeUpdate("""
+                        UPDATE fee_types f JOIN charges c ON c.fee_type_id=f.id
+                        JOIN late_fee_decisions d ON d.posted_charge_id=c.id
+                        SET f.active=FALSE WHERE f.active AND NOT f.required AND f.calculation_basis='FIXED'
+                        """);
+                statement.executeUpdate("ALTER TABLE late_fee_decisions ADD COLUMN automatic BOOLEAN NOT NULL DEFAULT FALSE");
+            }
+            if (!hasColumn(connection, "late_fee_policies", "auto_on_issue")) {
+                statement.executeUpdate("ALTER TABLE late_fee_policies ADD COLUMN auto_on_issue BOOLEAN NOT NULL DEFAULT FALSE");
+            }
         }
     }
 

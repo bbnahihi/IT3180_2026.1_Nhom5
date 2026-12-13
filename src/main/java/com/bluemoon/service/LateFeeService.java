@@ -48,7 +48,7 @@ public final class LateFeeService {
         }
     }
 
-    public record Policy(long id, Terms terms) {}
+    public record Policy(long id, long feeId, Terms terms, boolean automatic) {}
     public record Preview(long source, String apartment, YearMonth month, LocalDate due, BigDecimal principal,
                           int days, BigDecimal amount, LocalDate today, Long target, long policyId) {
         public String token() {
@@ -58,7 +58,12 @@ public final class LateFeeService {
         public boolean canPost() { return target != null && amount.precision() <= 13; }
     }
     public record Decision(long source, String apartment, LocalDateTime time, String actor, BigDecimal principal,
-                           int days, BigDecimal amount, String reference, Long posted, String reason) {}
+                           int days, BigDecimal amount, String reference, Long posted, String reason, boolean automatic) {
+        public String outcome() {
+            if (posted == null) return "Miễn · " + reason;
+            return (automatic ? "Tự ghi khi phát hành BM" : "Đã ghi BM") + posted;
+        }
+    }
     public record Review(Long feeId, Policy policy, LocalDate today, List<Preview> previews, List<Decision> history) {}
 
     public Review review(AppUser user) throws SQLException {
@@ -67,13 +72,18 @@ public final class LateFeeService {
     }
 
     public void enable(AppUser user, long fee, String grace, String rate, LocalDate start, String reference) throws SQLException {
+        enable(user, fee, grace, rate, start, reference, false);
+    }
+
+    public void enable(AppUser user, long fee, String grace, String rate, LocalDate start, String reference,
+                       boolean automatic) throws SQLException {
         AccessRules.requireRole(user, Role.ADMIN);
-        repository.changePolicy(user, fee, Terms.parse(grace, rate, start, reference));
+        repository.changePolicy(user, fee, Terms.parse(grace, rate, start, reference), automatic);
     }
 
     public void disable(AppUser user) throws SQLException {
         AccessRules.requireRole(user, Role.ADMIN);
-        repository.changePolicy(user, null, null);
+        repository.changePolicy(user, null, null, false);
     }
 
     public void post(AppUser user, long source, String token) throws SQLException {

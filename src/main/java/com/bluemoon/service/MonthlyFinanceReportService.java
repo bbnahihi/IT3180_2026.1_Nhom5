@@ -52,7 +52,7 @@ public final class MonthlyFinanceReportService {
                 .findFirst().orElse(null);
         List<ChargeSummary> charges = period == null ? List.of() : repository.listCharges(period.id(), "");
         return summarize(month, charges, repository.paymentCashByFeeForMonth(month), repository.listContributions(),
-                expenses.listExpenses());
+                expenses.listExpenses(month.atDay(1), month.atEndOfMonth()));
     }
 
     static MonthlyFinanceReport summarize(YearMonth month, List<ChargeSummary> charges,
@@ -75,7 +75,10 @@ public final class MonthlyFinanceReportService {
                 .forEach(expense -> expensesByCategory.merge(expense.category(), expense.amount(), BigDecimal::add));
         Map<String, BigDecimal> dueByFee = new TreeMap<>();
         Map<String, BigDecimal> recoveredByFee = new TreeMap<>();
+        Map<String, MonthlyFinanceReport.UnitDebt> byUnit = new TreeMap<>();
         for (ChargeSummary charge : charges) {
+            byUnit.merge(charge.apartmentCode(), new MonthlyFinanceReport.UnitDebt(charge.apartmentCode(), charge.amount(), charge.paid()),
+                    (a, b) -> new MonthlyFinanceReport.UnitDebt(a.code(), a.due().add(b.due()), a.recovered().add(b.recovered())));
             dueByFee.merge(charge.feeName(), charge.amount(), BigDecimal::add);
             recoveredByFee.merge(charge.feeName(), charge.paid(), BigDecimal::add);
         }
@@ -90,7 +93,7 @@ public final class MonthlyFinanceReportService {
         dueByFee.forEach((name, amount) -> details.add(new MonthlyFinanceReport.Detail(
                 "Công nợ", name, null, null, amount, recoveredByFee.get(name))));
         return new MonthlyFinanceReport(total(cashByFee), total(expensesByCategory), total(contributionsByFund),
-                total(dueByFee), total(recoveredByFee), details);
+                total(dueByFee), total(recoveredByFee), details, List.copyOf(byUnit.values()));
     }
 
     private static BigDecimal total(Map<String, BigDecimal> amounts) {

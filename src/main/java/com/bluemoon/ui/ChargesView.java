@@ -8,6 +8,7 @@ import com.bluemoon.model.Domain.ChargeSummary;
 import com.bluemoon.model.Domain.PaymentApplication;
 import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.Role;
+import com.bluemoon.model.ResidentNotice;
 import com.bluemoon.service.BillingRules;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -343,7 +344,7 @@ final class ChargesView extends VBox {
         statement.setPrefHeight(240);
         statement.setPlaceholder(Ui.empty("Không có khoản thu trong kỳ."));
         statement.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        statement.getColumns().add(column("Khoản thu", ChargeSummary::feeName));
+        statement.getColumns().add(column("Khoản thu", FeeNoticePrinter::transferDescription));
         statement.getColumns().add(column("Công thức", ChargesView::formula));
         statement.getColumns().add(Ui.moneyColumn("Phải thu", charge -> charge.amount()));
         statement.getColumns().add(Ui.moneyColumn("Đã thanh toán", charge -> charge.paid()));
@@ -365,7 +366,8 @@ final class ChargesView extends VBox {
         Label totals = Ui.label("Tổng phải nộp " + Ui.money(total) + "  ·  Đã thanh toán " + Ui.money(paid)
                 + "  ·  Còn phải nộp " + Ui.money(balance), "section-title");
         Label bank = Ui.label(FeeNoticePrinter.bankInformation(), "muted");
-        Label transfer = Ui.label("Nội dung chuyển khoản: " + FeeNoticePrinter.transferDescription(selected), "muted");
+        Label transfer = Ui.label(ResidentNotice.TRANSFER_GUIDANCE, "muted");
+        transfer.setWrapText(true);
         VBox content = new VBox(12, title, due, profile, statement, totals, bank, transfer,
                 Ui.label("Có thể nộp tại Văn phòng Ban quản trị (Tầng 1).", "muted"));
         content.setPadding(new Insets(8, 0, 2, 0));

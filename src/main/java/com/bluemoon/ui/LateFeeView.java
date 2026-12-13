@@ -11,6 +11,7 @@ import javafx.event.ActionEvent;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.time.YearMonth;
@@ -53,6 +54,8 @@ final class LateFeeView extends VBox {
         var formula = Ui.label("Lãi đơn = dư gốc hiện tại × lãi suất năm (%) × số ngày tính lãi / 36.500, làm tròn đến đồng. "
                 + "Tính sau hạn và hết ân hạn, sớm nhất từ ngày áp dụng. Mỗi khoản gốc chỉ xử lý một lần.", "muted");
         formula.setWrapText(true);
+        formula.setMinHeight(Region.USE_PREF_SIZE);
+        status.setMinHeight(Region.USE_PREF_SIZE);
         columns();
         var tabs = new TabPane(new Tab("Dự tính", Ui.tableCard(previews, toolbar)),
                 new Tab("100 quyết định gần nhất", Ui.tableCard(history)));
@@ -78,7 +81,7 @@ final class LateFeeView extends VBox {
         history.getColumns().add(Ui.textColumn("Số ngày", 78, 90, d -> String.valueOf(d.days())));
         history.getColumns().add(Ui.moneyColumn("Tiền lãi", Decision::amount));
         history.getColumns().add(Ui.textColumn("Văn bản", 100, 140, Decision::reference));
-        history.getColumns().add(Ui.textColumn("Kết quả", 140, 215, d -> d.posted() == null ? "Miễn · " + d.reason() : "Đã ghi BM" + d.posted()));
+        history.getColumns().add(Ui.textColumn("Kết quả", 140, 215, Decision::outcome));
         Ui.fitTableColumns(previews);
         Ui.fitTableColumns(history);
         previews.setPlaceholder(Ui.empty("Không có khoản lãi chờ xử lý."));
@@ -95,7 +98,8 @@ final class LateFeeView extends VBox {
             if (result.policy() != null) {
                 var t = result.policy().terms();
                 summary = "SERVICE · " + t.rate().stripTrailingZeros().toPlainString() + "%/năm · Ân hạn " + t.grace()
-                        + " ngày · Từ " + Ui.date(t.start()) + " · " + t.reference();
+                        + " ngày · Từ " + Ui.date(t.start()) + " · " + t.reference()
+                        + (result.policy().automatic() ? " · Tự ghi khi phát hành kỳ hiện tại. Miễn lãi trước khi phát hành." : " · Kế toán duyệt từng khoản.");
             }
             if (result.feeId() == null) summary += " Chưa có phí SERVICE bắt buộc theo m² đang hoạt động. Tạm ngừng xử lý.";
             status.setText("Dự tính đến " + Ui.date(result.today()) + " · " + summary);
@@ -119,14 +123,16 @@ final class LateFeeView extends VBox {
         var grace = Ui.textField("Số ngày nguyên");
         var rate = Ui.textField("Lãi suất theo văn bản");
         var reference = Ui.textField("Số, ngày ban hành văn bản");
+        var automatic = new CheckBox("Tự ghi lãi khi phát hành kỳ hiện tại theo văn bản này");
         var fields = new VBox(8, consent, new Label("Ngày bắt đầu tính lãi"), start,
                 new Label("Ân hạn sau ngày đến hạn (ngày)"), grace, new Label("Lãi suất (%/năm, cơ sở 365 ngày)"),
-                rate, new Label("Văn bản phê duyệt"), reference);
+                rate, new Label("Văn bản phê duyệt"), reference, automatic);
         confirm("Bật theo văn bản", "Áp dụng chính sách đã được phê duyệt", fields, () -> {
             long fee = consent.isSelected() ? review.feeId() : 0;
             var from = start.getValue();
             String days = grace.getText(), percent = rate.getText(), ref = reference.getText();
-            return () -> { service.enable(user, fee, days, percent, from, ref); return null; };
+            boolean onIssue = automatic.isSelected();
+            return () -> { service.enable(user, fee, days, percent, from, ref, onIssue); return null; };
         });
     }
 

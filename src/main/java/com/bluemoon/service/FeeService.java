@@ -75,6 +75,14 @@ public final class FeeService {
                 name.trim(), startDate, endDate, user.id());
     }
 
+    public void setCampaignActive(AppUser user, long feeId, boolean active) throws SQLException {
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
+        ContributionFund campaign = repository.listContributionFunds().stream()
+                .filter(f -> !f.legacy() && f.feeTypeId() == feeId).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đợt đóng góp."));
+        if (campaign.active() != active) repository.setFeeActive(feeId, active);
+    }
+
     public void addRate(AppUser user, long feeId, BigDecimal price, LocalDate effectiveFrom) throws SQLException {
         AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
         validateRate(price, effectiveFrom);

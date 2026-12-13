@@ -2,6 +2,7 @@ package com.bluemoon.ui;
 
 import com.bluemoon.model.Domain.CalculationBasis;
 import com.bluemoon.model.Domain.ChargeSummary;
+import com.bluemoon.model.ResidentNotice;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.application.Platform;
@@ -113,15 +114,17 @@ final class FeeNoticePrinter {
         for (int index = 0; index < charges.size(); index++) {
             ChargeSummary charge = charges.get(index);
             int row = index + 1;
-            rows.add(label(charge.feeName(), "bm-body"), 0, row);
+            rows.add(label(transferDescription(charge), "bm-body"), 0, row);
             rows.add(label(ChargesView.formula(charge), "bm-body"), 1, row);
-            Label amount = label(Ui.money(charge.amount()), "bm-money");
+            String value = Ui.money(charge.amount());
+            if (charge.paid().signum() > 0) value += "\nCòn " + Ui.money(charge.balance());
+            Label amount = label(value, "bm-money");
             amount.setAlignment(Pos.CENTER_RIGHT);
             rows.add(amount, 2, row);
         }
 
         Label bank = label(bankInformation(), "bm-body");
-        Label transferText = label("Nội dung chuyển khoản: " + transferDescription(first), "bm-body");
+        Label transferText = label(ResidentNotice.TRANSFER_GUIDANCE, "bm-body");
         Label due = label("Hạn nộp: " + Ui.date(first.dueDate()), "bm-h3");
         VBox totals = new VBox(6,
                 label("Tổng phải nộp: " + Ui.money(total), "bm-money-strong"),
@@ -153,20 +156,10 @@ final class FeeNoticePrinter {
     }
 
     static String bankInformation() {
-        String bankName = setting("BLUEMOON_BANK_NAME");
-        String bankAccount = setting("BLUEMOON_BANK_ACCOUNT");
-        String bankHolder = setting("BLUEMOON_BANK_HOLDER");
-        return bankName.isEmpty() || bankAccount.isEmpty() || bankHolder.isEmpty()
-                ? "Thông tin chuyển khoản: Liên hệ Ban quản trị."
-                : "Chuyển khoản: " + bankName + " · " + bankAccount + " · " + bankHolder;
+        return PaymentQr.bankInformation();
     }
 
     static String transferDescription(ChargeSummary charge) {
-        return "%s Dong phi thang %s".formatted(charge.apartmentCode(), charge.period());
-    }
-
-    private static String setting(String name) {
-        String value = System.getenv(name);
-        return value == null ? "" : value.trim();
+        return PaymentQr.reference(charge.id()) + " · " + charge.feeName();
     }
 }

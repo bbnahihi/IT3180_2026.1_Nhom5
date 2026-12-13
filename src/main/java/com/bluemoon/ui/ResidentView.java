@@ -10,6 +10,7 @@ import com.bluemoon.model.Domain.ResidenceStatus;
 import com.bluemoon.model.Domain.Resident;
 import com.bluemoon.model.Domain.ResidentDirectoryEntry;
 import com.bluemoon.model.Domain.Role;
+import com.bluemoon.service.AccessRules;
 import com.bluemoon.service.HouseholdHeadExistsException;
 import com.bluemoon.service.ResidentService.DirectoryFilter;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -377,6 +378,24 @@ final class ResidentView extends VBox {
 
     private void showDetails(ResidentDirectoryEntry selected) {
         Apartment apartment = selected.apartment();
+        Resident person = selected.resident();
+        if (person != null && person.moveOutDate() != null) {
+            prepare("Đang tải hồ sơ nhân khẩu…", "Không tải được hồ sơ nhân khẩu", () -> {
+                AccessRules.requireRole(user, Role.ADMIN);
+                return person;
+            }, departed -> {
+                var dialog = new Alert(Alert.AlertType.INFORMATION);
+                dialog.initOwner(getScene().getWindow());
+                dialog.setTitle("Hồ sơ nhân khẩu đã chuyển đi");
+                dialog.setHeaderText(departed.fullName() + " · Đã chuyển đi ngày " + Ui.date(departed.moveOutDate()));
+                dialog.setContentText("Căn hộ " + apartment.code() + " · " + relationshipName(departed.relationship())
+                        + "\nNgày chuyển đến: " + Ui.date(departed.moveInDate())
+                        + "\nNgày sinh: " + Ui.date(departed.dateOfBirth()) + " · " + (departed.gender() == Gender.MALE ? "Nam" : "Nữ")
+                        + "\nCCCD / CMND: " + (departed.nationalId() == null ? "—" : departed.nationalId()));
+                dialog.showAndWait();
+            });
+            return;
+        }
         prepare("Đang tải hồ sơ căn hộ…", "Không tải được hồ sơ căn hộ",
                 () -> readDetails(apartment.id()), details -> showDetailsDialog(apartment, details));
     }

@@ -159,10 +159,10 @@ final class MainShell extends BorderPane {
                 new DashboardView.Navigation(admin ? null : this::showCollection,
                         () -> select("Công nợ theo hộ"), () -> select("Lịch sử thu"), null, null, null)));
         addSection("Cư trú");
-        if (admin) addNavigation("Căn hộ", "home", () -> new ApartmentView(services, user));
+        addNavigation("Căn hộ", "home", () -> new ApartmentView(services, user));
         addNavigation("Nhân khẩu", "users", () -> new ResidentView(services, user));
+        addNavigation("Biến động cư trú", "repeat", () -> new ResidenceChangeView(services, user));
         if (admin) {
-            addNavigation("Biến động cư trú", "repeat", () -> new ResidenceChangeView(services, user));
             addNavigation("Phương tiện", "truck", () -> new VehicleView(services, user));
             addNavigation("Yêu cầu – phản ánh", "message-square", () -> new ResidentRequestView(services, user));
         }
@@ -208,6 +208,7 @@ final class MainShell extends BorderPane {
                 tab("Bảng kê phải thu", () -> new ChargesView(services, user)),
                 tab("Chuyển khoản", () -> new TransferView(services.transfers(), user))));
         addNavigation("Lịch sử nộp tiền", "clock", () -> new TransactionsView(services, user));
+        addNavigation("Đóng góp", "heart", () -> new ContributionView(services, user));
         addSection("Hỗ trợ");
         addNavigation("Yêu cầu của tôi", "message-square", () -> new ResidentRequestView(services, user));
         householdNavigation();

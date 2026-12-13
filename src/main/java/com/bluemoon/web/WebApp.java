@@ -399,6 +399,7 @@ public final class WebApp implements AutoCloseable {
 
         AppUser user() { return session.user; }
         String get(String key) { return fields.getOrDefault(key, ""); }
+        Set<String> fieldNames() { return Set.copyOf(fields.keySet()); }
         boolean checked(String key) { return "on".equals(get(key)) || "true".equals(get(key)); }
         Long optionalId(String key) { return get(key).isBlank() ? null : id(key); }
         UUID challenge() { return session.challenge; }

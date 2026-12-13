@@ -210,7 +210,7 @@ final class ResidentRequestView extends VBox {
         Dialog<ButtonType> dialog = new Dialog<>();
         boolean resident = user.role() == Role.RESIDENT;
         dialog.setTitle(resident ? "Gửi yêu cầu" : current == null ? "Tiếp nhận yêu cầu" : "Cập nhật yêu cầu");
-        dialog.setHeaderText(resident ? "Các tài khoản cùng căn hộ có thể xem yêu cầu này."
+        dialog.setHeaderText(resident ? "Chỉ tài khoản của bạn và Ban quản trị có thể xem yêu cầu và phản hồi."
                 : current == null ? "Thông tin phản ánh của cư dân" : "Tài khoản tạo: " + current.createdByUsername());
         dialog.initOwner(getScene().getWindow());
         ButtonType save = new ButtonType(resident ? "Gửi yêu cầu" : "Lưu yêu cầu", ButtonBar.ButtonData.OK_DONE);
@@ -254,7 +254,7 @@ final class ResidentRequestView extends VBox {
         });
         status.getStyleClass().add("bm-input");
         TextArea handlingNote = new TextArea();
-        handlingNote.setPromptText("Phản hồi hiển thị cho cư dân của căn hộ này");
+        handlingNote.setPromptText("Phản hồi cho tài khoản đã gửi yêu cầu");
         handlingNote.setWrapText(true);
         handlingNote.setPrefRowCount(2);
         handlingNote.getStyleClass().add("bm-input");

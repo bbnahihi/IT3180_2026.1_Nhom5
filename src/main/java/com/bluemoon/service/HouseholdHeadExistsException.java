@@ -1,10 +1,10 @@
 package com.bluemoon.service;
 
-public final class HouseholdHeadExistsException extends RuntimeException {
+public final class HouseholdHeadExistsException extends IllegalArgumentException {
     private final String headName;
 
     public HouseholdHeadExistsException(String headName) {
-        super("Hộ đã có chủ hộ là " + headName + ".");
+        super("Hộ đã có chủ hộ. Chỉ chọn đồng ý thay chủ hộ nếu muốn chuyển chủ hộ hiện tại sang quan hệ Khác.");
         this.headName = headName;
     }
 

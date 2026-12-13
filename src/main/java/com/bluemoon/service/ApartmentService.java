@@ -25,6 +25,11 @@ public final class ApartmentService {
         return apartments.stream().filter(apartment -> apartment.id().equals(user.apartmentId())).toList();
     }
 
+    public static java.util.Map<Integer, List<Apartment>> byFloor(List<Apartment> entries) {
+        return entries.stream().collect(java.util.stream.Collectors.groupingBy(Apartment::floor,
+                java.util.TreeMap::new, java.util.stream.Collectors.toList()));
+    }
+
     public void save(AppUser user, Apartment apartment) throws SQLException {
         AccessRules.requireRole(user, Role.ADMIN);
         String code = apartment.code() == null ? "" : apartment.code().trim().toUpperCase(java.util.Locale.ROOT);
