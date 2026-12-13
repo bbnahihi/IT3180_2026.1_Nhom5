@@ -1,0 +1,13 @@
+# Overlay for compose.web.yaml; use only via test-web.ps1 with an isolated project name.
+services:
+  db:
+    volumes: !override
+      - ./src/main/resources/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/demo-data.sql:/docker-entrypoint-initdb.d/02-demo.sql:ro
+    tmpfs: [/var/lib/mysql]
+  proxy:
+    ports: !override
+      - '127.0.0.1:18443:443'
+    volumes: !override
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    tmpfs: [/data, /config]

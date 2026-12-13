@@ -1,6 +1,6 @@
 # BlueMoon
 
-Ứng dụng desktop cho ban quản trị và kế toán quản lý chung cư, thu phí và theo dõi công nợ. Cư dân có thể xem hồ sơ hộ, tra cứu các khoản phải nộp, báo chuyển khoản và gửi yêu cầu hỗ trợ.
+BlueMoon chạy dưới dạng ứng dụng JavaFX trên máy hoặc trang web cho ban quản trị và kế toán quản lý chung cư, thu phí và theo dõi công nợ. Cư dân có thể xem hồ sơ hộ, tra cứu các khoản phải nộp, báo chuyển khoản và gửi yêu cầu hỗ trợ.
 
 ![Bảng điều khiển Ban quản trị BlueMoon với dữ liệu minh họa](docs/images/tong-quan.png)
 
@@ -41,6 +41,21 @@ Khi tạo volume mới, Docker nạp cấu trúc bảng từ `src/main/resources
 | Cư dân | `minhan@gmail.com` | `0901000003` | `resident123` |
 
 Màn hình đăng nhập nhận tên đăng nhập, email hoặc số điện thoại. Tên tài khoản nội bộ `admin` được giữ cho Ban quản trị. Cư dân đã được xác minh số điện thoại có thể chọn **Lấy lại mật khẩu**, nhập CCCD/CMND và số điện thoại, rồi nhập mã OTP để đặt lại mật khẩu. Nếu cần hỗ trợ trực tiếp, quản trị viên mở **Tài khoản & phân quyền → Thao tác → Cấp lại mật khẩu**, xác minh danh tính và nhập lại mật khẩu quản trị.
+
+## Chạy web và triển khai Cloudflare
+
+**JavaFX vẫn chạy độc lập như trên.** Để mở web trên cùng máy, dùng chung tài khoản và dữ liệu với desktop, chạy trong cửa sổ PowerShell thứ hai với JDK 25 và cùng cấu hình MySQL:
+
+```powershell
+$env:BLUEMOON_WEB_DEMO_OTP = 'true'
+.\mvnw.cmd '-Dbluemoon.mainClass=com.bluemoon.web.WebApp' javafx:run
+```
+
+Mở `http://127.0.0.1:8090`. Không chuyển tiếp cổng này ra Internet.
+
+**Web độc lập**: chạy `powershell -ExecutionPolicy Bypass -File .\start-web.ps1` rồi mở `https://localhost:8443`. Caddy dùng chứng chỉ cục bộ, trình duyệt có thể cảnh báo. Đăng nhập lớp ngoài bằng `preview` và khóa trong `.tools/web/access.txt`. Lần đầu tạo quản trị viên tại `/setup`. Database web riêng, **không tự sao chép dữ liệu hoặc tài khoản mẫu của desktop**.
+
+[Xem hướng dẫn triển khai](docs/operations/SETUP_AND_OPERATIONS.md#triển-khai-web): **Cloudflare Containers** để chạy độc lập với máy cá nhân, hoặc **Cloudflare Tunnel** để chia sẻ web từ máy đang bật. Đây là bản demo: OTP cố định, email mô phỏng, chỉ dùng dữ liệu giả.
 
 ## Khôi phục mật khẩu trong bản demo
 
@@ -112,6 +127,15 @@ Chạy các test không cần MySQL:
 ```
 
 Chạy toàn bộ test bằng `powershell.exe -NoProfile -File .\test-isolated.ps1` với JDK 25, Docker Desktop và phiên Windows có giao diện. Script tạo MySQL tạm trên cổng localhost ngẫu nhiên, không ghi vào volume demo. Xem [hướng dẫn QA](docs/qa/QA.md).
+
+Kiểm tra thêm đăng nhập HTTPS, phân quyền menu, bàn phím và xuất PDF/XLSX trên Chrome và Edge đã cài sẵn (Node.js 24, Docker Compose ≥ 2.24.4, cổng 18443 trống):
+
+```powershell
+npm.cmd install --prefix .tools/web-qa --no-save playwright@1.65.2
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\test-web.ps1
+```
+
+Script dùng database riêng trên RAM, không cần chạy `start-web.ps1`. Ảnh giao diện JavaFX nằm ở `target/ui-review`, ảnh web và cây trợ năng ở `target/web-review`. Chúng không thay thế kiểm tra thủ công bằng trình đọc màn hình.
 
 Các tài liệu hay dùng:
 

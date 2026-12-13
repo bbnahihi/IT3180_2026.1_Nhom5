@@ -73,6 +73,63 @@ Remove-Item Env:BLUEMOON_DB_URL, Env:BLUEMOON_DB_USER, Env:BLUEMOON_DB_PASSWORD
 
 Thông tin trong `compose.yaml` chỉ dùng cho local/demo, không dùng với dữ liệu thật.
 
+## Triển khai web
+
+Ba lựa chọn, **không cần chạy đồng thời**. Desktop vẫn dùng `compose.yaml` và `javafx:run`. Muốn dùng chung dữ liệu ngay trên máy, làm theo [README](../../README.md#chạy-web-và-triển-khai-cloudflare). Không mở cổng MySQL, cổng Java 8090 hoặc giao diện quản trị Docker ra Internet. Các cấu hình triển khai dưới đây dành cho **demo kín**, có lớp xác thực `preview` trước đăng nhập ứng dụng. Chỉ dùng dữ liệu giả vì OTP cố định và email mô phỏng. Không gửi khóa qua Git, ảnh chụp hay log.
+
+### 1. Cloudflare Containers — không phải bật máy cá nhân
+
+Dùng khi có Cloudflare Workers hỗ trợ Containers (có thể tính phí), Docker đang chạy lúc build, Node.js 24 và một database MySQL 8.4 riêng, bền vững, truy cập được từ container qua TLS. Cấp tài khoản riêng trên đúng schema, gồm quyền tạo, sửa bảng và chỉ mục khi nâng cấp. Không dùng root. Chứng chỉ máy chủ MySQL phải hợp lệ với hostname và được JVM tin cậy. Không lưu MySQL trong filesystem tạm của container. Vercel hoặc Pages tĩnh không chạy trực tiếp HTTP server Java 25 này.
+
+Từ gốc repo, kiểm tra trước, chưa đưa gì lên mạng:
+
+```powershell
+npm.cmd --prefix cloudflare ci
+npm.cmd --prefix cloudflare test
+npm.cmd --prefix cloudflare run check
+```
+
+Khi sẵn sàng phát hành, kiểm tra `name` trong `wrangler.jsonc` không trùng Worker đang dùng. Đăng nhập Cloudflare và chạy:
+
+```powershell
+.\cloudflare\node_modules\.bin\wrangler.cmd login
+npm.cmd --prefix cloudflare run deploy
+```
+
+Lần đầu Worker trả **503** cho đến khi đủ cấu hình. Tại **Workers & Pages → Worker vừa tạo → Settings → Variables and Secrets**, đặt cả năm giá trị dưới dạng **Secret**, lưu và triển khai thay đổi:
+
+| Tên | Giá trị |
+|---|---|
+| `BLUEMOON_WEB_ORIGIN` | Chính xác URL HTTPS của Worker, ví dụ `https://bluemoon-web.example.workers.dev` (không dấu `/` cuối). |
+| `BLUEMOON_DB_URL` | `jdbc:mysql://db.example.org:3306/bluemoon?sslMode=VERIFY_IDENTITY`, thay host, port và tên database. Không thêm tùy chọn khác hoặc nhúng mật khẩu. |
+| `BLUEMOON_DB_USER` | Tài khoản MySQL dành riêng cho web. |
+| `BLUEMOON_DB_PASSWORD` | Mật khẩu tài khoản đó. |
+| `WEB_ACCESS_KEY` | Khóa ngẫu nhiên lưu bằng trình quản lý mật khẩu, 32–128 ký tự ASCII gồm chữ, số, `_` hoặc `-`. |
+
+Mở URL, đăng nhập bằng `preview` và `WEB_ACCESS_KEY`, xác nhận `/healthz` trả `ok`. Trên database trống, **tự tạo quản trị viên đầu tiên tại `/setup` trước khi chia sẻ khóa**. Chưa xác thực phải nhận 401; 403 thường do sai tên miền. Nếu thay cấu hình kết nối, khởi động lại container để nhận biến mới. Chỉ dùng một instance vì phiên ở RAM. Sau 35 phút không có request, container có thể ngủ; lần mở đầu chậm hơn, phải đăng nhập lại khi khởi động lại và nhắc nợ chỉ chạy khi JVM hoạt động. Tắt hoặc xóa deployment trong Cloudflare khi kết thúc demo để dừng phát sinh chi phí; sao lưu database riêng.
+
+### 2. Docker cục bộ hoặc Cloudflare Tunnel
+
+Chạy `powershell -ExecutionPolicy Bypass -File .\start-web.ps1`. Docker Compose khởi tạo MySQL riêng, ứng dụng và Caddy; không nạp lại dữ liệu mẫu. Cổng mặc định chỉ nghe loopback. Giữ kín và sao lưu `.tools/web/.env` cùng `.tools/web/access.txt` ngoài Git; nếu mất phải khôi phục đúng cặp khóa của volume. Mở `https://localhost:8443`, dùng tên `preview` và mật khẩu trong `access.txt`, sau đó tạo quản trị viên. Chứng chỉ phát hành bởi CA nội bộ của Caddy, không phải chứng chỉ công cộng.
+
+**Chia sẻ tạm**: cài `cloudflared`. Trong cửa sổ thứ nhất chạy `cloudflared tunnel --url http://127.0.0.1:18091`. Giữ cửa sổ mở, lấy hostname ngẫu nhiên Cloudflare cấp. Trong cửa sổ thứ hai chạy lệnh sau, thay hostname ví dụ:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start-web.ps1 -Tunnel -Domain ten-ngau-nhien.trycloudflare.com -SkipBuild
+```
+
+**Tên miền cố định**: tạo Cloudflare Tunnel với public hostname trỏ tới `http://127.0.0.1:18091`, giữ nguyên Host, bắt buộc HTTPS tại Cloudflare và không cache nội dung. Chạy `powershell -ExecutionPolicy Bypass -File .\start-web.ps1 -Tunnel -Domain demo.example.org` với hostname của mình. Nếu đã chạy connector dạng service thì không cần token trong shell. Nếu chưa, đưa `TUNNEL_TOKEN` vào môi trường từ kho bí mật trước khi chạy, script sẽ chạy `cloudflared` ở foreground. Không ghi token vào lệnh hoặc source.
+
+Chỉ chia sẻ URL HTTPS sau khi tạo quản trị viên. Tunnel cần máy chủ đang bật. Dừng connector để ngừng chia sẻ rồi chạy lại script không có `-Tunnel -Domain` để trở về localhost. Mỗi lần đổi origin đều làm mất phiên web cũ. Để dừng mà không xóa dữ liệu, chọn **Stop** cho nhóm `bluemoon-web` trong Docker Desktop. Không xóa volume.
+
+### 3. Máy chủ Docker có DNS và IP công khai
+
+Chỉ khi muốn mở trực tiếp cổng 80/443, trỏ DNS tới máy chủ và chạy `powershell -ExecutionPolicy Bypass -File .\start-web.ps1 -Domain demo.example.org` **không** có `-Tunnel`. Caddy tự xin chứng chỉ. Cả hai cổng sẽ nghe trên mọi interface; bảo vệ bằng tường lửa và giới hạn người truy cập. Cần sao lưu MySQL trước các lần nâng cấp.
+
+## Mẫu xuất nhân khẩu
+
+Mặc định xuất XLSX nội bộ. Khi có mẫu đã duyệt, đặt `BLUEMOON_ROSTER_TEMPLATE` tới tệp XLSX tin cậy, `BLUEMOON_ROSTER_UNIT` tới đơn vị và `BLUEMOON_ROSTER_VERSION` tới phiên bản trên máy chạy Java. Với Docker, gắn mẫu chỉ đọc và truyền ba biến vào service `app`. Dùng một trang tính, không macro, liên kết ngoài hoặc công thức. Đặt `{{name}}` và các ô cần thiết trên **một dòng mẫu**: `{{number}}`, `{{apartment}}`, `{{household}}`, `{{birth}}`, `{{gender}}`, `{{id}}`, `{{relationship}}`, `{{arrival}}`, `{{status}}`, `{{departure}}`, `{{location}}`. Dùng `{{unit}}`, `{{version}}`, `{{date}}` trong tiêu đề. Kiểm tra bản in với đơn vị nhận trước khi sử dụng chính thức.
+
 ## Gửi thông báo kỳ thu qua email
 
 Trên máy chủ chạy dịch vụ gửi thư, cấu hình các biến `BLUEMOON_DB_*` để kết nối cùng MySQL với ứng dụng. Đặt các biến SMTP trong môi trường của dịch vụ.
