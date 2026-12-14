@@ -2,7 +2,7 @@
 
 ## Mục đích
 
-BlueMoon là ứng dụng desktop giúp ban quản trị và kế toán quản lý căn hộ, cư dân và các khoản thu của chung cư. Tài liệu tóm tắt phạm vi hiện có để nhóm, người dùng và QA cùng nắm.
+BlueMoon có giao diện JavaFX và web để ban quản trị, kế toán và cư dân quản lý hồ sơ, khoản thu và dịch vụ chung cư theo quyền. Tài liệu tóm tắt phạm vi hiện có để nhóm, người dùng và QA cùng nắm.
 
 Quy tắc tính phí chi tiết nằm trong [hướng dẫn nghiệp vụ](../guides/NGHIEP_VU.md). Các điểm còn mở theo dõi trong [đối chiếu Sprint 1](../qa/SPRINT1_COVERAGE_REVIEW.md).
 
@@ -12,7 +12,7 @@ Quy tắc tính phí chi tiết nằm trong [hướng dẫn nghiệp vụ](../gu
 |---|---|
 | Ban quản trị (`ADMIN`) | Quản lý hồ sơ, danh mục khoản thu, phương tiện, yêu cầu cư dân và tài khoản. |
 | Kế toán (`ACCOUNTANT`) | Quản lý danh mục khoản thu và hóa đơn tiện ích, phát hành kỳ thu, tra cứu bảng kê và công nợ, ghi nhận thanh toán và đóng góp, xem lịch sử thu. |
-| Cư dân (`RESIDENT`) | Xem thông tin căn hộ và cư dân trong hộ, theo dõi khoản phải thu và lịch sử, gửi yêu cầu cho ban quản trị. |
+| Cư dân (`RESIDENT`) | Xem căn hộ, hồ sơ theo phạm vi tài khoản, công nợ và phiếu thu được phép xem. Thành viên gắn nhân khẩu chỉ xem hồ sơ cá nhân của mình. Yêu cầu hỗ trợ và báo chuyển khoản thuộc người gửi. |
 
 Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục trên giao diện không thay được việc kiểm tra quyền.
 
@@ -23,13 +23,13 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 - Đăng nhập bằng tên đăng nhập, email hoặc số điện thoại đã đăng ký. Tạo tài khoản quản trị đầu tiên khi hệ thống chưa có tài khoản.
 - Phân quyền theo ba vai trò trên, cho người dùng tự đổi mật khẩu và khóa đăng nhập tạm thời sau nhiều lần nhập sai.
 - Quản trị viên có thể khóa, mở khóa và đổi vai trò tài khoản khác sau khi nhập lại mật khẩu. Vai trò cư dân cần liên kết với căn hộ đang hoạt động.
-- Quản trị viên xác minh danh tính người yêu cầu và xác nhận lại mật khẩu quản trị trước khi cấp lại mật khẩu cho tài khoản khác đang hoạt động. Cư dân đã xác minh có thể đặt lại mật khẩu bằng CCCD/CMND, số điện thoại và mã OTP qua SMS khi dịch vụ khôi phục được cấu hình.
+- Quản trị viên xác minh danh tính người yêu cầu và xác nhận lại mật khẩu quản trị trước khi cấp lại mật khẩu cho tài khoản khác đang hoạt động. Cư dân đã xác minh có thể đặt lại mật khẩu bằng CCCD/CMND, số điện thoại và mã OTP khi bật khôi phục. Bản demo mô phỏng OTP và email.
 - Khóa thủ công, đổi vai trò và cấp lại mật khẩu thu hồi phiên cũ. Quản trị viên xem được thời điểm và người thực hiện mỗi lần cấp lại mật khẩu thành công.
 - Tài khoản cư dân truy cập dữ liệu theo căn hộ. Ngừng sử dụng căn hộ hoặc ghi nhận người cuối cùng chuyển đi sẽ khóa tài khoản, thu hồi phiên và thông tin xác minh khôi phục. Ban quản trị kiểm tra lại trước khi mở khóa.
 
 ### Hồ sơ chung cư
 
-- Ban quản trị thêm và cập nhật căn hộ, cư dân, chủ hộ, phương tiện và biến động cư trú.
+- Ban quản trị thêm và cập nhật căn hộ, cư dân, chủ hộ, phương tiện và biến động cư trú. Kế toán được tra cứu căn hộ, nhân khẩu và biến động cư trú. Sơ đồ theo tầng chỉ hiển thị các căn hộ thuộc phạm vi được xem và khớp bộ lọc.
 - Hệ thống kiểm tra mã căn, hộ khẩu, giấy tờ và biển số theo quy tắc trong hướng dẫn nghiệp vụ.
 - Biến động cư trú được lưu để tra cứu; hiện chưa làm thay đổi số nhân khẩu dùng để tính phí.
 
@@ -47,12 +47,15 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 - Tiền nhận cấn vào khoản đang chọn; phần dư giữ lại cho căn hộ và có thể cấn vào kỳ phát hành sau.
 - Mã giao dịch dùng để từ chối ghi nhận trùng mã. Kế toán có thể ghép dòng sao kê với đóng góp chuyển khoản đã ghi nhận khi khớp mã, ngày và số tiền. Việc ghép không tạo thêm phiếu.
 - Mỗi thông báo thu phí mới lưu các dòng chi tiết tại thời điểm gửi để hiển thị trong hộp thư và email. Thông báo cũ thiếu chi tiết chỉ hiển thị nội dung đã lưu.
-- Người dùng tra cứu bảng kê, công nợ, lịch sử thu, in thông báo và xuất CSV.
+- Người dùng tra cứu bảng kê, công nợ, lịch sử thu, in thông báo và xuất CSV. Quản trị viên và kế toán in thông báo cả kỳ. Tải PDF nhiều biên lai chỉ thành công nếu người dùng được xem tất cả phiếu đã chọn.
+- Mã `BM` của từng khoản dùng chung cho thông báo, VietQR và đối soát. VietQR cần cấu hình tài khoản nhận và chỉ dùng cho khoản còn nợ. Giao dịch có nhiều mã cần đối soát thủ công.
+- Kế toán lọc sổ chi theo khoảng ngày, xem tổng chi, ghi và sửa khoản chi trong kỳ mở. Mỗi lần sửa lưu dữ liệu trước và sau, người sửa và thời điểm. Hệ thống từ chối biểu mẫu cũ kể cả khi số liệu đã được sửa trở về giá trị ban đầu.
+- Quản trị viên và kế toán xem lại báo cáo các tháng cũ. Excel tháng có bảng công nợ từng căn, gồm số phải thu, đã thu hồi và còn nợ.
 
 ### Tiện ích, đóng góp và yêu cầu cư dân
 
 - Kế toán nhập hóa đơn điện, nước hoặc internet trước khi phát hành kỳ.
-- Đóng góp tự nguyện ghi nhận riêng, không cộng vào công nợ bắt buộc.
+- Đóng góp tự nguyện ghi nhận riêng, không cộng vào công nợ bắt buộc. Kế toán có thể dừng và mở lại đợt trong khung ngày đã đặt. Phiếu đã thu được giữ nguyên. Cư dân được xem tổng và xuất lịch sử đóng góp theo phạm vi của hộ sau bàn giao.
 - Cư dân gửi yêu cầu; ban quản trị phân loại, cập nhật trạng thái và ghi chú xử lý.
 
 ## Quy tắc quan trọng
@@ -64,7 +67,7 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 
 ## Yêu cầu chất lượng
 
-- Ứng dụng desktop JavaFX, dữ liệu trong MySQL, giao diện tiếng Việt.
+- JavaFX và web dùng chung nghiệp vụ và MySQL, giao diện tiếng Việt.
 - Số tiền tính và hiển thị phải nhất quán; thao tác tài chính cần có lịch sử để đối chiếu.
 - Mật khẩu băm bằng BCrypt, không lưu mật khẩu thuần.
 - Lỗi kết nối hoặc dữ liệu không hợp lệ phải báo cho người dùng; thao tác ghi không để lại dữ liệu dở dang.
@@ -83,15 +86,18 @@ US-001 và US-002 lần lượt thuộc PB-001 và PB-002, cùng liên quan NFR-
 
 Các đề xuất dưới đây chưa có User Story trong ma trận. Bảng ghi lại phạm vi thực tế để tránh tính nhầm vào kết quả nghiệm thu 31 User Story.
 
-| Yêu cầu | Tình trạng trên desktop |
+| Yêu cầu | Phạm vi JavaFX và web |
 |---|---|
-| RAW-014 | Ban quản trị gửi cảnh báo khẩn trong ứng dụng. Chưa có dịch vụ đẩy thông báo đến điện thoại. |
-| RAW-021, RAW-026 | Tài khoản theo căn hộ. Chưa có tài khoản phụ do chủ hộ tự cấp hoặc quy trình bàn giao lịch sử giữa chủ cũ và chủ mới. Cần xác định quyền truy cập của từng người trước khi cho phép kế thừa. |
-| RAW-018 | Chỉ theo dõi nợ và nhắc nợ. Chưa có quy định về lãi suất, thời điểm tính và miễn giảm để tự động cộng tiền phạt. |
-| RAW-022 | Chưa quản lý thẻ ra vào. Việc khóa thẻ do nợ phí cần thẩm định riêng về thẩm quyền và an toàn. |
-| RAW-015, RAW-019, RAW-024, RAW-029 | Đánh giá kỹ thuật viên, khách qua đêm, nhà thầu và bỏ phiếu đang chờ xác nhận phạm vi. |
+| RAW-014 | Ban quản trị gửi cảnh báo khẩn trong ứng dụng. Cư dân xác nhận đã đọc. |
+| RAW-015 | Người gửi đánh giá một lần theo yêu cầu bảo trì đã xử lý. |
+| RAW-018 | Mặc định tắt. Quản trị viên nhập văn bản, lãi suất, ngày hiệu lực và ân hạn cho phí SERVICE theo m². Kế toán duyệt từng khoản hoặc hệ thống tự ghi khi phát hành kỳ hiện tại nếu quản trị viên bật riêng tùy chọn này. Lưu quyết định ghi hoặc miễn theo từng khoản gốc. |
+| RAW-019 | Cư dân đăng ký khách qua đêm và quản trị viên duyệt trong sổ nội bộ. |
+| RAW-021, RAW-026 | Chủ hộ đã xác minh tạo tài khoản cho thành viên cùng hộ. Quản trị viên bàn giao quyền cho người đủ điều kiện, thu hồi phiên cũ, giữ công nợ và số dư của căn. Phiếu thu cũ không chuyển cho chủ mới. |
+| RAW-022 | Quản trị viên ghi nhận cấp, tạm khóa, mở lại, mất và trả thẻ. Không kết nối phần cứng hoặc tự khóa do nợ phí. |
+| RAW-024 | Quản lý nhà thầu và liên kết với khoản chi để tổng hợp theo tháng. |
+| RAW-029 | Bỏ phiếu tham khảo nội bộ, mỗi căn một phiếu cho mỗi cuộc. |
 
 ## Những việc bản hiện tại chưa làm
 
 - Biến động cư trú chưa dùng trong phép tính số nhân khẩu.
-- Đây là bản desktop phục vụ đồ án và demo; cấu hình mẫu trong repo không dành cho dữ liệu thật.
+- Cấu hình demo chỉ dùng dữ liệu giả. Chưa nghiệm thu mẫu nhân khẩu của cơ quan tiếp nhận, chứng thư tổ chức, máy in vật lý hoặc dịch vụ gửi tin thật.

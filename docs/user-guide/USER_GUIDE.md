@@ -27,7 +27,7 @@ Ban quản trị và kế toán đều có thể mở **Thu phí → Khoản thu
 - **Biến động cư trú** để ghi nhận thường trú, tạm trú hoặc tạm vắng theo ngày và lưu lịch sử. Ngày bắt đầu và ngày kết thúc đều được tính. Khi các khoảng thời gian chồng nhau, dùng bản ghi có ngày bắt đầu gần nhất. Nếu trùng ngày, dùng lần ghi nhận mới nhất.
 - Trong **Nhân khẩu**, tìm theo căn hộ hoặc họ tên, chọn trạng thái cư trú rồi bấm **Tìm kiếm**. **Chưa ghi nhận** nghĩa là không có biến động nào có hiệu lực hôm nay. Bấm **Xóa lọc** để xem lại toàn bộ danh sách.
 - Trong **Nhân khẩu**, chọn **Chuyển đi** ở dòng cần cập nhật, chọn ngày và xác nhận. Nếu chủ hộ chuyển đi và còn người ở lại, chọn chủ hộ mới. Dùng **Gồm người đã chuyển đi** để xem ngày chuyển đi. Khi một người chuyển sang căn hộ khác, ghi nhận chuyển đi ở căn cũ rồi dùng **Thêm nhân khẩu** ở căn mới. Kiểm tra quyền truy cập căn hộ của tài khoản liên quan trong **Tài khoản & phân quyền**.
-- Trong **Căn hộ**, chọn tầng để lọc ngay danh sách. Dùng **Tìm kiếm** để kết hợp tầng với mã căn, vị trí, mã hộ hoặc liên hệ. **Xóa lọc** trả về toàn bộ danh sách. Cột **Vị trí** lưu địa chỉ riêng với mã căn. Tài khoản cư dân dùng chung phạm vi dữ liệu của căn hộ, không chứng minh danh tính từng nhân khẩu. Khi ngừng sử dụng căn hoặc nhân khẩu cuối cùng chuyển đi, hệ thống khóa tài khoản cư dân liên quan và thu hồi thông tin khôi phục. Kiểm tra lại chủ thể và thông tin khôi phục trước khi mở khóa. Phản ánh được ghi theo tài khoản đăng nhập.
+- Trong **Căn hộ**, chọn tầng để lọc ngay danh sách. Dùng **Tìm kiếm** để kết hợp tầng với mã căn, vị trí, mã hộ hoặc liên hệ. **Xóa lọc** trả về toàn bộ danh sách. Cột **Vị trí** lưu địa chỉ riêng với mã căn. Tài khoản cư dân cùng hộ xem chung phí và công nợ. Phạm vi hồ sơ cá nhân phụ thuộc liên kết giữa tài khoản và nhân khẩu. Khi ngừng sử dụng căn hoặc nhân khẩu cuối cùng chuyển đi, hệ thống khóa tài khoản cư dân liên quan và thu hồi thông tin khôi phục. Kiểm tra lại chủ thể và thông tin khôi phục trước khi mở khóa. Phản ánh được ghi theo tài khoản đăng nhập.
 - **Nhân khẩu** và **Công nợ theo hộ** phân trang. Xuất tệp lấy toàn bộ kết quả theo bộ lọc, không chỉ trang đang xem. Thu hẹp bộ lọc nếu vượt 10.000 dòng. Excel bỏ các căn chưa có nhân khẩu; bảo vệ tệp vì có thông tin định danh.
 - Mặc định Excel dùng mẫu nội bộ. Để dùng mẫu do cơ quan tiếp nhận phê duyệt, đặt `BLUEMOON_ROSTER_TEMPLATE` là đường dẫn XLSX, `BLUEMOON_ROSTER_UNIT` là đơn vị và `BLUEMOON_ROSTER_VERSION` là phiên bản trước khi mở app. Dùng một trang tính, không macro, công thức hoặc liên kết ngoài. Tiêu đề có thể chứa `{{unit}}`, `{{version}}`, `{{date}}`. Dành đúng một dòng văn bản làm mẫu; mỗi ô dữ liệu chứa một trường: `{{name}}` (bắt buộc), `{{number}}`, `{{apartment}}`, `{{location}}`, `{{household}}`, `{{birth}}`, `{{gender}}`, `{{id}}`, `{{relationship}}`, `{{arrival}}`, `{{status}}`, `{{departure}}`. Lưu sang tệp mới và đối chiếu với mẫu gốc trước khi nộp.
 - **Đóng góp:** chọn quỹ để xem thời gian áp dụng, tổng thực nhận và các phiếu đóng góp; có thể xuất CSV cho quỹ đang chọn.
@@ -36,9 +36,13 @@ Ban quản trị và kế toán đều có thể mở **Thu phí → Khoản thu
 
 ## Kế toán
 
+### Tra cứu theo tầng
+
+Trong **Căn hộ**, chọn tầng hoặc tìm theo mã căn rồi mở **Sơ đồ theo tầng**. Mỗi ô ghi mã căn và tình trạng sử dụng. Sơ đồ nhóm căn theo tầng dựa trên mã căn. Kế toán có thể tra cứu **Căn hộ**, **Nhân khẩu** và **Biến động cư trú**. Chỉ ban quản trị được sửa hồ sơ. Cư dân chỉ thấy căn của mình.
+
 ### Theo dõi đóng góp tự nguyện
 
-Trong **Công nợ & thu tiền → Đóng góp**, bấm **Tạo đợt đóng góp** và nhập mã, tên quỹ, ngày bắt đầu và ngày kết thúc. Chọn quỹ rồi bấm **Ghi nhận đóng góp** để lưu số tiền và ngày thực nhận của từng căn hộ. Với đợt có thời hạn, ngày thực nhận phải nằm trong khoảng đã chọn, kể cả hai ngày đầu và cuối. Không lập phiếu nếu hộ không đóng. Tổng đã nhận và CSV chỉ gồm các phiếu của quỹ đang chọn; các khoản này không phát sinh công nợ.
+Trong **Công nợ & thu tiền → Đóng góp**, bấm **Tạo đợt đóng góp** và nhập mã, tên quỹ, ngày bắt đầu và ngày kết thúc. Chọn quỹ rồi bấm **Ghi nhận đóng góp** để lưu số tiền và ngày thực nhận của từng căn hộ. Với đợt có thời hạn, ngày thực nhận phải nằm trong khoảng đã chọn, kể cả hai ngày đầu và cuối. Không lập phiếu nếu hộ không đóng. Tổng đã nhận và CSV chỉ gồm các phiếu của quỹ đang chọn. Kế toán chọn **Dừng đợt** để ngừng nhận tiền sớm hoặc **Mở lại đợt** để tiếp tục trong thời hạn ban đầu. Các phiếu đã thu được giữ nguyên và không phát sinh công nợ.
 
 ### Chuẩn bị và phát hành kỳ thu
 
@@ -84,7 +88,9 @@ BlueMoon giữ phiếu gốc và lưu ngày, lý do, tài khoản ghi sổ cùng
 4. Với đóng góp chuyển khoản, ghi đúng mã giao dịch ngân hàng, ngày và số tiền. Sao kê nhập sau sẽ tự ghép khi khớp; nếu đã nhập sao kê trước thì chọn dòng đang chờ và bấm **Ghép đóng góp** sau khi ghi nhận đóng góp. Không tạo thêm phiếu thu cho khoản này.
 5. Bỏ chọn **Chỉ hiện giao dịch chờ xử lý** để xem các dòng đã ghép cùng mã phiếu thu hoặc đóng góp.
 
-Mở **Sổ chi phí** để ghi ngày chi, loại chi phí, nội dung và số tiền. **Báo cáo thu-chi** hiển thị số tiền thực nhận và số đã chi trong tháng, cùng công nợ và tỷ lệ thu hồi của kỳ tương ứng. Quản trị viên cũng có quyền xem báo cáo.
+Mở **Sổ chi phí** để ghi ngày chi, loại chi phí, nội dung và số tiền. Chọn **Từ ngày** và **Đến ngày** để xem các khoản chi và tổng tiền trong khoảng đó, tính cả hai ngày. Có thể bỏ trống một hoặc cả hai mốc. Nếu có người đã sửa khoản chi kể từ khi mở biểu mẫu, hãy mở lại khoản chi và đối chiếu **Lịch sử sửa** trước khi lưu.
+
+**Báo cáo thu-chi** hiển thị số tiền thực nhận và số đã chi trong tháng, cùng công nợ và tỷ lệ thu hồi của kỳ tương ứng. Quản trị viên cũng có quyền xem báo cáo.
 
 ### Thông báo thu phí và nhắc nợ
 
@@ -95,14 +101,16 @@ Chỉ Ban quản trị có thể vào **Cảnh báo khẩn cấp** để gửi �
 1. Trong **Gửi thông báo**, chọn kỳ và loại thông báo. Bấm **Tải danh sách**, chọn các căn cần nhận rồi xác nhận gửi. Với **Thông báo kỳ thu**, chọn **Mô phỏng email** để ghi thêm kết quả mô phỏng theo địa chỉ email của tài khoản cư dân đang hoạt động. Kết quả hiển thị số căn thiếu địa chỉ nhận.
 2. Mở **Lịch sử gửi** để kiểm tra căn hộ, kỳ, số tiền và thời điểm gửi trong ứng dụng. Mỗi căn nhận một thông báo phát hành cho mỗi kỳ và tối đa một nhắc nợ mỗi ngày cho kỳ đó.
 3. Mở **Lịch sử email** và bấm **Làm mới** để xem địa chỉ nhận, thời điểm và kết quả. Trạng thái **Gửi giả lập** cho biết ứng dụng đã ghi lịch sử mà không gửi thư.
-4. Trong **Lịch nhắc nợ**, bật nhắc định kỳ, chọn khoảng cách từ 1 đến 30 ngày rồi bấm **Lưu lịch nhắc**. BlueMoon gửi các nhắc nợ định kỳ trong ứng dụng khi cửa sổ desktop đang mở.
+4. Trong **Lịch nhắc nợ**, bật nhắc định kỳ, chọn khoảng cách từ 1 đến 30 ngày rồi bấm **Lưu lịch nhắc**. BlueMoon kiểm tra lịch khi ứng dụng JavaFX hoặc máy chủ web đang chạy. Nếu cả hai đều tắt, hệ thống không gửi nhắc nợ trong thời gian đó.
 
 ## Cư dân
 
 - Khi quên mật khẩu, chọn **Lấy lại mật khẩu** ở màn hình đăng nhập. Nhập CCCD/CMND và số điện thoại đã được Ban quản trị xác minh, sau đó nhập mã OTP và xác nhận mật khẩu mới. Nếu đang dùng [chế độ demo](../../README.md#khôi-phục-mật-khẩu-trong-bản-demo), nhập mã hiển thị trên biểu mẫu.
-- **Thông tin hộ** có hai tab **Căn hộ** và **Nhân khẩu** của hộ đang đăng nhập.
+- **Thông tin hộ** có hai tab **Căn hộ** và **Nhân khẩu**. Tài khoản thành viên gắn với nhân khẩu chỉ thấy hồ sơ cá nhân của mình.
+- Mở **Đóng góp** để xem lịch sử, tổng số tiền hộ đã đóng và xuất CSV. Các khoản đóng góp trước lần bàn giao gần nhất được giữ riêng cho hộ cũ.
 - Trong **Phí & công nợ**, mở tab **Bảng kê phải thu** hoặc **Công nợ** để xem khoản cần nộp. Trong **Lịch sử nộp tiền**, chọn một phiếu để xem **Lịch sử xử lý**, xuất PDF hoặc in biên lai của căn mình.
 - Trong **Lịch sử nộp tiền → Sao kê phí cả năm**, chọn năm rồi bấm **Lưu PDF chưa ký** để lưu bản đối chiếu. Để tải bản ký số, bấm **Mở trang tải PDF ký số** hoặc mở địa chỉ HTTPS do Ban quản trị cung cấp. Đăng nhập bằng tài khoản cư dân, nhập **Năm sao kê** và bấm **Tải PDF ký số**. Sao kê cộng tiền theo ngày thực nhận, ghi riêng các khoản hoàn hoặc hủy theo ngày hiệu lực và in tổng thực thu. Mở tệp bằng trình đọc PDF để xem chữ ký và chứng thư của đơn vị.
+- Trên web BlueMoon, mở **Sao kê phí hằng năm**, nhập **Năm sao kê** và bấm **Xem sao kê**. Nếu có giao dịch, chọn **Tải sao kê PDF**. Máy chủ ký tệp khi đã cấu hình chứng thư. Nếu chưa có chứng thư, tên tệp có đuôi `-chua-ky.pdf`.
 - Bấm biểu tượng chuông để mở **Thông báo thu phí**, nơi hiển thị thông báo kỳ thu, nhắc nợ và xác nhận đã nhận tiền của căn hộ. Bấm **Làm mới** để cập nhật. Dùng mã `PT-…` trong xác nhận để tìm và xuất biên lai tại **Lịch sử nộp tiền**.
 - Mở **Phí & công nợ → Thanh toán**. Ở dòng còn nợ, mở **Thao tác → Chuyển khoản**. Khi có nút **Xem mã QR**, quét bằng ứng dụng ngân hàng để điền số tiền còn nợ và nội dung của khoản đang xem. Kiểm tra tên người nhận, số tài khoản và số tiền trước khi chuyển.
 - Sau khi chuyển tiền, nhập tên người chuyển, ngày, số tiền và mã giao dịch do ngân hàng cấp rồi bấm **Gửi đối chiếu**. Mở **Phí & công nợ → Chuyển khoản** để theo dõi kết quả. Công nợ giảm sau khi kế toán xác nhận. Nếu giao dịch bị từ chối, xem lý do trước khi gửi lại.
@@ -110,21 +118,24 @@ Chỉ Ban quản trị có thể vào **Cảnh báo khẩn cấp** để gửi �
 
 ## Tài khoản hộ và cộng đồng
 
-- **Tài khoản hộ**: chủ hộ đã xác minh số nhận OTP chọn thành viên đang ở trong căn, nhập số riêng của thành viên và mật khẩu hiện tại của chủ hộ. Sau khi quản trị viên đối chiếu hồ sơ và xác minh số, thành viên dùng **Quên mật khẩu** để đặt mật khẩu riêng. Các tài khoản cùng xem phí của căn hộ, nhưng không xem yêu cầu hỗ trợ hoặc đăng ký khách của nhau.
+- **Tài khoản hộ**: chủ hộ đã xác minh số nhận OTP chọn thành viên đang ở trong căn, nhập số riêng của thành viên và mật khẩu hiện tại của chủ hộ. Sau khi đối chiếu hồ sơ và xác minh số, quản trị viên có thể **Cấp lại mật khẩu** và giao riêng cho thành viên. Thành viên đăng nhập bằng số điện thoại rồi đổi mật khẩu. Khi có OTP, thành viên cũng có thể tự đặt mật khẩu qua chức năng khôi phục. Các tài khoản cùng xem phí của căn hộ, nhưng không xem yêu cầu hỗ trợ hoặc đăng ký khách của nhau.
 - **Bàn giao**: quản trị viên chọn người nhận đã xác minh và xác nhận thu hồi quyền. Các phiên cũ hết hiệu lực; công nợ và số dư vẫn thuộc căn hộ. Phiếu thu trước bàn giao không chuyển cho chủ mới. Ghi nhận chuyển đi riêng tại **Nhân khẩu**.
 - **Cộng đồng**: quản trị viên mở/đóng cuộc bỏ phiếu và duyệt khách. Mỗi căn một phiếu tham khảo. Đăng ký khách qua đêm chỉ là sổ nội bộ, không thay thế khai báo lưu trú. Người gửi yêu cầu bảo trì có thể đánh giá một lần sau khi yêu cầu được giải quyết.
 
 ## Thẻ, nhà thầu và lãi chậm nộp
 
-- **Thẻ & nhà thầu**: quản trị viên ghi nhận việc cấp, báo mất hoặc trả thẻ. Đây là sổ theo dõi, không điều khiển cửa hoặc khóa thẻ khi có nợ. Kế toán liên kết khoản chi với nhà thầu khi kỳ còn mở. Hai vai trò đều xem được tổng theo tháng.
-- **Lãi chậm nộp** mặc định tắt. Khi có văn bản phê duyệt, quản trị viên chọn phí dịch vụ, thời gian ân hạn, lãi suất năm và ngày hiệu lực. Kế toán kiểm tra dự tính rồi xác nhận ghi lãi vào kỳ hiện tại còn mở hoặc miễn kèm lý do. Mỗi khoản gốc chỉ có một quyết định, không tính lãi trên lãi.
+- **Thẻ & nhà thầu**: quản trị viên ghi nhận việc cấp, tạm khóa, mở lại, báo mất hoặc trả thẻ. Đây là sổ theo dõi, không điều khiển cửa hoặc khóa thẻ khi có nợ. Kế toán liên kết khoản chi với nhà thầu khi kỳ còn mở. Hai vai trò đều xem được tổng theo tháng.
+- **Lãi chậm nộp** mặc định tắt. Khi có văn bản phê duyệt, quản trị viên chọn phí dịch vụ, thời gian ân hạn, lãi suất năm và ngày hiệu lực. Kế toán kiểm tra dự tính rồi xác nhận ghi lãi vào kỳ hiện tại còn mở hoặc miễn kèm lý do. Nếu văn bản cho phép, quản trị viên đánh dấu **Tự ghi lãi khi phát hành kỳ hiện tại**. Khi đó kế toán cần miễn các khoản ngoại lệ trước khi phát hành. Hệ thống chỉ tự ghi trong tháng hiện tại, từ ngày phát hành đến hạn nộp, nếu mã căn và tên hộ vẫn khớp. Lãi đơn bằng dư gốc nhân lãi suất năm theo phần trăm nhân số ngày tính lãi rồi chia 36.500, làm tròn đến đồng. Mỗi khoản gốc chỉ có một quyết định, không tính lãi trên lãi.
 - **Kỳ thu**: chốt sổ để ngăn sửa số liệu của kỳ; nếu cần điều chỉnh, dùng thao tác mở lại theo quyền và kiểm tra lịch sử. **Sao kê ngân hàng** cho phép đối chiếu khoản đóng góp chuyển khoản riêng với thu phí.
 
 ## In, xuất và xem số liệu
 
-- Lọc đúng kỳ và căn hộ trước khi in thông báo hoặc xuất CSV.
+- Lọc đúng kỳ và căn hộ trước khi in thông báo hoặc xuất CSV. Trên web chọn **Xem sổ → In thông báo cả kỳ**, dùng Ctrl+P để lưu PDF. Trong **Lịch sử thu**, đánh dấu từ 1 đến 128 phiếu rồi chọn **Tải biên lai đã chọn (PDF)**.
+- Trên web, cư dân chọn khoản còn nợ trong **Chuyển khoản**, bấm **Xem hướng dẫn chuyển khoản** để xem VietQR nếu đã cấu hình. Mỗi khoản có một mã `BM` riêng. Giao dịch gộp nhiều mã cần kế toán đối chiếu thủ công.
+- Kế toán mở **Chi phí → Lịch sử sửa** để xem nội dung trước và sau mỗi lần sửa, người sửa và thời điểm. Lịch sử bắt đầu từ khi nâng cấp.
+- Để tra cứu tháng cũ trong JavaFX, nhập tháng theo dạng `2026-10` rồi chọn **Xem báo cáo**. Trang **Công nợ theo căn** trong Excel tháng ghi số phải thu, đã thu hồi và còn nợ của kỳ theo mã căn.
 - Trong **Báo cáo thu-chi**, chọn tháng rồi bấm **Xuất Excel tháng** để lưu `.xlsx` hoặc **Xuất PDF tháng** để lưu `.pdf`. Mục **Xuất PDF năm** lấy cả 12 tháng của năm đang chọn. Nếu máy đã cấu hình chứng thư ký báo cáo, mở mục chữ ký trong trình đọc PDF để kiểm tra chứng thư và tính toàn vẹn. Khi chưa cấu hình, PDF ghi rõ trạng thái chưa ký.
-- Trên điện thoại, mở địa chỉ HTTPS của trang báo cáo do Ban quản trị cung cấp. Đăng nhập bằng tài khoản quản trị hoặc kế toán, chọn **Tháng báo cáo** rồi bấm **Xem báo cáo**. Trang hiển thị tiền thu, chi phí, chênh lệch và tỷ lệ thu hồi của kỳ tương ứng. Mở **Chi tiết theo loại khoản** để xem các nhóm thu, chi và công nợ. Bấm **Đăng xuất** khi dùng xong, nhất là trên thiết bị dùng chung.
+- Trên web, đăng nhập bằng tài khoản quản trị hoặc kế toán, mở **Báo cáo thu chi tháng**, chọn **Tháng báo cáo** rồi bấm **Xem báo cáo**. Xem tiền thu, chi phí và chênh lệch ở **Dòng tiền trong tháng**, tỷ lệ thu ở **Công nợ của kỳ thu** và từng khoản ở **Chi tiết**. Chọn **Tải PDF**, **Tải Excel (XLSX)** hoặc **Tải báo cáo PDF cả năm** để lưu tệp.
 - Xuất xong thì kiểm tra lại tổng tiền và nội dung.
 - Đóng góp tự nguyện không làm giảm công nợ bắt buộc. Số dư nộp trước chỉ được xét khi phát hành kỳ sau.
 
