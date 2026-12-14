@@ -39,6 +39,7 @@ import java.sql.SQLException;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -119,7 +120,7 @@ final class DashboardView extends VBox {
     private void loadStaff(BillingPeriod period) {
         int load = ++staffLoad;
         boolean accountant = user.role() == Role.ACCOUNTANT;
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
         if (period == null) {
             context.getChildren().setAll(Ui.label("Chưa phát hành kỳ thu", "bm-muted"));
         } else {
@@ -134,10 +135,7 @@ final class DashboardView extends VBox {
         Ui.runInBackground(() -> {
             var debts = period == null ? List.<HouseholdDebt>of()
                     : services.collections().debts(user, period.id(), null, null, null);
-            var payments = services.collections().payments(user, "");
-            return new StaffData(debts, accountant ? payments.stream()
-                    .filter(payment -> payment.paidAt().toLocalDate().equals(today)).toList()
-                    : payments.stream().limit(4).toList());
+            return new StaffData(debts, services.collections().dashboardPayments(user, today));
         }, data -> {
             if (load == staffLoad) showStaff(period, today, accountant, data);
         }, failure -> {
@@ -284,7 +282,7 @@ final class DashboardView extends VBox {
             BillingPeriod period = published.isEmpty() ? null : published.getFirst();
             var charges = period == null ? List.<ChargeSummary>of() : services.collections().charges(user, period.id(), "");
             var debts = services.collections().debts(user, null, null, null, null, "");
-            var payments = services.collections().payments(user, "").stream().limit(2).toList();
+            var payments = services.collections().dashboardPayments(user, LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
             var requests = services.residentRequests().list(user).stream()
                     .sorted(Comparator.comparing(ResidentRequest::createdAt).reversed()).limit(1).toList();
             return new ResidentData(apartment, residents, period, charges, debts, payments, requests);
@@ -407,17 +405,13 @@ final class DashboardView extends VBox {
     }
 
     private static HBox bankInformation(List<ChargeSummary> charges) {
-        String bank = setting("BLUEMOON_BANK_NAME");
-        String account = setting("BLUEMOON_BANK_ACCOUNT");
-        String holder = setting("BLUEMOON_BANK_HOLDER");
-        if (bank.isEmpty() || account.isEmpty() || holder.isEmpty()) {
-            return Ui.alert("Liên hệ Ban quản trị để biết thông tin chuyển khoản.", "warning", "alert-triangle");
+        if (PaymentQr.configured().isEmpty() || PaymentQr.isDemo()) {
+            return Ui.alert(PaymentQr.bankInformation(), "warning", "alert-triangle");
         }
         var open = charges.stream().filter(charge -> charge.balance().signum() > 0).toList();
         String reference = open.size() == 1 ? "Nội dung chuyển khoản " + PaymentQr.reference(open.getFirst().id())
                 : "Xem nội dung chuyển khoản của từng khoản tại Phí & công nợ.";
-        return Ui.alert("Chuyển khoản: " + bank + " · " + account + "\nChủ tài khoản: " + holder + "\n" + reference,
-                "info", "info");
+        return Ui.alert(PaymentQr.bankInformation() + "\n" + reference, "info", "info");
     }
 
     private void printNotices(BillingPeriod period, Button print) {
@@ -496,11 +490,6 @@ final class DashboardView extends VBox {
                 : hour < 18 ? "Chào buổi chiều" : "Chào buổi tối";
         String name = displayName == null ? "" : displayName.strip();
         return name.isEmpty() ? greeting : greeting + ", " + name.substring(name.lastIndexOf(' ') + 1);
-    }
-
-    private static String setting(String name) {
-        String value = System.getenv(name);
-        return value == null ? "" : value.strip();
     }
 
     private static String paymentMethod(PaymentRecord payment) {

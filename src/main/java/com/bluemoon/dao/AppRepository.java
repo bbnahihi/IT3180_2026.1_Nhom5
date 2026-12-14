@@ -1286,16 +1286,24 @@ public final class AppRepository {
     }
 
     public List<BillingPeriod> listBillingPeriods() throws SQLException {
+        return listBillingPeriods(null);
+    }
+
+    public List<BillingPeriod> listBillingPeriods(Long apartmentId) throws SQLException {
         String sql = """
                 SELECT p.id, p.period_year, p.period_month, p.issue_date, p.due_date, p.closed,
                        COUNT(c.id) AS charge_count, COALESCE(SUM(c.amount), 0) AS total_amount
                 FROM billing_periods p LEFT JOIN charges c ON c.billing_period_id = p.id
+                    AND (? IS NULL OR c.apartment_id = ?)
                 GROUP BY p.id ORDER BY p.period_year DESC, p.period_month DESC
                 """;
         List<BillingPeriod> periods = new ArrayList<>();
-        try (Connection connection = database.openConnection(); Statement query = connection.createStatement();
-             ResultSet result = query.executeQuery(sql)) {
-            while (result.next()) periods.add(readPeriod(result));
+        try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
+            query.setObject(1, apartmentId, Types.BIGINT);
+            query.setObject(2, apartmentId, Types.BIGINT);
+            try (ResultSet result = query.executeQuery()) {
+                while (result.next()) periods.add(readPeriod(result));
+            }
         }
         return periods;
     }
@@ -1695,7 +1703,8 @@ public final class AppRepository {
                 case PAID -> " AND total_due > 0 AND paid = total_due";
             };
         }
-        if (filter.age() != DebtAge.ALL) sql += " AND total_due > paid";
+        if (filter.age() == DebtAge.FOLLOW_UP) sql += " AND (total_due > paid OR credit_balance > 0)";
+        else if (filter.age() != DebtAge.ALL) sql += " AND total_due > paid";
         if (filter.age() == DebtAge.OVERDUE || filter.age() == DebtAge.AGED) {
             sql += filter.age() == DebtAge.AGED ? " AND DATE_ADD(due_date, INTERVAL 3 MONTH) < ?" : " AND due_date < ?";
             params.add(Date.valueOf(filter.asOf()));
@@ -1969,6 +1978,10 @@ public final class AppRepository {
     }
 
     public List<PaymentRecord> listPayments(String search, Long apartmentId) throws SQLException {
+        return listPayments(search, apartmentId, null, 0);
+    }
+
+    public List<PaymentRecord> listPayments(String search, Long apartmentId, LocalDate day, int maxRows) throws SQLException {
         String sql = """
                 SELECT pm.id, COALESCE(c.apartment_code_snapshot, a.code) AS code,
                        COALESCE(%1$s, a.household_name) AS household_name, f.name AS fee_name,
@@ -1987,8 +2000,9 @@ public final class AppRepository {
                              OR pm.payer_name LIKE ? OR pm.reference LIKE ? OR pm.note LIKE ?
                              OR c.apartment_code_snapshot LIKE ? OR %1$s LIKE ?
                              OR CONCAT('PT-', pm.id) = UPPER(?))
+                %2$s
                 ORDER BY pm.paid_at DESC, pm.id DESC
-                """.formatted(householdSnapshot(apartmentId));
+                """.formatted(householdSnapshot(apartmentId), day == null ? "" : "AND pm.paid_at >= ? AND pm.paid_at < ?");
         List<PaymentRecord> payments = new ArrayList<>();
         String term = search == null ? "" : search.trim();
         String pattern = "%" + term + "%";
@@ -1998,6 +2012,11 @@ public final class AppRepository {
             query.setString(3, term);
             for (int index = 4; index <= 11; index++) query.setString(index, pattern);
             query.setString(12, term);
+            if (day != null) {
+                query.setTimestamp(13, Timestamp.valueOf(day.atStartOfDay()));
+                query.setTimestamp(14, Timestamp.valueOf(day.plusDays(1).atStartOfDay()));
+            }
+            query.setMaxRows(maxRows);
             try (ResultSet result = query.executeQuery()) {
                 while (result.next()) {
                     Timestamp paidAt = result.getTimestamp("paid_at");

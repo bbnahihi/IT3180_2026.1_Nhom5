@@ -10,7 +10,7 @@ public final class AccessRules {
     private AccessRules() {}
 
     public static void requireSignedIn(AppUser user) throws SQLException {
-        if (user == null) throw new SecurityException("Vui lòng đăng nhập để tiếp tục.");
+        if (user == null || user.role() == null) throw new SecurityException("Vui lòng đăng nhập để tiếp tục.");
         if (user.session() != null && !user.session().validator().isCurrent(user)) {
             throw new SessionExpiredException();
         }

@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 
 public final class CollectionService {
     private final AppRepository repository;
@@ -64,7 +65,7 @@ public final class CollectionService {
                 null, false).rows();
     }
 
-    public enum DebtAge { ALL, OUTSTANDING, OVERDUE, AGED }
+    public enum DebtAge { ALL, OUTSTANDING, OVERDUE, AGED, FOLLOW_UP }
     public record DebtFilter(Long periodId, Integer floorFrom, Integer floorTo, ChargeStatus status,
                              String apartmentSearch, DebtAge age, LocalDate asOf) {}
     public record DebtSummary(long total, BigDecimal totalDue, BigDecimal paid, long complete, long billed,
@@ -176,10 +177,23 @@ public final class CollectionService {
     }
 
     public List<PaymentRecord> payments(AppUser user, String search) throws SQLException {
+        return payments(user, search, null);
+    }
+
+    public List<PaymentRecord> dashboardPayments(AppUser user, LocalDate today) throws SQLException {
+        return payments(user, "", Objects.requireNonNull(today));
+    }
+
+    private List<PaymentRecord> payments(AppUser user, String search, LocalDate dashboardDate) throws SQLException {
         AccessRules.requireSignedIn(user);
-        if (user.role() != Role.RESIDENT) return repository.listPayments(search);
-        if (user.apartmentId() == null) return List.of();
-        return repository.listPayments(search, user.apartmentId());
+        Long apartmentId = user.role() == Role.RESIDENT ? user.apartmentId() : null;
+        if (user.role() == Role.RESIDENT && apartmentId == null) return List.of();
+        if (dashboardDate == null) return repository.listPayments(search, apartmentId);
+        return switch (user.role()) {
+            case ACCOUNTANT -> repository.listPayments("", null, dashboardDate, 0);
+            case ADMIN -> repository.listPayments("", null, null, 4);
+            case RESIDENT -> repository.listPayments("", apartmentId, null, 2);
+        };
     }
 
     public List<PaymentApplication> paymentsForCharge(AppUser user, long chargeId) throws SQLException {

@@ -107,7 +107,8 @@ final class ChargesView extends VBox {
                 description = "Tìm các khoản còn nợ và ghi nhận phiếu thu.";
             }
         } else {
-            toolbar.getChildren().addAll(printAll, exportCsv);
+            if (user.role() != Role.RESIDENT) toolbar.getChildren().add(printAll);
+            toolbar.getChildren().add(exportCsv);
         }
         toolbar.getStyleClass().add("bm-toolbar");
         toolbar.disableProperty().bind(loading);

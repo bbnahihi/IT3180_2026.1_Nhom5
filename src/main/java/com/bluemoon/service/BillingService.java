@@ -18,7 +18,8 @@ public final class BillingService {
 
     public List<BillingPeriod> list(AppUser user) throws SQLException {
         AccessRules.requireSignedIn(user);
-        return repository.listBillingPeriods();
+        if (user.role() != Role.RESIDENT) return repository.listBillingPeriods();
+        return user.apartmentId() == null ? List.of() : repository.listBillingPeriods(user.apartmentId());
     }
 
     public void changeLock(AppUser user, BillingPeriod period, boolean close, boolean year, String reason) throws SQLException {

@@ -101,17 +101,20 @@ final class TransferView extends VBox {
         dateLabel.setLabelFor(date);
         Label error = Ui.label("", "inline-error");
         error.setWrapText(true);
-        Label instructions = new Label("Sau khi chuyển tiền, nhập thông tin thực tế để kế toán đối chiếu. "
+        boolean demo = PaymentQr.isDemo();
+        Label instructions = new Label((demo ? "Dùng thông tin giả để thử gửi đối chiếu. "
+                : "Sau khi chuyển tiền, nhập thông tin thực tế để kế toán đối chiếu. ")
                 + "Còn phải nộp " + Ui.money(charge.balance()) + ".");
         instructions.setWrapText(true);
         instructions.setMinHeight(Region.USE_PREF_SIZE);
-        Label bank = Ui.label(FeeNoticePrinter.bankInformation(), "bm-help");
+        Label bank = Ui.label(PaymentQr.bankInformation(), demo ? "bm-strong" : "bm-help");
         bank.setWrapText(true);
+        bank.setMinHeight(Region.USE_PREF_SIZE);
         dialog.getDialogPane().setPrefWidth(500);
         VBox content = new VBox(10, bank,
                 Ui.label("Nội dung chuyển khoản " + PaymentQr.reference(charge.id()), "muted"));
         PaymentQr.configured().filter(qr -> PaymentQr.supportsAmount(charge.balance())).ifPresent(qr -> {
-            Button showQr = Ui.button("Xem mã QR", false);
+            Button showQr = Ui.button(demo ? "Xem mã QR demo" : "Xem mã QR", false);
             showQr.setOnAction(event -> showPaymentQr(dialog.getDialogPane().getScene().getWindow(), charge, qr));
             content.getChildren().add(showQr);
         });
@@ -152,18 +155,27 @@ final class TransferView extends VBox {
             Ui.error("Không tạo được mã QR", exception);
             return;
         }
-        image.setAccessibleText("Mã QR chuyển khoản " + PaymentQr.reference(charge.id()));
-        Label recipient = new Label(FeeNoticePrinter.bankInformation());
+        boolean demo = PaymentQr.isDemo();
+        String title = demo ? "Mã QR demo" : "Mã QR chuyển khoản";
+        image.setAccessibleText(title + " " + PaymentQr.reference(charge.id()));
+        Label recipient = new Label(PaymentQr.bankInformation());
         recipient.setWrapText(true);
+        recipient.setMinHeight(Region.USE_PREF_SIZE);
         Label transfer = new Label(Ui.money(charge.balance()) + " · Nội dung " + PaymentQr.reference(charge.id()));
-        Label instructions = new Label("Quét bằng ứng dụng ngân hàng rồi kiểm tra người nhận và số tiền trước khi chuyển.");
-        instructions.setWrapText(true);
         ButtonType close = new ButtonType("Đóng", ButtonBar.ButtonData.CANCEL_CLOSE);
         Alert dialog = new Alert(Alert.AlertType.NONE, "", close);
         dialog.initOwner(owner);
-        dialog.setTitle("Mã QR chuyển khoản");
+        dialog.setTitle(title);
         dialog.setHeaderText(charge.apartmentCode() + " · " + charge.feeName() + " · " + charge.period());
-        VBox content = new VBox(10, image, recipient, transfer, instructions);
+        VBox content = new VBox(10);
+        if (demo) {
+            recipient.getStyleClass().add("bm-strong");
+            content.getChildren().addAll(recipient, image, transfer);
+        } else {
+            Label instructions = new Label("Quét bằng ứng dụng ngân hàng rồi kiểm tra người nhận và số tiền trước khi chuyển.");
+            instructions.setWrapText(true);
+            content.getChildren().addAll(image, recipient, transfer, instructions);
+        }
         content.setAlignment(javafx.geometry.Pos.CENTER);
         dialog.getDialogPane().setPrefWidth(420);
         dialog.getDialogPane().setContent(content);

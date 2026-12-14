@@ -12,6 +12,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 public record PaymentQr(String bankBin, String account) {
@@ -23,21 +24,38 @@ public record PaymentQr(String bankBin, String account) {
         }
     }
 
+    record Recipient(Optional<PaymentQr> qr, String bankInformation, boolean demo) {}
+    private static final Recipient RECIPIENT = recipient(System.getenv());
+
+    static Recipient recipient(Map<String, String> env) {
+        String bank = env.getOrDefault("BLUEMOON_BANK_NAME", "").strip();
+        String account = env.getOrDefault("BLUEMOON_BANK_ACCOUNT", "").strip();
+        String holder = env.getOrDefault("BLUEMOON_BANK_HOLDER", "").strip();
+        String bin = env.getOrDefault("BLUEMOON_BANK_BIN", "").strip();
+        String profile = env.getOrDefault("BLUEMOON_PROFILE", "demo").strip();
+        if ("demo".equalsIgnoreCase(profile)) {
+            var sample = new PaymentQr("000000", "0000000001");
+            return new Recipient(Optional.of(sample), "DEMO – Không chuyển tiền thật. Ngân hàng mô phỏng · "
+                    + sample.account() + " · Ban Quản lý Chung cư BlueMoon", true);
+        }
+        if ("production".equalsIgnoreCase(profile) && !bank.isEmpty() && !holder.isEmpty()
+                && validRecipient(bin, account) && !"000000".equals(bin)) {
+            return new Recipient(Optional.of(new PaymentQr(bin, account)),
+                    "Chuyển khoản: " + bank + " · " + account + " · " + holder, false);
+        }
+        return new Recipient(Optional.empty(), "Thông tin chuyển khoản: Liên hệ Ban quản trị.", false);
+    }
+
+    public static boolean isDemo() {
+        return RECIPIENT.demo();
+    }
+
     public static String bankInformation() {
-        String bank = setting("BLUEMOON_BANK_NAME");
-        String account = setting("BLUEMOON_BANK_ACCOUNT");
-        String holder = setting("BLUEMOON_BANK_HOLDER");
-        return bank.isEmpty() || account.isEmpty() || holder.isEmpty()
-                ? "Thông tin chuyển khoản: Liên hệ Ban quản trị."
-                : "Chuyển khoản: " + bank + " · " + account + " · " + holder;
+        return RECIPIENT.bankInformation();
     }
 
     public static Optional<PaymentQr> configured() {
-        String bin = setting("BLUEMOON_BANK_BIN");
-        String account = setting("BLUEMOON_BANK_ACCOUNT");
-        return validRecipient(bin, account) && !setting("BLUEMOON_BANK_NAME").isEmpty()
-                && !setting("BLUEMOON_BANK_HOLDER").isEmpty()
-                ? Optional.of(new PaymentQr(bin, account)) : Optional.empty();
+        return RECIPIENT.qr();
     }
 
     public static String reference(long chargeId) {
@@ -95,11 +113,6 @@ public record PaymentQr(String bankBin, String account) {
     private static boolean validRecipient(String bankBin, String account) {
         return bankBin != null && bankBin.matches("[0-9]{6}")
                 && account != null && account.matches("[0-9]{1,30}");
-    }
-
-    private static String setting(String name) {
-        String value = System.getenv(name);
-        return value == null ? "" : value.strip();
     }
 
     private static String field(String tag, String value) {

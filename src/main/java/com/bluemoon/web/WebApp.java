@@ -6,7 +6,6 @@ import com.bluemoon.dao.AppRepository;
 import com.bluemoon.dao.ResidentNoticeRepository;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Role;
-import com.bluemoon.model.RoleLabels;
 import com.bluemoon.recovery.RecoveryService;
 import com.bluemoon.service.AccessRules;
 import com.bluemoon.service.ResidentNoticeService;
@@ -49,7 +48,15 @@ public final class WebApp implements AutoCloseable {
     private final ConcurrentHashMap<String, Session> sessions = new ConcurrentHashMap<>();
     private final RecoveryService recovery;
     private final ResidentNoticeService notices;
-    private final byte[] css;
+    private static final Map<String, String> ASSETS = Map.of(
+            "/bluemoon.css", "/web/bluemoon.css",
+            "/bluemoon.js", "/web/bluemoon.js",
+            "/mark.png", "/ui/brand/bluemoon-mark-on-dark.png",
+            "/regular.ttf", "/fonts/BeVietnamPro-Regular.ttf",
+            "/medium.ttf", "/fonts/BeVietnamPro-Medium.ttf",
+            "/semibold.ttf", "/fonts/BeVietnamPro-SemiBold.ttf",
+            "/bold.ttf", "/fonts/BeVietnamPro-Bold.ttf");
+    private final Map<String, byte[]> assets = new HashMap<>();
     private final WebOrigin origin;
     private final Database database;
 
@@ -74,9 +81,11 @@ public final class WebApp implements AutoCloseable {
         new BillingPages(database, repository).register(this);
         new LateFeePages(database).register(this);
         new FinancePages(database, repository).register(this);
-        try (var resource = WebApp.class.getResourceAsStream("/web/bluemoon.css")) {
-            if (resource == null) throw new IOException("Không tìm thấy giao diện BlueMoon Web.");
-            css = resource.readAllBytes();
+        for (var asset : ASSETS.entrySet()) {
+            try (var resource = WebApp.class.getResourceAsStream(asset.getValue())) {
+                if (resource == null) throw new IOException("Thiếu tài nguyên " + asset.getKey());
+                assets.put(asset.getKey(), resource.readAllBytes());
+            }
         }
         server = HttpServer.create(new InetSocketAddress(bind, port), 32);
         server.setExecutor(requests);
@@ -134,8 +143,16 @@ public final class WebApp implements AutoCloseable {
                 write(exchange, 200, "image/svg+xml", ICON.getBytes(StandardCharsets.UTF_8));
                 return;
             }
-            if ("GET".equals(method) && "/bluemoon.css".equals(path)) {
-                write(exchange, 200, "text/css; charset=utf-8", css);
+            if ("GET".equals(method) && assets.containsKey(path)) {
+                String type = switch (path.substring(path.lastIndexOf('.'))) {
+                    case ".css" -> "text/css; charset=utf-8";
+                    case ".js" -> "text/javascript; charset=utf-8";
+                    case ".png" -> "image/png";
+                    case ".ttf" -> "font/ttf";
+                    default -> throw new IOException("Định dạng không hỗ trợ.");
+                };
+                exchange.getResponseHeaders().set("Cache-Control", "private, max-age=3600");
+                write(exchange, 200, type, assets.get(path));
                 return;
             }
             Route route = routes.get(method + " " + path);
@@ -280,33 +297,23 @@ public final class WebApp implements AutoCloseable {
 
     private String layout(View view, String path, String title, String content, String message) {
         AppUser user = view.user();
-        var navigation = new StringBuilder();
-        if (user != null) {
-            routes.forEach((key, route) -> {
-                if (route.page == null || route.title == null || !route.roles.contains(user.role())) return;
-                String url = key.substring(4);
-                if (url.indexOf('/', 1) >= 0) return;
-                navigation.append("<a href=\"").append(text(url)).append('"');
-                if (url.equals(path)) navigation.append(" aria-current=\"page\"");
-                navigation.append('>').append(text(route.title)).append("</a>");
-            });
-        }
-        String account = user == null ? "" : "<div class=\"account\"><div><strong>" + text(user.displayName())
-                + "</strong><small>" + text(RoleLabels.displayName(user.role())) + "</small></div>"
-                + view.form("/logout", "Đăng xuất", "") + "</div>";
-        String shell = user == null ? "" : "<aside class=\"sidebar\"><nav aria-label=\"Chức năng\">" + navigation + "</nav></aside>";
         String notice = message == null ? "" : "<p class=\"notice\" role=\"status\">" + text(message) + "</p>";
-        return document(title, "<a class=\"skip\" href=\"#main\">Đến nội dung chính</a><header class=\"topbar\">"
-                + "<a href=\"/\" class=\"brand\"><span class=\"moon\" aria-hidden=\"true\"></span>BlueMoon</a>" + account
-                + "</header><div class=\"" + (user == null ? "guest" : "workspace") + "\">" + shell
-                + "<main id=\"main\"><h1>" + text(title) + "</h1>" + notice + content + "</main></div>");
+        String skip = "<a class=\"skip\" href=\"#main\">Đến nội dung chính</a>";
+        if (user == null) return document(title, skip + WebShell.guest(title, notice + content));
+        var links = new LinkedHashMap<String, String>();
+        routes.forEach((key, route) -> {
+            if (route.page == null || route.title == null || !route.roles.contains(user.role())) return;
+            String url = key.substring(4);
+            if (url.indexOf('/', 1) < 0) links.put(url, route.title);
+        });
+        return document(title, skip + WebShell.workspace(view, links, path, title, notice + content));
     }
 
     private static String document(String title, String markup) {
         return "<!doctype html><html lang=\"vi\"><head><meta charset=\"utf-8\">"
                 + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>"
                 + text(title) + " · BlueMoon</title><link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\">"
-                + "<link rel=\"stylesheet\" href=\"/bluemoon.css\"></head><body>"
+                + "<script src=\"/bluemoon.js\"></script><link rel=\"stylesheet\" href=\"/bluemoon.css\"></head><body>"
                 + markup + "</body></html>";
     }
 
@@ -317,7 +324,7 @@ public final class WebApp implements AutoCloseable {
         // no-referrer makes browsers send Origin: null even on same-origin form posts.
         headers.set("Referrer-Policy", "same-origin");
         headers.set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self' data:; "
-                + "form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+                + "font-src 'self'; script-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     }
 
     private static void send(HttpExchange exchange, int status, String message) throws IOException {

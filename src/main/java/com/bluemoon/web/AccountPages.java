@@ -2,6 +2,8 @@ package com.bluemoon.web;
 
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.model.Domain.Apartment;
+import com.bluemoon.model.Domain.PaymentMethod;
+import com.bluemoon.model.Domain.PaymentRecord;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.model.Domain.UserAccount;
 import com.bluemoon.recovery.RecoveryService;
@@ -9,11 +11,20 @@ import com.bluemoon.service.AccountLockedException;
 import com.bluemoon.service.AccountService;
 import com.bluemoon.service.ApartmentService;
 import com.bluemoon.service.AuthService;
-import com.bluemoon.service.DashboardService;
+import com.bluemoon.service.BillingService;
+import com.bluemoon.service.CollectionService;
+import com.bluemoon.service.CollectionService.DebtAge;
+import com.bluemoon.service.CollectionService.DebtFilter;
+import com.bluemoon.service.CollectionService.DebtSummary;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.SQLException;
 import java.text.NumberFormat;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Locale;
@@ -28,7 +39,9 @@ final class AccountPages {
     private final AccountService accounts;
     private final ApartmentService apartments;
     private final AuthService auth;
-    private final DashboardService dashboard;
+    private final BillingService billing;
+    private final CollectionService collections;
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/uuuu");
     private final RecoveryService recovery;
     private final RateLimit logins = new RateLimit(60);
     private final RateLimit requests = new RateLimit(30);
@@ -42,7 +55,8 @@ final class AccountPages {
         this.accounts = new AccountService(repository);
         this.apartments = new ApartmentService(repository);
         this.auth = new AuthService(repository);
-        this.dashboard = new DashboardService(repository);
+        this.billing = new BillingService(repository);
+        this.collections = new CollectionService(repository);
         this.recovery = recovery;
     }
 
@@ -110,33 +124,105 @@ final class AccountPages {
     }
 
     private String dashboard(WebApp.View v) throws SQLException {
-        var summary = dashboard.summary(v.user());
+        var user = v.user();
+        boolean resident = user.role() == RESIDENT;
+        var periods = billing.list(user);
+        Long selected = v.optionalId("periodId");
+        var period = periods.stream().filter(p -> selected == null || p.id() == selected).findFirst().orElse(null);
+        if (selected != null && period == null) throw new IllegalArgumentException("Kỳ thu không hợp lệ.");
+        var html = new StringBuilder("<div class=\"overview\">");
+        int pending = resident ? notices.pendingEmergencies(user).size() : 0;
+        if (pending > 0) html.append("<p class=\"notice\" role=\"alert\"><a href=\"/notices\">Có ").append(pending)
+                .append(" cảnh báo khẩn chưa xác nhận. Xem cảnh báo</a></p>");
+        html.append("<h2>Xin chào, ").append(text(user.displayName())).append("</h2>");
+        if (period == null) return html.append("<p>Chưa có kỳ thu để hiển thị.</p></div>").toString();
+        long id = period.id();
         var currency = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("vi-VN"));
-        String alerts = "";
-        if (v.user().role() == RESIDENT) {
-            int pending = notices.pendingEmergencies(v.user()).size();
-            if (pending > 0) alerts = "<p class=\"notice\" role=\"alert\"><a href=\"/notices\">Có " + pending
-                    + " cảnh báo khẩn chưa xác nhận. Xem cảnh báo</a></p>";
+        var totals = collections.debtPage(user, new DebtFilter(id, null, null, null, "", DebtAge.ALL, null), 0, 1).summary();
+        html.append("<form action=\"/dashboard\"><label>Kỳ thu <select name=\"periodId\">");
+        for (var p : periods) html.append("<option value=\"").append(p.id()).append(p.id() == id ? "\" selected>" : "\">")
+                .append(p.label()).append("</option>");
+        html.append("</select></label><button>Xem</button>Hạn nộp ").append(DAY.format(period.dueDate())).append("</form>");
+        boolean accountant = user.role() == Role.ACCOUNTANT;
+        var payments = collections.dashboardPayments(user, LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+        String detail;
+        if (resident) {
+            var charges = collections.charges(user, id, "");
+            long open = charges.stream().filter(c -> c.balance().signum() > 0).count();
+            detail = section("Chi tiết khoản thu", table(List.of("Khoản thu", "Phải thu", "Còn nợ"), charges.stream()
+                    .map(c -> List.of(text(c.feeName()), currency.format(c.amount()), currency.format(c.balance()))).toList())
+                    + "<a href=\"/billing?periodId=" + id + "\">Bảng kê phải thu</a>");
+            html.append("<div class=\"columns\">").append(section("Phí tháng " + period.label(),
+                    "<strong class=\"balance\">" + currency.format(totals.balance()) + "</strong><p>Còn phải nộp · " + open
+                            + " khoản chưa tất toán</p>" + progress(totals) + "<p>Tổng phí kỳ này <b>" + currency.format(totals.totalDue())
+                            + "</b></p><p>Đã thanh toán <b>" + currency.format(totals.paid()) + "</b></p>"
+                            + (open == 0 ? "" : "<a class=\"primary\" href=\"/transfers\">Xem mã QR và báo chuyển khoản</a>")))
+                    .append(detail).append("</div>");
+        } else {
+            var age = accountant ? DebtAge.OUTSTANDING : DebtAge.FOLLOW_UP;
+            var followUp = collections.debtPage(user, new DebtFilter(id, null, null, null, "", age, null), 0, 4);
+            String first;
+            if (accountant) {
+                BigDecimal received = payments.stream().map(PaymentRecord::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+                long transfers = payments.stream().filter(p -> p.method() == PaymentMethod.BANK_TRANSFER).count();
+                first = metric("Thu hôm nay", currency.format(received), payments.size() + " phiếu thu · " + transfers + " chuyển khoản", "/bank");
+            } else {
+                first = metric("Tổng phải thu", currency.format(totals.totalDue()), totals.total() + " căn có bảng kê", "/reports");
+            }
+            html.append("<dl class=\"totals\">").append(first)
+                    .append(metric(accountant ? "Đã thu kỳ này" : "Đã thu", currency.format(totals.paid()), "Đã cấn trừ vào các khoản thu", "/payments"))
+                    .append(metric("Còn phải thu", currency.format(totals.balance()), totals.outstanding() + " căn còn nợ", "/debts"))
+                    .append(metric("Tỉ lệ thu", percent(totals), progress(totals) + "<small>" + totals.complete() + " / " + totals.billed()
+                            + " căn đã nộp đủ</small>", "moon")).append("</dl>");
+            var debtRows = followUp.rows().stream().map(debt -> {
+                boolean prepaid = debt.balance().signum() <= 0 && debt.creditBalance().signum() > 0;
+                return List.of(text(debt.apartmentCode()) + "<small>" + text(debt.householdName()) + "</small>",
+                        currency.format(prepaid ? debt.creditBalance().negate() : debt.balance()),
+                        prepaid ? "<span class=\"prepaid\">Nộp thừa</span>"
+                                : "<span class=\"" + debt.status().name() + "\">" + text(enumLabel(debt.status())) + "</span>");
+            }).toList();
+            String record = accountant ? "<p><a class=\"primary\" href=\"/billing?periodId=" + id + "\">Ghi nhận thanh toán</a></p>" : "";
+            String title = accountant ? "Cần thu" : "Cần theo dõi";
+            detail = section(title, record + table(title, List.of("Căn hộ", accountant ? "Còn nợ" : "Còn nợ / Số dư", "Trạng thái"), debtRows)
+                    + "<a href=\"/debts?periodId=" + id + "&amp;overdue=" + (accountant ? "open" : "follow-up") + "\">Công nợ theo hộ</a>");
+            html.append("<div class=\"columns staff\">").append(detail);
         }
-        return alerts + section("Kỳ thu " + summary.period(), "<dl class=\"totals\">"
-                + metric("Phải thu", currency.format(summary.totalAmount()))
-                + metric("Đã thu", currency.format(summary.paidAmount()))
-                + metric("Còn nợ", currency.format(summary.balance()))
-                + metric(v.user().role() == RESIDENT ? "Khoản chưa tất toán" : "Căn hộ", v.user().role() == RESIDENT
-                        ? summary.openCharges() : summary.apartmentCount()) + "</dl>");
+        var feed = new StringBuilder();
+        if (payments.isEmpty()) feed.append(accountant ? "<p class=\"empty\">Chưa có giao dịch hôm nay.</p>" : "<p class=\"empty\">Chưa có giao dịch.</p>");
+        for (var p : payments.stream().limit(4).toList()) feed.append("<a class=\"entry\" href=\"/payments/receipt?paymentId=").append(p.id()).append("\"><span>")
+                .append(text(resident ? p.feeName() : p.payerName())).append("<small>").append(text(resident ? p.period() : p.apartmentCode()))
+                .append(" · ").append(text(enumLabel(p.method()))).append("</small></span><span>").append(currency.format(p.amount()))
+                .append("<small>").append(DAY.format(p.paidAt())).append("</small></span></a>");
+        String feedTitle = resident ? "Nộp tiền gần đây" : accountant ? "Giao dịch hôm nay" : "Giao dịch gần đây";
+        html.append(section(feedTitle, feed + "<a href=\"/payments\">" + (accountant ? "Lịch sử thu" : "Xem tất cả") + "</a>"));
+        if (!resident) html.append("</div>");
+        return html.append("</div>").toString();
     }
 
-    private static String metric(String label, Object value) {
-        return "<div><dt>" + text(label) + "</dt><dd>" + text(value) + "</dd></div>";
+    private static String metric(String label, String value, String detail, String icon) {
+        return "<div><dt>" + label + WebShell.icon(icon) + "</dt><dd>" + text(value) + "</dd><dd>" + detail + "</dd></div>";
+    }
+
+    private static String percent(DebtSummary totals) {
+        if (totals.totalDue().signum() <= 0) return "—";
+        BigDecimal rate = totals.paid().movePointRight(2).divide(totals.totalDue(), 1, RoundingMode.HALF_UP);
+        return rate.toPlainString().replace('.', ',') + "%";
+    }
+
+    private static String progress(DebtSummary totals) {
+        if (totals.totalDue().signum() <= 0) return "Chưa phát sinh phí";
+        return "<progress aria-label=\"Tỉ lệ thu\" title=\"" + percent(totals) + "\" max=\"" + totals.totalDue().toPlainString()
+                + "\" value=\"" + totals.paid().toPlainString() + "\"></progress>";
     }
 
     private String loginPage(WebApp.View v) throws SQLException {
         if (v.user() != null) { v.go("/dashboard"); return ""; }
         if (!repository.hasUsers()) { v.go("/setup"); return ""; }
-        return v.form("/login", "Đăng nhập", """
-                <label>Tên đăng nhập, email hoặc số điện thoại<input name="identifier" autocomplete="username" required></label>
-                <label>Mật khẩu<input type="password" name="password" autocomplete="current-password" required></label>
-                """) + (recovery == null ? "" : "<p><a href=\"/forgot\">Quên mật khẩu?</a></p>");
+        return "<p>Chào mừng trở lại! Đăng nhập để xem và quản lý thu phí chung cư BlueMoon.</p>"
+                + v.form("/login", "Đăng nhập", """
+                <label>Tên đăng nhập, email hoặc số điện thoại<input name="identifier" autocomplete="username" placeholder="Nhập tên đăng nhập, email hoặc số điện thoại" required></label>
+                <label>Mật khẩu<input type="password" name="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required></label>
+                """ + (recovery == null ? "" : "<a href=\"/forgot\">Quên mật khẩu?</a>"));
     }
 
     private void login(WebApp.View v) throws SQLException {

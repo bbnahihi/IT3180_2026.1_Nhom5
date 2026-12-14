@@ -373,11 +373,12 @@ public final class BillingPages {
                 + input("floorFrom", "Từ tầng", "number", from, false) + input("floorTo", "Đến tầng", "number", to, false)
                 + select("status", "Trạng thái", status, CHARGE_STATUSES, false)
                 + select("overdue", "Tình trạng nợ", v.get("overdue"), Map.of("open", "Còn nợ", "due", "Đã quá hạn",
-                        "3", "Quá hạn trên 3 tháng"), false), true);
+                        "3", "Quá hạn trên 3 tháng", "follow-up", "Còn nợ hoặc có dư nộp trước"), false), true);
         LocalDate today = LocalDate.now();
         var age = switch (v.get("overdue")) {
             case "" -> CollectionService.DebtAge.ALL;
             case "open" -> CollectionService.DebtAge.OUTSTANDING;
+            case "follow-up" -> CollectionService.DebtAge.FOLLOW_UP;
             case "due" -> CollectionService.DebtAge.OVERDUE;
             case "3" -> CollectionService.DebtAge.AGED;
             default -> throw new IllegalArgumentException("Chọn tình trạng nợ.");
@@ -658,14 +659,20 @@ public final class BillingPages {
 
     private static String transferInstructions(ChargeSummary charge) {
         String reference = PaymentQr.reference(charge.id());
+        boolean demo = PaymentQr.isDemo();
+        String bank = text(PaymentQr.bankInformation());
+        if (demo) bank = "<strong id=\"transfer-demo\">" + bank + "</strong>";
         String qr = PaymentQr.configuredPng(charge.id(), charge.balance())
-                .map(bytes -> "<img alt=\"VietQR chuyển khoản " + reference + "\" src=\"data:image/png;base64,"
+                .map(bytes -> "<img alt=\"VietQR chuyển khoản " + reference + "\""
+                        + (demo ? " aria-describedby=\"transfer-demo\"" : "") + " src=\"data:image/png;base64,"
                         + Base64.getEncoder().encodeToString(bytes) + "\">")
-                .orElse("<p>Không có mã VietQR cho khoản này. Hãy kiểm tra thông tin trước khi chuyển thủ công.</p>");
+                .orElse(demo ? "<p>Không có mã VietQR demo cho khoản này.</p>"
+                        : "<p>Không có mã VietQR cho khoản này. Hãy kiểm tra thông tin trước khi chuyển thủ công.</p>");
         return section("Hướng dẫn chuyển khoản", "<p>" + text(charge.feeName()) + " · Kỳ " + text(charge.period())
                 + " · Còn nợ " + money(charge.balance()) + " · " + link("/transfers", "Chọn khoản khác") + "</p>"
-                + "<p>" + text(PaymentQr.bankInformation()) + "<br><strong>Nội dung chuyển khoản: " + reference
-                + "</strong><br>" + text(ResidentNotice.TRANSFER_GUIDANCE) + "</p>" + qr);
+                + "<p>" + bank + "<br><strong>Nội dung chuyển khoản: " + reference
+                + "</strong><br>" + (demo ? "Dùng thông tin giả để thử gửi đối chiếu." : text(ResidentNotice.TRANSFER_GUIDANCE))
+                + "</p>" + qr);
     }
 
     private void submitTransfer(WebApp.View v) throws SQLException {
