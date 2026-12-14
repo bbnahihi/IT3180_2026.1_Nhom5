@@ -6,7 +6,7 @@ Tài liệu mô tả luồng quản lý thu phí và các quy tắc đang áp d�
 
 | Thao tác | Ban quản trị (`ADMIN`) | Kế toán (`ACCOUNTANT`) |
 |---|---|---|
-| Xem tổng quan, hồ sơ căn hộ và nhân khẩu | Có | Có; hồ sơ căn hộ xem qua mục Cư dân |
+| Xem tổng quan, hồ sơ căn hộ và nhân khẩu | Có | Có |
 | Thêm/sửa căn hộ, nhân khẩu | Có | Không |
 | Xem danh mục khoản thu và quản lý loại phí, đơn giá, trạng thái áp dụng | Có | Có |
 | Phát hành kỳ thu | Không | Có |
@@ -17,7 +17,12 @@ Tài liệu mô tả luồng quản lý thu phí và các quy tắc đang áp d�
 | Quản lý phương tiện và yêu cầu cư dân | Có | Không |
 | Nhập, sửa, xóa hóa đơn tiện ích trước khi phát hành kỳ | Không | Có |
 | Ghi nhận biến động cư trú | Có | Không |
-| Xem biến động cư trú qua service | Có | Có; menu hiện chỉ dành cho ban quản trị |
+| Tra cứu biến động cư trú | Có | Có |
+| Cấu hình lãi chậm nộp | Có | Không |
+| Duyệt ghi lãi hoặc miễn lãi có lý do | Không | Có |
+| Ghi chi, sửa và xem lịch sử chỉnh sửa | Không | Có |
+| Chốt tháng hoặc cả năm đủ 12 kỳ | Không | Có |
+| Mở lại kỳ có lý do | Có | Không |
 | Xem danh sách và tạo tài khoản | Có | Không |
 | Tự đổi mật khẩu | Có | Có |
 
@@ -96,7 +101,13 @@ Cách tính, số lượng, đơn giá, số tiền, mã căn và tên hộ củ
 
 Ví dụ A102 có phí dịch vụ 525.000 đồng, kế toán nhận 600.000 đồng: cấn 525.000 đồng, lưu dư 75.000 đồng. Phần dư không tự thanh toán khoản phí quản lý cùng kỳ; nó được dùng khi phát hành kỳ sau theo điều kiện trên.
 
-**Chống ghi trùng (R-02):** mỗi phiếu cần mã giao dịch. Màn hình tạo sẵn mã mới; với chuyển khoản, kế toán thay bằng mã ngân hàng để đối chiếu. Lúc lưu, ứng dụng dùng khóa MySQL và từ chối mã đã tồn tại, kể cả hai yêu cầu đồng thời. Thử lại một yêu cầu thì giữ nguyên mã. Hai mã khác nhau không được nhận diện là cùng giao dịch; ghi SQL trực tiếp không qua ứng dụng thì khóa này không bảo vệ.
+**Chống ghi trùng (R-02)**. Mỗi phiếu thu phí cần mã giao dịch. Với chuyển khoản, kế toán dùng mã ngân hàng để đối chiếu. Khi thử lại, giữ nguyên mã. MySQL có khóa duy nhất riêng cho phiếu thu, đóng góp chuyển khoản và giao dịch sao kê sau khi chuẩn hóa mã. Ứng dụng còn kiểm tra trùng giữa phiếu thu và đóng góp. Hai mã khác nhau vẫn có thể được ghi thành hai giao dịch.
+
+### Lãi chậm nộp phí dịch vụ
+
+Mặc định không tính lãi. Ban quản trị phải nhập văn bản phê duyệt, ngày áp dụng, số ngày ân hạn và lãi suất năm cho phí `SERVICE` tính theo m². Số ngày tính lãi bắt đầu từ ngày sau hạn nộp cộng thời gian ân hạn, sớm nhất là ngày áp dụng. Lãi đơn bằng `dư nợ gốc × lãi suất năm (%) × số ngày / 36.500`, làm tròn đến đồng. Ví dụ dư nợ 750.000 đồng, lãi suất 3,65% và 10 ngày tính lãi cho kết quả 750 đồng.
+
+Kế toán có thể duyệt từng khoản hoặc miễn kèm lý do. Khi quản trị viên bật riêng tùy chọn tự ghi, quá trình phát hành kỳ tháng hiện tại trong hạn sẽ tính trên số dư sau khi giao dịch thu đang xử lý hoàn tất. Khoản lãi chỉ ghi vào kỳ mở của cùng căn và hộ có phí dịch vụ tương ứng. Mỗi khoản gốc chỉ có một quyết định. Nếu phát hành lỗi, hệ thống hủy cả kỳ mới và các khoản lãi vừa tạo.
 
 ## Thông báo và nhắc nợ
 
@@ -122,7 +133,7 @@ Các bước và số liệu kiểm tra cụ thể nằm trong [hướng dẫn Q
 - **Tiện ích:** kế toán nhập hóa đơn trước khi phát hành. Mỗi căn/kỳ/loại dịch vụ có một hóa đơn; lưu lại cùng bộ khóa sẽ cập nhật số tiền thay vì tạo bản ghi thứ hai.
 - **Yêu cầu cư dân:** admin tiếp nhận, phân loại, cập nhật trạng thái và ghi chú; vẫn tra cứu được bản ghi đã hoàn tất.
 - **Biến động cư trú:** admin ghi người, trạng thái, khoảng ngày và lý do; chưa tác động tới công thức phí nhân khẩu.
-- **Đóng góp:** kế toán tạo đợt và ghi nhận tiền thực nhận. Ban quản trị xem và xuất sổ theo quỹ. Tổng quỹ cộng từ các phiếu của quỹ đã chọn; quỹ cũ không có khoảng ngày vẫn xem được. Đóng góp không cộng vào công nợ bắt buộc.
+- Kế toán tạo, dừng hoặc mở lại **đợt đóng góp** và ghi nhận tiền trong thời hạn của đợt. Ban quản trị xem và xuất sổ theo quỹ. Cư dân xem tổng và xuất CSV của hộ từ sau lần bàn giao gần nhất. Đóng góp không cộng vào công nợ bắt buộc.
 - **CSV:** xuất bảng kê, lịch sử thu, tiện ích hoặc đóng góp, giữ nguyên dữ liệu sau lọc. Mở bằng Excel hay trình đọc CSV thì kiểm tra lại mã hóa và nội dung.
 
 ## Điều kiện chấp nhận

@@ -62,9 +62,10 @@ Mỗi kịch bản là một chuỗi thao tác có đầu có cuối, giống m�
 1. Mở **Bảng kê phải thu**, lọc kỳ 10/2026, chọn xem thông báo của căn A101.
 2. Kiểm tra tên hộ, mã căn, danh sách khoản, tổng tiền và hạn nộp.
 3. In ra tệp PDF, lưu lại làm bằng chứng.
-4. Chọn in cả kỳ, chờ in xong.
-5. Kiểm tra giao diện không bị treo trong lúc in.
-6. Mở tệp PDF, đối chiếu số trang với số hộ.
+4. Chọn in cả kỳ. Trên web, mở **Các kỳ đã phát hành và lịch sử chốt sổ**, chọn **Xem sổ** của kỳ cần in rồi **In thông báo cả kỳ** và dùng Ctrl+P để lưu PDF A4.
+5. Kiểm tra giao diện trong lúc in và kiểm tra mỗi hộ bắt đầu ở trang mới. Đối chiếu mã BM từng khoản với bảng kê.
+6. Đối chiếu số trang với số hộ trên bộ dữ liệu mẫu. Với bảng kê dài, kiểm tra các dòng sang trang tiếp theo vẫn đủ và đúng hộ.
+7. Trong lịch sử thu, chọn hai phiếu và tải PDF chung. Thử lại bằng tài khoản cư dân với một phiếu ngoài phạm vi, xác nhận từ chối toàn bộ yêu cầu.
 
 **Kết quả mong đợi:** bản in khớp bảng kê, in cả kỳ không treo giao diện, đủ số hộ.
 
@@ -72,9 +73,9 @@ Mỗi kịch bản là một chuỗi thao tác có đầu có cuối, giống m�
 
 **Người thực hiện:** kiểm thử. **Thời gian dự kiến:** 10 phút.
 
-1. Đăng nhập bằng tài khoản kế toán. Kiểm tra thấy **Khoản thu**, **Kỳ thu** và **Điện, nước, internet**, nhưng không thấy **Tài khoản** và không sửa được hồ sơ cư dân.
-2. Đăng nhập bằng tài khoản ban quản trị. Kiểm tra thấy **Khoản thu**, nhưng không thấy **Kỳ thu** và **Điện, nước, internet** và không có thao tác thu tiền.
-3. Đăng nhập bằng tài khoản cư dân. Kiểm tra cả ba mục nghiệp vụ trên đều không xuất hiện.
+1. Đăng nhập bằng tài khoản kế toán. Kiểm tra thấy **Khoản thu**, **Kỳ thu** và hóa đơn tiện ích. Mở **Căn hộ**, lọc tầng và kiểm tra sơ đồ. Mở **Nhân khẩu** và **Biến động cư trú**. Xác nhận kế toán chỉ tra cứu hồ sơ, không sửa được và không có quyền quản lý tài khoản.
+2. Đăng nhập bằng tài khoản ban quản trị. Kiểm tra thấy **Khoản thu** và **Kỳ thu**, được xem sổ và mở lại kỳ đã chốt có lý do. Thử phát hành, chốt sổ, nhập tiện ích và thu tiền, xác nhận bị từ chối.
+3. Đăng nhập bằng tài khoản cư dân. Chỉ xem bảng kê thuộc căn hộ của mình. Xác nhận không có thao tác quản lý khoản thu, phát hành, chốt, mở lại, in cả kỳ hoặc nhập tiện ích.
 4. Chạy `AuthorizationTest` để kiểm tra các thao tác sai vai trò bị từ chối ở lớp nghiệp vụ.
 
 **Kết quả mong đợi:** quyền được kiểm tra ở lớp xử lý, không chỉ ẩn nút trên giao diện.

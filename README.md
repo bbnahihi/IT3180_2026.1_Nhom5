@@ -6,11 +6,12 @@ BlueMoon chạy dưới dạng ứng dụng JavaFX trên máy hoặc trang web c
 
 ## Chức năng
 
-- Quản lý căn hộ, nhân khẩu, phương tiện và biến động cư trú.
-- Thiết lập khoản thu, đơn giá và phát hành kỳ thu theo tháng.
-- Tra cứu bảng kê, in thông báo, thu tiền, theo dõi công nợ và số dư nộp trước.
-- Quản lý hóa đơn điện, nước, internet, đóng góp tự nguyện và yêu cầu cư dân.
-- Quản lý tài khoản, phân quyền, đổi mật khẩu và xuất CSV.
+- Tra cứu căn hộ theo tầng, quản lý nhân khẩu, biến động cư trú, phương tiện và thẻ ra vào.
+- Thiết lập đơn giá, nhập hóa đơn tiện ích, phát hành kỳ thu và chốt sổ. Chính sách lãi chậm nộp mặc định tắt.
+- In thông báo theo căn hoặc cả kỳ, tạo VietQR cho từng khoản, đối soát sao kê, theo dõi công nợ và số dư nộp trước.
+- Quản lý đợt đóng góp, nhà thầu và lịch sử sửa khoản chi. Xuất CSV, biên lai PDF và báo cáo thu chi theo tháng hoặc năm.
+- Gửi cảnh báo, tiếp nhận phản ánh, đánh giá bảo trì, duyệt khách qua đêm và tổ chức bỏ phiếu theo căn.
+- Quản lý tài khoản, phân quyền, xác minh cư dân, khôi phục mật khẩu và bàn giao tài khoản hộ.
 
 ## Cài đặt và chạy
 
@@ -108,7 +109,7 @@ $env:BLUEMOON_DB_PASSWORD = 'mat-khau-cua-ban'
 
 Để dùng MySQL riêng, tạo database và cấp quyền cho user trước, sau đó đặt các biến trên trong cùng cửa sổ PowerShell chạy ứng dụng. Thay biến kết nối không đổi mật khẩu của MySQL trong Docker.
 
-### VietQR chuyển khoản tiện ích
+### VietQR cho khoản còn nợ trên JavaFX và web
 
 Đặt `BLUEMOON_BANK_NAME`, `BLUEMOON_BANK_HOLDER`, `BLUEMOON_BANK_ACCOUNT` và `BLUEMOON_BANK_BIN` trong môi trường chạy ứng dụng. Dùng tài khoản nhận tiền của ban quản trị và BIN sáu chữ số do ngân hàng công bố. BlueMoon tạo QR trên máy và điền mã khoản thu `BM` kèm ID để đối chiếu. Khi chưa cấu hình đủ, cư dân vẫn có thể báo một giao dịch đã chuyển qua ngân hàng.
 
