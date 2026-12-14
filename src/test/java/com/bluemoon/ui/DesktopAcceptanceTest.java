@@ -103,6 +103,49 @@ class DesktopAcceptanceTest {
     }
 
     @Test
+    void residentSeesDemoWarningTogetherWithPaymentQr() throws Exception {
+        var services = isolatedServices();
+        var home = services.apartments().list(new AppUser(1, "qa", "QA", Role.ADMIN)).getFirst();
+        var resident = new AppUser(99999, "member", "QA member", Role.RESIDENT, home.id());
+        var charge = services.collections().charges(resident, null, "").stream()
+                .filter(c -> c.balance().signum() > 0).findFirst().orElseThrow();
+        showView(() -> new ChargesView(services, resident, true));
+        try {
+            Platform.runLater(() -> TransferView.submit(stage, services.transfers(), resident, charge));
+            waitFor(() -> dialog() != null);
+            var qr = fx(() -> dialog().lookupAll(".button").stream().filter(n -> n instanceof Button b
+                    && "Xem mã QR demo".equals(b.getText())).map(Button.class::cast).findFirst().orElseThrow());
+            Platform.runLater(qr::fire);
+            waitFor(() -> Window.getWindows().stream().anyMatch(w -> w instanceof Stage s && "Mã QR demo".equals(s.getTitle())));
+            var snapshot = fx(() -> {
+                var pane = Window.getWindows().stream().filter(w -> w instanceof Stage s && "Mã QR demo".equals(s.getTitle()))
+                        .findFirst().orElseThrow().getScene().getRoot();
+                assertTrue(pane.lookupAll(".label").stream().anyMatch(n -> n instanceof Label l && !l.isTextTruncated()
+                        && l.getText() != null && l.getText().startsWith("DEMO – Không chuyển tiền thật.")));
+                assertTrue(pane.lookupAll(".image-view").stream().anyMatch(n -> n instanceof javafx.scene.image.ImageView image
+                        && image.getImage() != null && image.getAccessibleText().endsWith("BM" + charge.id())));
+                return pane.snapshot(null, null);
+            });
+            saveSnapshot("RESIDENT-qr", snapshot);
+        } finally { fx(() -> { stage.close(); return null; }); }
+    }
+
+    @Test
+    void onlyStaffCanPrintTheWholePeriod() throws Exception {
+        var services = isolatedServices();
+        var home = services.apartments().list(new AppUser(1, "qa", "QA", Role.ADMIN)).getFirst();
+        for (var role : Role.values()) {
+            var user = new AppUser(99999, "qa", "QA", role, role == Role.RESIDENT ? home.id() : null);
+            showView(() -> new ChargesView(services, user));
+            try {
+                waitFor(() -> root().lookup(".table-view") != null);
+                assertEquals(role != Role.RESIDENT, fx(() -> root().lookupAll(".button").stream()
+                        .anyMatch(b -> b instanceof Button btn && "In cả kỳ".equals(btn.getText()))), role.name());
+            } finally { fx(() -> { stage.close(); return null; }); }
+        }
+    }
+
+    @Test
     void requestEditorExplainsPersonalScope() throws Exception {
         var services = isolatedServices();
         var home = services.apartments().list(new AppUser(1, "qa", "QA", Role.ADMIN)).getFirst();
@@ -259,6 +302,9 @@ class DesktopAcceptanceTest {
                                 assertTrue(primary.size() <= 1, name + " " + primary);
                                 assertTrue(root().lookupAll(".label").stream().noneMatch(n -> n instanceof Label l
                                         && l.getText() != null && l.getText().startsWith("Không tải được")), name);
+                                if (role == Role.RESIDENT && button.getText().equals("Tổng quan")) {
+                                    assertTrue(hasMessage("DEMO – Không chuyển tiền thật."), name);
+                                }
                                 if (role == Role.RESIDENT && button.getText().equals("Tài khoản hộ")) {
                                     assertTrue(root().lookupAll(".label").stream().anyMatch(n -> n instanceof Label l
                                             && l.getText() != null && l.getText().contains("Cấp lại mật khẩu")));
@@ -458,6 +504,11 @@ class DesktopAcceptanceTest {
             assertEquals(viewportHeight, root().getLayoutBounds().getHeight(), file);
             return result;
         });
+        saveSnapshot(file, image);
+    }
+
+    private void saveSnapshot(String file, javafx.scene.image.Image image) throws Exception {
+        Files.createDirectories(output);
         int w = (int) image.getWidth(), h = (int) image.getHeight();
         var pixels = new int[w * h];
         image.getPixelReader().getPixels(0, 0, w, h, PixelFormat.getIntArgbInstance(), pixels, 0, w);

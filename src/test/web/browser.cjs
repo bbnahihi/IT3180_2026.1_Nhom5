@@ -27,6 +27,10 @@ async function check(browser, channel, i) {
     for (let n = 0; n < 3; n++) await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(() => document.activeElement.name), 'identifier');
     assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement).outlineWidth), '2px');
+    await page.evaluate(() => document.fonts.ready);
+    assert.ok(await page.locator('.brand img').evaluateAll(images => images.some(i => i.naturalWidth > 0)), 'BlueMoon logo loaded');
+    assert.ok(await page.evaluate(() => [...document.fonts].some(f => f.family.includes('Be Vietnam Pro') && f.status === 'loaded')));
+    if (i === 0) await page.screenshot({ path: path.join(output, `${channel}-login.png`) });
     await page.fill('[name=identifier]', identifier);
     await page.fill('[name=password]', password);
     const [login] = await Promise.all([page.waitForResponse(r => r.request().method() === 'POST'),
@@ -36,6 +40,53 @@ async function check(browser, channel, i) {
     await page.waitForURL(origin + '/dashboard');
     assert.ok((await context.cookies()).some(c => c.name === 'BlueMoonWeb' && c.secure && c.httpOnly && c.sameSite === 'Strict'));
     const routes = await page.locator('nav a').evaluateAll(links => links.map(a => a.pathname));
+    assert.equal(routes.length, [20, 18, 14][i]);
+    assert.equal(await page.locator('nav h2').first().innerText().then(t => t.toLowerCase()), role === 'resident' ? 'căn hộ của tôi' : 'tổng quan');
+    const feed = page.locator('.overview a[href^="/payments/receipt?"]');
+    if (role === 'accountant') {
+        assert.equal(await page.getByText('Thu hôm nay', { exact: true }).count(), 1);
+        assert.equal(await page.getByText('Giao dịch hôm nay', { exact: true }).count(), 1);
+        assert.equal(await page.getByRole('link', { name: 'Ghi nhận thanh toán' }).count(), 1);
+    } else {
+        assert.equal(await feed.count(), role === 'resident' ? 2 : 4);
+        assert.equal(await page.getByRole('link', { name: 'Ghi nhận thanh toán' }).count(), 0);
+    }
+    const scope = page.locator('.overview');
+    if (role === 'resident') {
+        assert.match(await scope.locator('.balance').innerText(), /^380\.000\s₫$/);
+        assert.equal(await scope.locator('a[href="/transfers"]').count(), 1);
+        assert.equal(await scope.getByText('10.905.500 ₫', { exact: true }).count(), 0);
+        assert.equal(await scope.locator('a[href^="/debts?"]').count(), 0);
+    } else {
+        assert.equal(await scope.locator('progress').getAttribute('title'), '41,4%');
+        assert.equal(await scope.locator('tbody tr').count(), 4);
+    }
+    const period = await scope.locator('select[name=periodId]').inputValue();
+    await scope.locator('form button').click();
+    await page.waitForURL(url => url.searchParams.get('periodId') === period);
+    if (role === 'accountant') {
+        await page.getByRole('link', { name: 'Ghi nhận thanh toán' }).click();
+        await page.waitForURL(url => url.pathname === '/billing' && url.searchParams.get('periodId') === period);
+        assert.ok(await page.getByRole('link', { name: 'Ghi nhận thu' }).count() > 0);
+    } else {
+        await feed.first().click();
+        await page.waitForURL(url => url.pathname === '/payments/receipt');
+        assert.equal(await page.locator('nav a[aria-current]').getAttribute('href'), '/payments');
+    }
+    await page.goto(origin + '/dashboard');
+    const scheme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+    const initial = channel === 'chrome' ? 'light' : 'dark';
+    assert.equal(await scheme(), initial);
+    await page.locator('.theme').click();
+    await page.reload();
+    assert.equal(await scheme(), initial === 'light' ? 'dark' : 'light');
+    await page.locator('.theme').click();
+    await page.setViewportSize({ width: 390, height: 800 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.locator('.nav-toggle').click();
+    await page.locator('nav a[href="/profile"]').click();
+    await page.waitForURL(origin + '/profile');
+    await page.setViewportSize({ width: 1080, height: 700 });
     assert.equal(routes.includes('/community'), role !== 'accountant');
     assert.equal(routes.includes('/cards'), role === 'admin');
     assert.equal(routes.includes('/late-fees'), role !== 'resident');
@@ -70,6 +121,9 @@ async function check(browser, channel, i) {
             await page.locator('form[action="/transfers"] button').click();
             const qr = page.getByRole('img', { name: /^VietQR chuyển khoản BM\d+$/ });
             await qr.waitFor();
+            assert.match(await page.locator('#transfer-demo').innerText(), /DEMO.*Không chuyển tiền thật/);
+            assert.equal(await qr.getAttribute('aria-describedby'), 'transfer-demo');
+            await page.screenshot({ path: path.join(output, `${channel}-transfer.png`) });
             assert.equal(await qr.evaluate(async img => { await img.decode(); return img.naturalWidth; }), 240);
         }
         if (route === '/expenses') {

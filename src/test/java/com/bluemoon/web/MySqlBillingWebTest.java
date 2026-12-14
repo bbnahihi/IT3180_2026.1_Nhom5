@@ -46,6 +46,7 @@ class MySqlBillingWebTest {
     private Database db;
     private WebApp app;
     private Browser resident, staff;
+    private int appPort;
     private long period, first, second, other, paid, oversized;
 
     @BeforeAll
@@ -90,14 +91,38 @@ class MySqlBillingWebTest {
         oversized = february.getLast().id();
         repo.recordPayment(paid, BigDecimal.valueOf(100), "QA", DATE.plusMonths(1), PaymentMethod.CASH, "PAID", "", 1, null);
         app = new WebApp(db, 0, true);
-        int port = app.start();
-        staff = new Browser(port, "staff");
-        resident = new Browser(port, "resident");
+        appPort = app.start();
+        staff = new Browser(appPort, "staff");
+        resident = new Browser(appPort, "resident");
     }
 
     @AfterAll
     void close() {
         if (app != null) app.close();
+    }
+
+    @Test
+    void dashboardSeparatesDailyReceiptsFromPeriodDebtAndIncludesCreditForAdmin() throws Exception {
+        var repo = new AppRepository(db);
+        repo.createUser("manager", BCrypt.hashpw(PASSWORD, BCrypt.gensalt(4)), "QA Manager", Role.ADMIN, null, "manager@example.test", null);
+        var manager = new Browser(appPort, "manager");
+        var charges = repo.listCharges(period, "", 3L);
+        var today = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        for (int i = 0; i < 5; i++) {
+            repo.recordPayment(charges.getFirst().id(), BigDecimal.valueOf(20), "QA", today,
+                    PaymentMethod.CASH, "DAILY-" + i, "", 1, null);
+        }
+        repo.recordPayment(charges.getLast().id(), BigDecimal.valueOf(120), "QA", today,
+                PaymentMethod.BANK_TRANSFER, "DAILY-BANK", "", 1, null);
+        String dashboard = "/dashboard?periodId=" + period;
+        String daily = staff.page(dashboard);
+        assertTrue(daily.contains("6 phiếu thu · 1 chuyển khoản"));
+        assertTrue(daily.replace(' ', ' ').contains("220 ₫"));
+        assertEquals(4, daily.split("class=\"entry\"", -1).length - 1);
+        assertFalse(daily.substring(0, daily.indexOf("</table>")).contains("A103"));
+        String admin = manager.page(dashboard);
+        assertTrue(admin.contains("A103") && admin.contains("Nộp thừa"));
+        assertFalse(admin.contains("Thu hôm nay"));
     }
 
     @Test
@@ -115,7 +140,8 @@ class MySqlBillingWebTest {
         for (String html : List.of(print, invoice)) {
             assertTrue(html.contains("BM" + first + " · "));
             assertTrue(html.contains("BM" + second + " · "));
-            assertTrue(html.contains("QA HOLDER"));
+            assertTrue(html.contains("DEMO – Không chuyển tiền thật."));
+            assertTrue(html.contains("Ban Quản lý Chung cư BlueMoon"));
             assertTrue(html.contains("Chuyển riêng"));
         }
         assertFalse(invoice.contains("A102"));
@@ -125,7 +151,11 @@ class MySqlBillingWebTest {
     void qrEncodesOnlySelectedOpenBalanceAndItsManualTransferReference() throws Exception {
         String html = resident.page("/transfers?chargeId=" + first);
         assertTrue(html.contains("Nội dung chuyển khoản: BM" + first));
-        assertTrue(html.contains("QA BANK · 0000000001 · QA HOLDER"));
+        assertTrue(html.contains("<strong id=\"transfer-demo\">DEMO – Không chuyển tiền thật."));
+        assertTrue(html.contains("0000000001 · Ban Quản lý Chung cư BlueMoon"));
+        assertTrue(html.contains("alt=\"VietQR chuyển khoản BM" + first + "\""));
+        assertTrue(html.contains("aria-describedby=\"transfer-demo\""));
+        assertFalse(html.contains("Chuyển riêng từng khoản"));
         var data = Pattern.compile("src=\"data:image/png;base64,([^\"]+)\"").matcher(html);
         assertTrue(data.find());
         var image = ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(data.group(1))));
@@ -144,7 +174,8 @@ class MySqlBillingWebTest {
     void amountAboveVietQrLimitKeepsManualInstructionsAndReporting() throws Exception {
         String page = resident.page("/transfers?chargeId=" + oversized);
         assertFalse(page.contains("data:image/png"));
-        assertTrue(page.contains("QA BANK · 0000000001 · QA HOLDER"));
+        assertTrue(page.contains("DEMO – Không chuyển tiền thật."));
+        assertFalse(page.contains("chuyển thủ công"));
         assertTrue(page.contains("Nội dung chuyển khoản: BM" + oversized));
         assertTrue(page.contains("action=\"/transfers/submit\""));
         assertTrue(page.contains("name=\"chargeId\" value=\"" + oversized + "\""));

@@ -118,6 +118,10 @@ class MySqlRecordPagesTest {
             repository.createUser("qa-resident", hash, "Cư dân", Role.RESIDENT, home.id(), "resident@example.test", "0901234567");
             for (String name : new String[]{"staff", "resident"}) {
                 var browser = new Browser(port, name);
+                for (String action : new String[]{"/residents/save", "/residents/depart", "/residence/record",
+                        "/accounts/active", "/accounts/role", "/accounts/reset", "/accounts/verify", "/accounts/revoke"}) {
+                    assertEquals(403, browser.submit("/profile", action, Map.of()).statusCode(), name + " " + action);
+                }
                 assertEquals(403, browser.get("/residents?format=xlsx").statusCode());
                 String page = browser.html("/residents?includeDeparted=on&page=2");
                 assertFalse(page.contains("Cư dân 27"));
@@ -152,9 +156,20 @@ class MySqlRecordPagesTest {
         assertFalse(requests.contains("name=\"reporterName\""));
         assertTrue(requests.contains("<dt>Người báo</dt><dd>Cư dân</dd>"));
         assertTrue(admin.html("/requests").contains("name=\"reporterName\""));
-        resident.post("/requests", "/requests/save", Map.of("apartmentId", apartment.toString(),
-                "reporterName", "Giả mạo", "category", "OTHER", "subject", "Kiểm tra", "description", "QA"));
-        assertEquals("Cư dân", repository.listResidentRequests(null, null).getFirst().reporterName());
+        var request = new HashMap<>(Map.of("apartmentId", apartment.toString(), "reporterName", "Giả mạo",
+                "category", "OTHER", "subject", "Kiểm tra", "description", "QA", "handlingNote", "Staff only"));
+        resident.post("/requests", "/requests/save", request);
+        var saved = repository.listResidentRequests(null, null).getFirst();
+        assertEquals("Cư dân", saved.reporterName());
+        assertNull(saved.handlingNote());
+        var other = repository.listApartments().stream().filter(a -> a.code().equals("B201")).findFirst().orElseThrow();
+        request.put("apartmentId", other.id().toString());
+        assertEquals(403, resident.submit("/requests", "/requests/save", request).statusCode());
+        request.put("apartmentId", apartment.toString());
+        request.put("id", Long.toString(saved.id()));
+        request.put("status", "RESOLVED");
+        assertEquals(403, resident.submit("/requests", "/requests/save", request).statusCode());
+        assertEquals(java.util.List.of(saved), repository.listResidentRequests(null, null));
         assertTrue(resident.html("/requests").contains("<td>Kiểm tra</td>"));
     }
 
@@ -192,6 +207,11 @@ class MySqlRecordPagesTest {
         admin.post(page, "/accounts/reset", Map.of("id", id, "current", PASSWORD, "password", initial, "confirmation", initial));
         var member = new Browser(resident.origin(), HttpClient.newBuilder().cookieHandler(new CookieManager()).build());
         member.post("/login", "/login", Map.of("identifier", "0900000012", "password", initial));
+        String roster = member.html("/residents?includeDeparted=on");
+        assertTrue(roster.contains("100000012"));
+        assertFalse(roster.contains("100000011"));
+        assertFalse(roster.contains("Cư dân 01"));
+        assertFalse(member.html("/residents?q=100000011").contains("Chủ hộ QA"));
         assertFalse(member.html("/requests").contains("<td>Kiểm tra</td>"));
         assertEquals(403, member.get("/accounts").statusCode());
         String personal = "PersonalQaExample456";

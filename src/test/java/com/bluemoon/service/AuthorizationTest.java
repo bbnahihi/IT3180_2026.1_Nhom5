@@ -1,6 +1,7 @@
 package com.bluemoon.service;
 
 import com.bluemoon.model.Domain.AppUser;
+import com.bluemoon.model.Domain.BillingPeriod;
 import com.bluemoon.model.Domain.CalculationBasis;
 import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.Role;
@@ -14,7 +15,53 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AuthorizationTest {
     private final AppUser admin = new AppUser(1, "admin", "Admin", Role.ADMIN);
     private final AppUser accountant = new AppUser(2, "le.thu.ngan", "Kế toán", Role.ACCOUNTANT);
-    private final AppUser resident = new AppUser(3, "nguyen.minh.an", "Người dùng", Role.RESIDENT);
+    private final AppUser resident = new AppUser(3, "nguyen.minh.an", "Người dùng", Role.RESIDENT, 1L);
+    private final AppUser unassigned = new AppUser(5, "unassigned", "QA", Role.RESIDENT);
+
+    @Test
+    void periodListRequiresARoleAndAnApartmentForResidents() throws Exception {
+        var billing = new BillingService(null);
+        var missingRole = new AppUser(4, "unknown", "QA", null);
+        assertThrows(SecurityException.class, () -> billing.list(missingRole));
+        assertTrue(billing.list(unassigned).isEmpty());
+    }
+
+    @Test
+    void residentsCannotChangePeriodLocksOrReadTheStaffAuditTrail() {
+        var billing = new BillingService(null);
+        var start = LocalDate.of(2026, 1, 1);
+        var period = new BillingPeriod(1, 2026, 1, start, start.plusDays(10), 1, java.math.BigDecimal.TEN);
+        assertThrows(SecurityException.class, () -> billing.changeLock(resident, period, true, false, "QA"));
+        assertThrows(SecurityException.class, () -> billing.changeLock(resident, period, true, true, "QA"));
+        assertThrows(SecurityException.class, () -> billing.changeLock(resident, period, false, false, "QA"));
+        assertThrows(SecurityException.class, () -> billing.history(resident, 1));
+    }
+
+    @Test
+    void onlyAdministratorsCanManageOtherAccountsAndRecoveryContacts() {
+        var accounts = new AccountService(null);
+        for (AppUser other : new AppUser[] {accountant, resident}) {
+            assertThrows(SecurityException.class, () -> accounts.create(other, "qa-user", "QA", Role.ADMIN, "", ""));
+            assertThrows(SecurityException.class, () -> accounts.setActive(other, 4, false, ""));
+            assertThrows(SecurityException.class, () -> accounts.changeRole(other, 4, Role.ADMIN, null, ""));
+            assertThrows(SecurityException.class, () -> accounts.verifyRecoveryPhone(other, 4, "", "", ""));
+            assertThrows(SecurityException.class, () -> accounts.revokeRecoveryPhone(other, 4, ""));
+            assertThrows(SecurityException.class, () -> accounts.resetHistory(other, 4));
+        }
+    }
+
+    @Test
+    void transferSubmissionAndReviewAreSeparatePermissions() {
+        var transfers = new TransferService(null);
+        for (AppUser staff : new AppUser[] {admin, accountant}) {
+            assertThrows(SecurityException.class, () -> transfers.submit(staff, 1, java.math.BigDecimal.TEN,
+                    "QA", LocalDate.now(), "QA-TRANSFER"));
+        }
+        for (AppUser other : new AppUser[] {admin, resident}) {
+            assertThrows(SecurityException.class, () -> transfers.confirm(other, 1));
+            assertThrows(SecurityException.class, () -> transfers.reject(other, 1, "QA"));
+        }
+    }
 
     @Test
     void accountantCannotChangeApartment() {
@@ -71,6 +118,8 @@ class AuthorizationTest {
         for (AppUser other : new AppUser[] {admin, resident}) {
             assertThrows(SecurityException.class, () -> contributions.record(other, null));
             assertThrows(SecurityException.class, () -> fees.createContributionCampaign(other, null, null, null, null));
+            assertThrows(SecurityException.class, () -> fees.setCampaignActive(other, 1, false));
+            assertThrows(SecurityException.class, () -> fees.setCampaignActive(other, 1, true));
         }
         assertThrows(SecurityException.class, () -> fees.listContributionFunds(resident));
     }
@@ -98,7 +147,13 @@ class AuthorizationTest {
         assertThrows(SecurityException.class, () -> collections.paymentsForCharge(null, 1));
         assertThrows(SecurityException.class, () -> collections.paymentsForCharge(accountant, 1));
         assertThrows(IllegalArgumentException.class, () -> collections.paymentsForCharge(resident, 0));
-        assertTrue(collections.paymentsForCharge(resident, 1).isEmpty());
+        assertTrue(collections.paymentsForCharge(unassigned, 1).isEmpty());
+    }
+
+    @Test
+    void residentCannotReadAnotherApartmentsRosterOrInvoice() throws Exception {
+        assertThrows(SecurityException.class, () -> new ResidentService(null).list(resident, 2));
+        assertTrue(new CollectionService(null).chargesForApartment(resident, 1, 2).isEmpty());
     }
 
     @Test

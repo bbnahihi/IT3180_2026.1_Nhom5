@@ -91,6 +91,15 @@ class MySqlHouseholdTest {
                     INSERT INTO payments(charge_id, payer_name, recorded_at, amount, applied_amount, method, recorded_by)
                     VALUES (1,'First',CURRENT_TIMESTAMP,30,30,'CASH',%d)
                     """.formatted(admin.id()));
+            var billing = new BillingService(repo);
+            var ownPeriod = billing.list(member).getFirst();
+            assertEquals(1, ownPeriod.chargeCount());
+            assertEquals(100, ownPeriod.totalAmount().intValueExact());
+            var unbilled = billing.list(other).getFirst();
+            assertEquals(ownPeriod.id(), unbilled.id());
+            assertEquals(0, unbilled.chargeCount());
+            assertEquals(0, unbilled.totalAmount().signum());
+            assertEquals(100, billing.list(admin).getFirst().totalAmount().intValueExact());
             var fees = new CollectionService(repo);
             var notices = new ResidentNoticeService(new ResidentNoticeRepository(db));
             assertEquals(1, fees.payments(head, "First").size());
@@ -125,6 +134,7 @@ class MySqlHouseholdTest {
             household.handover(admin, 1, 12, password);
             assertThrows(SessionExpiredException.class, () -> AccessRules.requireSignedIn(head));
             assertThrows(SessionExpiredException.class, () -> AccessRules.requireSignedIn(member));
+            assertThrows(SessionExpiredException.class, () -> billing.list(member));
             assertNull(auth.login("qa-head", password));
             assertNull(auth.login("0900000012", password));
             assertThrows(IllegalArgumentException.class, () -> repo.setUserActive(admin, head.id(), true));
