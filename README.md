@@ -111,7 +111,9 @@ $env:BLUEMOON_DB_PASSWORD = 'mat-khau-cua-ban'
 
 ### VietQR cho khoản còn nợ trên JavaFX và web
 
-Đặt `BLUEMOON_BANK_NAME`, `BLUEMOON_BANK_HOLDER`, `BLUEMOON_BANK_ACCOUNT` và `BLUEMOON_BANK_BIN` trong môi trường chạy ứng dụng. Dùng tài khoản nhận tiền của ban quản trị và BIN sáu chữ số do ngân hàng công bố. BlueMoon tạo QR trên máy và điền mã khoản thu `BM` kèm ID để đối chiếu. Khi chưa cấu hình đủ, cư dân vẫn có thể báo một giao dịch đã chuyển qua ngân hàng.
+Chế độ `demo` mặc định luôn dùng VietQR mẫu của **Ban Quản lý Chung cư BlueMoon**, kể cả khi máy có sẵn thông tin ngân hàng. Mã dùng BIN mô phỏng `000000`, số tài khoản mẫu `0000000001`, số tiền còn nợ và nội dung `BM` kèm ID khoản thu. **DEMO – Không chuyển tiền thật.** BlueMoon tạo ảnh ngay trong ứng dụng.
+
+`compose.web.yaml` chạy ở chế độ demo. Chỉ `BLUEMOON_PROFILE=production` mới dùng người nhận cấu hình qua `BLUEMOON_BANK_NAME`, `BLUEMOON_BANK_HOLDER`, `BLUEMOON_BANK_ACCOUNT` và `BLUEMOON_BANK_BIN`. Chỉ dùng thông tin đã được ban quản trị xác minh. Khi cấu hình production thiếu, sai định dạng hoặc dùng BIN mẫu, ứng dụng ẩn mã QR và hướng dẫn liên hệ ban quản trị.
 
 Kế toán có thể nhập giao dịch tiền vào và xử lý giao dịch chưa tự khớp tại **Công nợ & thu tiền → Sao kê ngân hàng**. Xem [định dạng CSV và cách kiểm tra kết quả](docs/user-guide/USER_GUIDE.md#nhập-và-đối-chiếu-sao-kê).
 
