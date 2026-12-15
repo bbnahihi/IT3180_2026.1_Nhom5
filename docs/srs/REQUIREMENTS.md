@@ -48,7 +48,7 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 - Mã giao dịch dùng để từ chối ghi nhận trùng mã. Kế toán có thể ghép dòng sao kê với đóng góp chuyển khoản đã ghi nhận khi khớp mã, ngày và số tiền. Việc ghép không tạo thêm phiếu.
 - Mỗi thông báo thu phí mới lưu các dòng chi tiết tại thời điểm gửi để hiển thị trong hộp thư và email. Thông báo cũ thiếu chi tiết chỉ hiển thị nội dung đã lưu.
 - Người dùng tra cứu bảng kê, công nợ, lịch sử thu, in thông báo và xuất CSV. Quản trị viên và kế toán in thông báo cả kỳ. Tải PDF nhiều biên lai chỉ thành công nếu người dùng được xem tất cả phiếu đã chọn.
-- Mã `BM` của từng khoản dùng chung cho thông báo, VietQR và đối soát. VietQR cần cấu hình tài khoản nhận và chỉ dùng cho khoản còn nợ. Giao dịch có nhiều mã cần đối soát thủ công.
+- Mã `BM` của từng khoản dùng chung cho thông báo, VietQR và đối soát. VietQR chỉ dùng cho khoản còn nợ. Bản demo luôn dùng người nhận mô phỏng và hiển thị cảnh báo. Bản production cần cấu hình đầy đủ người nhận. Giao dịch có nhiều mã cần đối soát thủ công.
 - Kế toán lọc sổ chi theo khoảng ngày, xem tổng chi, ghi và sửa khoản chi trong kỳ mở. Mỗi lần sửa lưu dữ liệu trước và sau, người sửa và thời điểm. Hệ thống từ chối biểu mẫu cũ kể cả khi số liệu đã được sửa trở về giá trị ban đầu.
 - Quản trị viên và kế toán xem lại báo cáo các tháng cũ. Excel tháng có bảng công nợ từng căn, gồm số phải thu, đã thu hồi và còn nợ.
 

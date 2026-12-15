@@ -112,7 +112,7 @@ Chỉ Ban quản trị có thể vào **Cảnh báo khẩn cấp** để gửi �
 - Trong **Lịch sử nộp tiền → Sao kê phí cả năm**, chọn năm rồi bấm **Lưu PDF chưa ký** để lưu bản đối chiếu. Để tải bản ký số, bấm **Mở trang tải PDF ký số** hoặc mở địa chỉ HTTPS do Ban quản trị cung cấp. Đăng nhập bằng tài khoản cư dân, nhập **Năm sao kê** và bấm **Tải PDF ký số**. Sao kê cộng tiền theo ngày thực nhận, ghi riêng các khoản hoàn hoặc hủy theo ngày hiệu lực và in tổng thực thu. Mở tệp bằng trình đọc PDF để xem chữ ký và chứng thư của đơn vị.
 - Trên web BlueMoon, mở **Sao kê phí hằng năm**, nhập **Năm sao kê** và bấm **Xem sao kê**. Nếu có giao dịch, chọn **Tải sao kê PDF**. Máy chủ ký tệp khi đã cấu hình chứng thư. Nếu chưa có chứng thư, tên tệp có đuôi `-chua-ky.pdf`.
 - Bấm biểu tượng chuông để mở **Thông báo thu phí**, nơi hiển thị thông báo kỳ thu, nhắc nợ và xác nhận đã nhận tiền của căn hộ. Bấm **Làm mới** để cập nhật. Dùng mã `PT-…` trong xác nhận để tìm và xuất biên lai tại **Lịch sử nộp tiền**.
-- Mở **Phí & công nợ → Thanh toán**. Ở dòng còn nợ, mở **Thao tác → Chuyển khoản**. Khi có nút **Xem mã QR**, quét bằng ứng dụng ngân hàng để điền số tiền còn nợ và nội dung của khoản đang xem. Kiểm tra tên người nhận, số tài khoản và số tiền trước khi chuyển.
+- Mở **Phí & công nợ → Thanh toán**. Ở dòng còn nợ, mở **Thao tác → Chuyển khoản**. Bấm **Xem mã QR demo** để xem số tiền và mã đối chiếu. Khi thấy **DEMO – Không chuyển tiền thật**, chỉ dùng dữ liệu giả để thử gửi đối chiếu. Với tài khoản nhận đã cấu hình, nút **Xem mã QR** mở mã của khoản đang xem. Kiểm tra người nhận, số tài khoản và số tiền trước khi chuyển.
 - Sau khi chuyển tiền, nhập tên người chuyển, ngày, số tiền và mã giao dịch do ngân hàng cấp rồi bấm **Gửi đối chiếu**. Mở **Phí & công nợ → Chuyển khoản** để theo dõi kết quả. Công nợ giảm sau khi kế toán xác nhận. Nếu giao dịch bị từ chối, xem lý do trước khi gửi lại.
 - Mở **Yêu cầu của tôi** để gửi nội dung cần hỗ trợ và theo dõi trạng thái. Từ **Tổng quan**, bấm **Gửi yêu cầu mới** để mở biểu mẫu ngay.
 
@@ -131,7 +131,7 @@ Chỉ Ban quản trị có thể vào **Cảnh báo khẩn cấp** để gửi �
 ## In, xuất và xem số liệu
 
 - Lọc đúng kỳ và căn hộ trước khi in thông báo hoặc xuất CSV. Trên web chọn **Xem sổ → In thông báo cả kỳ**, dùng Ctrl+P để lưu PDF. Trong **Lịch sử thu**, đánh dấu từ 1 đến 128 phiếu rồi chọn **Tải biên lai đã chọn (PDF)**.
-- Trên web, cư dân chọn khoản còn nợ trong **Chuyển khoản**, bấm **Xem hướng dẫn chuyển khoản** để xem VietQR nếu đã cấu hình. Mỗi khoản có một mã `BM` riêng. Giao dịch gộp nhiều mã cần kế toán đối chiếu thủ công.
+- Trên web, cư dân mở **Xác nhận chuyển khoản**, chọn khoản còn nợ rồi bấm **Xem hướng dẫn chuyển khoản**. Mỗi khoản có một mã `BM` riêng. Mã mẫu có cảnh báo **DEMO – Không chuyển tiền thật**. Giao dịch gộp nhiều mã cần kế toán đối chiếu thủ công.
 - Kế toán mở **Chi phí → Lịch sử sửa** để xem nội dung trước và sau mỗi lần sửa, người sửa và thời điểm. Lịch sử bắt đầu từ khi nâng cấp.
 - Để tra cứu tháng cũ trong JavaFX, nhập tháng theo dạng `2026-10` rồi chọn **Xem báo cáo**. Trang **Công nợ theo căn** trong Excel tháng ghi số phải thu, đã thu hồi và còn nợ của kỳ theo mã căn.
 - Trong **Báo cáo thu-chi**, chọn tháng rồi bấm **Xuất Excel tháng** để lưu `.xlsx` hoặc **Xuất PDF tháng** để lưu `.pdf`. Mục **Xuất PDF năm** lấy cả 12 tháng của năm đang chọn. Nếu máy đã cấu hình chứng thư ký báo cáo, mở mục chữ ký trong trình đọc PDF để kiểm tra chứng thư và tính toàn vẹn. Khi chưa cấu hình, PDF ghi rõ trạng thái chưa ký.
