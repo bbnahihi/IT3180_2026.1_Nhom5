@@ -4,10 +4,6 @@ $env:NODE_PATH = Join-Path $PSScriptRoot '.tools/web-qa/node_modules'
 if (!(Test-Path "$env:NODE_PATH/playwright")) { throw 'Install Playwright as described in README.md first.' }
 $env:WEB_ORIGIN = 'https://localhost:18443'
 $env:WEB_SITE = 'https://localhost'
-$env:BLUEMOON_BANK_BIN = '000000'
-$env:BLUEMOON_BANK_ACCOUNT = '0000000001'
-$env:BLUEMOON_BANK_HOLDER = 'QA HOLDER'
-$env:BLUEMOON_BANK_NAME = 'QA BANK'
 $env:WEB_DB_PASSWORD = [guid]::NewGuid().ToString('N')
 $env:WEB_ROOT_PASSWORD = [guid]::NewGuid().ToString('N')
 $env:WEB_ACCESS_KEY = [guid]::NewGuid().ToString('N')

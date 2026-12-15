@@ -42,10 +42,7 @@ try {
         [Environment]::SetEnvironmentVariable("BLUEMOON_IT_$($module.ToUpperInvariant())_DB_URL", "jdbc:mysql://$endpoint/${module}_qa")
     }
     $env:BLUEMOON_PROFILE = 'demo'
-    $env:BLUEMOON_BANK_BIN = '000000'
-    $env:BLUEMOON_BANK_ACCOUNT = '0000000001'
-    $env:BLUEMOON_BANK_HOLDER = 'QA HOLDER'
-    $env:BLUEMOON_BANK_NAME = 'QA BANK'
+    $env:BLUEMOON_BANK_BIN = $env:BLUEMOON_BANK_ACCOUNT = $env:BLUEMOON_BANK_HOLDER = $env:BLUEMOON_BANK_NAME = $null
     $env:BLUEMOON_DB_URL = $env:BLUEMOON_IT_DB_URL
     $env:BLUEMOON_DB_USER = $env:BLUEMOON_IT_DB_USER
     $env:BLUEMOON_DB_PASSWORD = $env:BLUEMOON_IT_DB_PASSWORD
