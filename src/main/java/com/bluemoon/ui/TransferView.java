@@ -66,7 +66,8 @@ final class TransferView extends VBox {
         amount.setPrefWidth(130);
         table.getColumns().add(amount);
         table.getColumns().add(Ui.textColumn("Mã giao dịch", 120, 150, TransferSubmission::reference));
-        table.getColumns().add(Ui.textColumn("Trạng thái", 110, 125, row -> label(row.status())));
+        table.getColumns().add(Ui.textColumn("Trạng thái", 110, canReview ? 185 : 125,
+                row -> row.statement() == null ? label(row.status()) : "Có sao kê · Chờ xác nhận"));
         table.getColumns().add(Ui.textColumn("Lý do từ chối", 140, 200, row -> row.reviewNote() == null ? "—" : row.reviewNote()));
         if (canReview) {
             var review = Ui.<TransferSubmission>actionColumn("Thao tác", row -> {
@@ -224,15 +225,18 @@ final class TransferView extends VBox {
         bankReference.getStyleClass().add("bm-input");
         bankReference.setEditable(false);
         bankReference.setWrapText(true);
-        dialog.getDialogPane().setContent(new VBox(10, summary, field("Mã giao dịch ngân hàng", bankReference),
-                field("Lý do nếu từ chối", reason), error));
+        var content = new VBox(10, summary, field("Mã giao dịch ngân hàng", bankReference));
+        if (row.statement() != null) content.getChildren().add(AuthLayout.wrapped(row.statement().label(), "bm-strong"));
+        content.getChildren().addAll(field("Lý do nếu từ chối", reason), error);
+        dialog.getDialogPane().setContent(content);
         for (ButtonType action : List.of(approve, reject)) {
             dialog.getDialogPane().lookupButton(action).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
                 event.consume();
                 String rejectionReason = reason.getText();
                 error.setText("");
                 Ui.submitInBackground(dialog, action, "Đang cập nhật…", () -> {
-                    if (action == approve) service.confirm(user, row.id());
+                    if (action == approve) service.confirm(user, row.id(),
+                            row.statement() == null ? null : row.statement().transactionId());
                     else service.reject(user, row.id(), rejectionReason);
                     return null;
                 }, ignored -> {}, failure -> error.setText(failure instanceof IllegalArgumentException

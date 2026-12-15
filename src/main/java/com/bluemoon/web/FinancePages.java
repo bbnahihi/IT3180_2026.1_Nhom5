@@ -123,7 +123,7 @@ public final class FinancePages {
                     + details("Ghép đóng góp chuyển khoản", v.form("/bank/contribution", "Xác nhận ghép đóng góp",
                             hidden("transaction", selected) + "<p>Chỉ ghép đóng góp đã ghi nhận trùng mã, ngày và số tiền. Không tạo phiếu mới.</p>")));
         }
-        var rows = transactions.rows().stream().map(row -> bankRow(row, month, pending, page)).toList();
+        var rows = transactions.rows().stream().map(row -> bankRow(v, row, month, pending, page)).toList();
         return section("Nhập sao kê", v.form("/bank/import", "Nhập và đối chiếu", """
                 <p>Dán CSV UTF-8 có dòng tiêu đề <code>reference,date,amount,payer,description</code>.
                 Dùng ngày YYYY-MM-DD và số tiền nguyên VND. Chỉ nhập giao dịch tiền vào đã xác nhận;
@@ -138,10 +138,15 @@ public final class FinancePages {
                         + (pending ? hidden("pending", "on") : "")) + bankVariance(variance));
     }
 
-    private static List<String> bankRow(BankTransaction row, YearMonth month, boolean pending, int page) {
+    private static List<String> bankRow(WebApp.View v, BankTransaction row, YearMonth month, boolean pending, int page) {
         var values = row.input();
         var cells = new ArrayList<>(cells(values.date(), values.reference(), values.payer(), money(values.amount()),
                 values.description()));
+        if (row.transfer() != null) {
+            cells.add(v.form("/transfers/confirm", row.transfer().action(), "<p>" + text(row.matchLabel()) + "</p>"
+                    + hidden("submissionId", row.transfer().submissionId()) + hidden("transaction", row.id()) + hidden("from", "bank")));
+            return cells;
+        }
         cells.add(row.pending() ? "<a href=\"/bank?transaction=" + row.id() + "&amp;month=" + text(month)
                 + "&amp;page=" + (page + 1) + (pending ? "&amp;pending=on" : "") + "\">Ghép khoản thu hoặc đóng góp</a>"
                 : text(row.matchLabel()));

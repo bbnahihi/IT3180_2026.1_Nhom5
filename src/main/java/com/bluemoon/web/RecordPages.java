@@ -1,5 +1,7 @@
 package com.bluemoon.web;
 
+import static com.bluemoon.model.Domain.VIETNAM;
+
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.model.Domain.Apartment;
 import com.bluemoon.model.Domain.Gender;
@@ -107,7 +109,7 @@ final class RecordPages {
         String editor = "";
         if (admin) {
             Long editId = v.optionalId("edit");
-            Apartment current = editId == null ? new Apartment(null, "", "", null, "", "", LocalDate.now(),
+            Apartment current = editId == null ? new Apartment(null, "", "", null, "", "", LocalDate.now(VIETNAM),
                     OccupancyStatus.OCCUPIED, true) : entries.stream().filter(a -> a.id().equals(editId)).findFirst()
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy căn hộ."));
             editor = section(editId == null ? "Thêm căn hộ" : "Cập nhật căn hộ", v.form(APARTMENTS + "/save", "Lưu thông tin",
@@ -177,7 +179,7 @@ final class RecordPages {
         boolean admin = v.user().role() == ADMIN;
         ResidenceStatus status = choice(v, "status", ResidenceStatus.class);
         boolean includeDeparted = admin && v.checked("includeDeparted");
-        var filter = new DirectoryFilter(v.get("q"), status, includeDeparted, LocalDate.now());
+        var filter = new DirectoryFilter(v.get("q"), status, includeDeparted, LocalDate.now(VIETNAM));
         if ("xlsx".equals(v.get("format"))) {
             var rows = residents.exportRows(v.user(), filter);
             if (rows.isEmpty()) throw new IllegalArgumentException("Không có nhân khẩu phù hợp để xuất.");
@@ -245,7 +247,7 @@ final class RecordPages {
 
     private static String residentForm(WebApp.View v, ResidentDirectoryEntry entry, Map<?, String> options) {
         boolean creating = entry == null;
-        Resident current = creating ? new Resident(null, 0, "", null, null, "", null, LocalDate.now()) : entry.resident();
+        Resident current = creating ? new Resident(null, 0, "", null, null, "", null, LocalDate.now(VIETNAM)) : entry.resident();
         String apartment = creating ? select("apartmentId", "Căn hộ", null, options, true)
                 : hidden("id", current.id()) + hidden("apartmentId", current.apartmentId())
                         + facts("Căn hộ", entry.apartment().code());
@@ -273,7 +275,7 @@ final class RecordPages {
         return section("Ghi nhận chuyển đi", facts("Nhân khẩu", resident.fullName(), "Căn hộ", entry.apartment().code())
                 + v.form(RESIDENTS + "/depart", "Xác nhận chuyển đi", hidden("id", resident.id())
                 + hidden("apartmentId", resident.apartmentId())
-                + input("moveOutDate", "Ngày chuyển đi", "date", LocalDate.now(), true) + successor));
+                + input("moveOutDate", "Ngày chuyển đi", "date", LocalDate.now(VIETNAM), true) + successor));
     }
 
     private void saveResident(WebApp.View v) throws SQLException {
@@ -292,7 +294,7 @@ final class RecordPages {
                         select("residentId", "Nhân khẩu", null, optionMap(people, entry -> entry.resident().id(),
                                 entry -> entry.apartment().code() + " · " + entry.resident().fullName()), true)
                                 + select("status", "Trạng thái cư trú", null, RESIDENCE_STATUSES, true)
-                                + input("startDate", "Ngày bắt đầu", "date", LocalDate.now(), true)
+                                + input("startDate", "Ngày bắt đầu", "date", LocalDate.now(VIETNAM), true)
                                 + input("endDate", "Ngày kết thúc", "date", null, false)
                                 + area("reason", "Lý do", "", true)));
             }

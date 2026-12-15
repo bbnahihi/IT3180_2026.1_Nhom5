@@ -7,6 +7,8 @@ import java.time.LocalDateTime;
 public final class Domain {
     private Domain() {}
 
+    public static final java.time.ZoneId VIETNAM = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+
     public enum Role { ADMIN, ACCOUNTANT, RESIDENT }
     public enum CalculationBasis { PER_M2, PER_RESIDENT, PER_MOTORCYCLE, PER_CAR, FIXED, EXTERNAL_BILL, VOLUNTARY }
     public enum VehicleType { MOTORCYCLE, CAR }
@@ -121,6 +123,9 @@ public final class Domain {
     public record FeeType(long id, String code, String name, boolean required,
                           CalculationBasis basis, BigDecimal unitPrice,
                           LocalDate effectiveFrom, boolean active) {}
+
+    public record BillingPreview(int chargeCount, BigDecimal totalAmount, java.util.List<String> apartments,
+                                 String token) {}
 
     public record BillingPeriod(long id, int year, int month, LocalDate issueDate,
                                 LocalDate dueDate, int chargeCount, BigDecimal totalAmount, boolean closed) {

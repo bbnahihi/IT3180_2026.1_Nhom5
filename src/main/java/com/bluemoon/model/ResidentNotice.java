@@ -20,6 +20,11 @@ public record ResidentNotice(long periodId, String period, String apartmentCode,
 
     public static String feeLine(String name, CalculationBasis basis, BigDecimal quantity, BigDecimal price,
                                  LocalDate moveIn, BigDecimal billed) {
+        return feeLine(name, basis, quantity, price, moveIn, billed, BigDecimal.ZERO);
+    }
+
+    public static String feeLine(String name, CalculationBasis basis, BigDecimal quantity, BigDecimal price,
+                                 LocalDate moveIn, BigDecimal billed, BigDecimal paid) {
         var number = NumberFormat.getNumberInstance(VI);
         String count = number.format(quantity);
         String unit = switch (basis) {
@@ -33,7 +38,9 @@ public record ResidentNotice(long periodId, String period, String apartmentCode,
         };
         String days = basis == CalculationBasis.PER_M2 && moveIn != null ? " × %d/%d ngày".formatted(
                 moveIn.lengthOfMonth() - moveIn.getDayOfMonth() + 1, moveIn.lengthOfMonth()) : "";
-        return name + " · " + unit + number.format(price) + days + " = " + number.format(billed) + " VND";
+        String line = name + " · " + unit + number.format(price) + days + " = " + number.format(billed) + " VND";
+        if (paid.signum() == 0) return line;
+        return line + " · Đã thanh toán " + number.format(paid) + " VND · Còn " + number.format(billed.subtract(paid)) + " VND";
     }
 
     public static String feeMessage(String code, String period, BigDecimal total, LocalDate due, String lines) {
@@ -43,11 +50,12 @@ public record ResidentNotice(long periodId, String period, String apartmentCode,
                 Căn hộ %s · Kỳ thu %s
                 %s
 
-                Tổng tiền lúc phát hành %s VND
+                %s %s VND
                 Hạn nộp %s
                 Mở Phí & công nợ trong BlueMoon để xem số dư hiện tại.
                 """.formatted(code, period, lines == null ? "Thông báo cũ chưa lưu chi tiết từng khoản."
                         : lines + "\n" + TRANSFER_GUIDANCE,
+                lines == null ? "Tổng tiền lúc phát hành" : "Còn phải nộp lúc gửi",
                 NumberFormat.getIntegerInstance(VI).format(total), due.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
     }
 

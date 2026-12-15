@@ -1,5 +1,7 @@
 package com.bluemoon.service;
 
+import static com.bluemoon.model.Domain.VIETNAM;
+
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.model.Domain.Apartment;
 import com.bluemoon.model.Domain.AppUser;
@@ -53,10 +55,10 @@ public final class ApartmentService {
         if (blank(apartment.householdName()) || blank(apartment.contactPhone())) {
             throw new IllegalArgumentException("Cần nhập tên chủ hộ và số điện thoại liên hệ.");
         }
-        if (apartment.moveInDate() == null || apartment.moveInDate().isAfter(LocalDate.now())) {
+        if (apartment.moveInDate() == null || apartment.moveInDate().isAfter(LocalDate.now(VIETNAM))) {
             throw new IllegalArgumentException("Ngày nhận nhà không được lớn hơn ngày hiện tại.");
         }
-        if (apartment.householdMoveInDate() != null && apartment.householdMoveInDate().isAfter(LocalDate.now())) {
+        if (apartment.householdMoveInDate() != null && apartment.householdMoveInDate().isAfter(LocalDate.now(VIETNAM))) {
             throw new IllegalArgumentException("Ngày hộ thực tế chuyển đến không được lớn hơn ngày hiện tại.");
         }
         if (apartment.occupancyStatus() == null) throw new IllegalArgumentException("Chọn trạng thái căn hộ.");

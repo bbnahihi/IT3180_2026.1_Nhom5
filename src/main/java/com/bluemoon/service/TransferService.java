@@ -42,8 +42,13 @@ public final class TransferService {
     }
 
     public long confirm(AppUser user, long submissionId) throws SQLException {
+        return confirm(user, submissionId, null);
+    }
+
+    public long confirm(AppUser user, long submissionId, Long transactionId) throws SQLException {
         AccessRules.requireRole(user, Role.ACCOUNTANT);
-        return repository.confirm(user.id(), submissionId);
+        if (transactionId != null && transactionId <= 0) throw new IllegalArgumentException("Giao dịch sao kê không hợp lệ.");
+        return repository.confirm(user.id(), submissionId, transactionId);
     }
 
     public void reject(AppUser user, long submissionId, String reason) throws SQLException {

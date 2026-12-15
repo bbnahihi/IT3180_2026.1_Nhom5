@@ -100,7 +100,19 @@ public final class BillingPages {
         app.page("/billing", "Kỳ thu và bảng kê phải thu", this::billing, ADMIN, ACCOUNTANT, RESIDENT);
         app.page("/billing/invoice", "Bảng kê căn hộ", this::invoice, ADMIN, ACCOUNTANT, RESIDENT);
         app.page("/billing/print", "In thông báo cả kỳ", this::printPeriod, ADMIN, ACCOUNTANT);
+        app.page("/billing/preview", "Xem trước kỳ thu", this::previewPeriod, ACCOUNTANT);
         app.action("/billing/issue", "/billing", this::issuePeriod, ACCOUNTANT);
+        app.action("/billing/supplement", "/billing", v -> {
+            long id = v.id("periodId");
+            v.go("/billing?periodId=" + id);
+            var added = billing.supplement(v.user(), id, v.get("preview"));
+            v.message("Đã bổ sung " + added.chargeCount() + " khoản cho " + added.apartments().size() + " căn hộ.");
+        }, ACCOUNTANT);
+        app.action("/billing/delete", "/billing", v -> {
+            if (!v.checked("confirm")) throw new IllegalArgumentException("Hãy xác nhận xóa kỳ thu.");
+            billing.deleteUnpaid(v.user(), v.id("periodId"), v.id("chargeCount"));
+            v.message("Đã xóa kỳ thu và các khoản phải thu của kỳ.");
+        }, ACCOUNTANT);
         app.action("/billing/close", "/billing", v -> changeLock(v, true), ACCOUNTANT);
         app.action("/billing/reopen", "/billing", v -> changeLock(v, false), ADMIN);
         app.page("/utilities", "Hóa đơn tiện ích", this::utilities, ACCOUNTANT);
@@ -132,7 +144,11 @@ public final class BillingPages {
 
         app.page("/transfers", "Xác nhận chuyển khoản", this::transfers, ACCOUNTANT, RESIDENT);
         app.action("/transfers/submit", "/transfers", this::submitTransfer, RESIDENT);
-        app.action("/transfers/confirm", "/transfers", v -> transfers.confirm(v.user(), v.id("submissionId")), ACCOUNTANT);
+        app.action("/transfers/confirm", "/transfers", v -> {
+            if ("bank".equals(v.get("from"))) v.go("/bank");
+            long receipt = transfers.confirm(v.user(), v.id("submissionId"), v.optionalId("transaction"));
+            v.message("Đã đối chiếu với phiếu #" + receipt + ".");
+        }, ACCOUNTANT);
         app.action("/transfers/reject", "/transfers", v -> transfers.reject(v.user(), v.id("submissionId"),
                 v.get("reason")), ACCOUNTANT);
     }
@@ -180,10 +196,11 @@ public final class BillingPages {
         StringBuilder html = new StringBuilder();
         if (v.user().role() == ACCOUNTANT) {
             LocalDate today = LocalDate.now();
-            html.append(details("Phát hành kỳ thu", v.form("/billing/issue", "Phát hành kỳ thu",
-                    input("period", "Tháng thu", "month", YearMonth.from(today), true)
+            html.append(details("Phát hành kỳ thu", "<form method=\"get\" action=\"/billing/preview\">"
+                    + input("period", "Tháng thu", "month", YearMonth.from(today), true)
                     + input("issueDate", "Ngày phát hành", "date", today, true)
-                    + input("dueDate", "Hạn nộp", "date", today.plusDays(15), true))));
+                    + input("dueDate", "Hạn nộp", "date", today.plusDays(15), true)
+                    + "<button type=\"submit\">Xem trước</button></form>"));
         }
         if (staff) {
             html.append(details("Các kỳ đã phát hành và lịch sử chốt sổ", table("Các kỳ đã phát hành",
@@ -213,7 +230,12 @@ public final class BillingPages {
         String fields = hidden("periodId", period.id()) + area("reason", "Lý do ghi vào nhật ký (1–255 ký tự)", "", true);
         String actions = "";
         if (v.user().role() == ACCOUNTANT && !period.closed()) {
-            actions = details("Chốt sổ", v.form("/billing/close", "Xác nhận chốt sổ",
+            actions = " · " + link("/billing/preview?periodId=" + period.id(), "Phát hành bổ sung")
+                    + details("Xóa kỳ thu", v.form("/billing/delete", "Xóa kỳ " + period.label(),
+                    hidden("periodId", period.id()) + hidden("chargeCount", period.chargeCount())
+                    + WebHtml.check("confirm", "Xác nhận xóa " + period.chargeCount()
+                    + " khoản của kỳ " + period.label() + ". Chỉ xóa kỳ chưa có thanh toán, bù trừ hoặc chứng từ liên quan.", false)))
+                    + details("Chốt sổ", v.form("/billing/close", "Xác nhận chốt sổ",
                     "<p>Khóa thu, chi và điều chỉnh trong thời gian đã chọn. Chỉ Ban quản trị có thể mở lại từng kỳ.</p>"
                     + select("scope", "Thời gian khóa", "month", Map.of("month", "Kỳ " + period.label(),
                             "year", "Cả năm " + period.year() + " (cần đủ 12 kỳ)"), true) + fields));
@@ -251,10 +273,44 @@ public final class BillingPages {
         return "";
     }
 
+    private String previewPeriod(WebApp.View v) throws SQLException {
+        Long id = v.optionalId("periodId");
+        String back = link(id == null ? "/billing" : "/billing?periodId=" + id, "Quay lại kỳ thu");
+        try {
+            com.bluemoon.model.Domain.BillingPreview preview;
+            String fields, title;
+            LocalDate due;
+            if (id == null) {
+                var month = month(v);
+                var issue = date(v, "issueDate", "ngày phát hành", true);
+                due = date(v, "dueDate", "hạn nộp", true);
+                preview = billing.preview(v.user(), month.getYear(), month.getMonthValue(), issue, due);
+                fields = hidden("period", month) + hidden("issueDate", issue) + hidden("dueDate", due);
+                title = "Phát hành kỳ %02d/%d".formatted(month.getMonthValue(), month.getYear());
+            } else {
+                var period = period(billing.list(v.user()), id);
+                preview = billing.previewSupplement(v.user(), id);
+                due = period.dueDate();
+                fields = hidden("periodId", id);
+                title = "Phát hành bổ sung kỳ " + period.label();
+            }
+            return section(title, "<p>Sẽ tạo " + preview.chargeCount() + " khoản cho " + preview.apartments().size()
+                    + " căn hộ. Hạn nộp %1$td/%1$tm/%1$tY.</p>".formatted(due)
+                    + "<p><strong>Tổng phải thu trước bù trừ " + money(preview.totalAmount()) + "</strong></p>"
+                    + (id == null ? "" : "<p>Căn hộ bổ sung gồm " + text(String.join(", ", preview.apartments())) + ".</p>")
+                    + v.form(id == null ? "/billing/issue" : "/billing/supplement", title,
+                            fields + hidden("preview", preview.token())) + back);
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            return section("Xem trước kỳ thu", "<p>" + text(e.getMessage()) + "</p>" + back);
+        }
+    }
+
     private void issuePeriod(WebApp.View v) throws SQLException {
         YearMonth month = month(v);
-        billing.issue(v.user(), month.getYear(), month.getMonthValue(), date(v, "issueDate", "ngày phát hành", true),
-                date(v, "dueDate", "hạn nộp", true));
+        if (v.get("preview").isBlank()) throw new IllegalArgumentException("Hãy xem trước kỳ thu trước khi phát hành.");
+        var period = billing.issue(v.user(), month.getYear(), month.getMonthValue(), date(v, "issueDate", "ngày phát hành", true),
+                date(v, "dueDate", "hạn nộp", true), v.get("preview"));
+        v.go("/billing?periodId=" + period.id());
     }
 
     private String invoice(WebApp.View v) throws SQLException, IOException {
@@ -643,7 +699,9 @@ public final class BillingPages {
             String actions = t.paymentId() == null ? "" : link("/payments/receipt?paymentId=" + t.paymentId(), "Xem phiếu thu");
             if (!resident && t.status() == TransferSubmission.Status.PENDING) {
                 String id = hidden("submissionId", t.id());
-                actions = v.form("/transfers/confirm", "Xác nhận đã nhận tiền", id)
+                String bank = t.statement() == null ? "" : "<p>" + text(t.statement().label()) + "</p>"
+                        + hidden("transaction", t.statement().transactionId());
+                actions = v.form("/transfers/confirm", "Xác nhận đã nhận tiền", id + bank)
                         + details("Từ chối", v.form("/transfers/reject", "Từ chối chuyển khoản", id + area("reason", "Lý do từ chối", "", true)));
             }
             return List.of(text(t.apartmentCode()), text(t.period()), text(t.feeName()), text(t.payerName()), text(t.transferredOn()),

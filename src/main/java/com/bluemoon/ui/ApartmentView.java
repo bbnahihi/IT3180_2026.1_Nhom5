@@ -1,5 +1,7 @@
 package com.bluemoon.ui;
 
+import static com.bluemoon.model.Domain.VIETNAM;
+
 import com.bluemoon.model.Domain.Apartment;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.OccupancyStatus;
@@ -193,7 +195,7 @@ final class ApartmentView extends VBox {
         var area = Ui.textField("Nhập diện tích theo m²");
         var household = Ui.textField("Tên người liên hệ");
         var phone = Ui.textField("Số điện thoại");
-        var moveInDate = Ui.datePicker(LocalDate.now());
+        var moveInDate = Ui.datePicker(LocalDate.now(VIETNAM));
         moveInDate.getStyleClass().add("bm-input");
         var householdMoveInDate = Ui.datePicker(null);
         householdMoveInDate.setPromptText("Bỏ trống nếu chưa xác nhận");

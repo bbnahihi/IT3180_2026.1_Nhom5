@@ -9,6 +9,7 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -118,7 +119,7 @@ final class PaymentCorrectionRepository {
             try (var row = query.executeQuery()) {
                 if (!row.next()) throw new IllegalArgumentException("Không tìm thấy phiếu thu.");
                 return new Source(row.getLong("charge_id"), row.getBigDecimal("amount"), row.getBigDecimal("allocated"),
-                        row.getTimestamp("paid_at").toLocalDateTime().toLocalDate(),
+                        row.getObject("paid_at", LocalDate.class),
                         row.getBoolean("refunded"), row.getBoolean("voided"));
             }
         }
@@ -204,6 +205,6 @@ final class PaymentCorrectionRepository {
         return new PaymentCorrection(row.getLong("id"), row.getLong("payment_id"), Kind.valueOf(row.getString("kind")),
                 row.getBigDecimal("cash_delta"), row.getBigDecimal("allocation_delta"),
                 row.getObject("effective_date", LocalDate.class), row.getString("reason"), row.getLong("recorded_by"),
-                row.getTimestamp("recorded_at").toLocalDateTime());
+                row.getObject("recorded_at", LocalDateTime.class));
     }
 }

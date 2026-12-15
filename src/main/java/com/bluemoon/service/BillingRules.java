@@ -28,7 +28,8 @@ public final class BillingRules {
 
     public static LocalDate serviceProrationDate(String feeCode, CalculationBasis basis, LocalDate firstDay,
                                                  LocalDate householdMoveIn) {
-        return "SERVICE".equalsIgnoreCase(feeCode) && basis == CalculationBasis.PER_M2 && householdMoveIn != null
+        return ("SERVICE".equalsIgnoreCase(feeCode) || "MANAGEMENT".equalsIgnoreCase(feeCode))
+                && basis == CalculationBasis.PER_M2 && householdMoveIn != null
                 && householdMoveIn.isAfter(firstDay) && householdMoveIn.isBefore(firstDay.plusMonths(1))
                 ? householdMoveIn : null;
     }
@@ -45,22 +46,25 @@ public final class BillingRules {
                 || residentCount < 0 || motorcycleCount < 0 || carCount < 0) {
             throw new IllegalArgumentException("Diện tích phải lớn hơn 0 và đơn giá không được âm.");
         }
-        BigDecimal quantity = switch (basis) {
-            case PER_M2 -> areaM2;
-            case PER_RESIDENT -> BigDecimal.valueOf(residentCount);
-            case PER_MOTORCYCLE -> BigDecimal.valueOf(motorcycleCount);
-            case PER_CAR -> BigDecimal.valueOf(carCount);
-            case FIXED -> BigDecimal.ONE;
-            case EXTERNAL_BILL -> BigDecimal.ONE;
-            case VOLUNTARY -> throw new IllegalArgumentException("Khoản đóng góp không được tính tự động.");
-        };
-        BigDecimal amount = quantity.multiply(unitPrice);
+        BigDecimal amount = quantity(basis, areaM2, residentCount, motorcycleCount, carCount).multiply(unitPrice);
         if (prorationDate != null) {
             int monthDays = prorationDate.lengthOfMonth();
             return amount.multiply(BigDecimal.valueOf(monthDays - prorationDate.getDayOfMonth() + 1))
                     .divide(BigDecimal.valueOf(monthDays), 0, RoundingMode.HALF_UP);
         }
         return amount.setScale(0, RoundingMode.HALF_UP);
+    }
+
+    public static BigDecimal quantity(CalculationBasis basis, BigDecimal areaM2, int residentCount,
+                                      int motorcycleCount, int carCount) {
+        return switch (basis) {
+            case PER_M2 -> areaM2;
+            case PER_RESIDENT -> BigDecimal.valueOf(residentCount);
+            case PER_MOTORCYCLE -> BigDecimal.valueOf(motorcycleCount);
+            case PER_CAR -> BigDecimal.valueOf(carCount);
+            case FIXED, EXTERNAL_BILL -> BigDecimal.ONE;
+            case VOLUNTARY -> throw new IllegalArgumentException("Khoản đóng góp không được tính tự động.");
+        };
     }
 
     public static ChargeStatus status(BigDecimal amount, BigDecimal paid) {

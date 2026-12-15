@@ -1,5 +1,7 @@
 package com.bluemoon.service;
 
+import static com.bluemoon.model.Domain.VIETNAM;
+
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Gender;
@@ -33,7 +35,7 @@ public final class ResidentService {
 
     public List<ResidentDirectoryEntry> search(AppUser user, String term, ResidenceStatus status,
                                                boolean includeDeparted) throws SQLException {
-        return directory(user, new DirectoryFilter(term, status, includeDeparted, LocalDate.now()), null, false).rows();
+        return directory(user, new DirectoryFilter(term, status, includeDeparted, LocalDate.now(VIETNAM)), null, false).rows();
     }
 
     public record DirectoryFilter(String term, ResidenceStatus status, boolean includeDeparted, LocalDate asOf) {
@@ -75,7 +77,7 @@ public final class ResidentService {
                                 Long replacementHeadId) throws SQLException {
         AccessRules.requireRole(user, Role.ADMIN);
         if (apartmentId <= 0 || residentId <= 0) throw new IllegalArgumentException("Chọn nhân khẩu cần ghi nhận.");
-        if (moveOutDate == null || moveOutDate.isAfter(LocalDate.now())) {
+        if (moveOutDate == null || moveOutDate.isAfter(LocalDate.now(VIETNAM))) {
             throw new IllegalArgumentException("Chọn ngày chuyển đi không muộn hơn hôm nay.");
         }
         repository.recordResidentDeparture(apartmentId, residentId, moveOutDate, replacementHeadId);
@@ -87,7 +89,7 @@ public final class ResidentService {
         if (!fullName.matches("[\\p{L} ]{2,50}")) {
             throw new IllegalArgumentException("Họ tên cần có từ 2 đến 50 ký tự chữ và khoảng trắng.");
         }
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(VIETNAM);
         if (resident.dateOfBirth() == null || !resident.dateOfBirth().isBefore(today)) {
             throw new IllegalArgumentException("Ngày sinh phải trước ngày hiện tại.");
         }

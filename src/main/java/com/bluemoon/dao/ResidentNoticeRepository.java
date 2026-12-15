@@ -342,20 +342,19 @@ public final class ResidentNoticeRepository {
     private static List<Candidate> candidates(Connection connection, Long periodId, Kind kind, LocalDate today)
             throws SQLException {
         boolean fee = kind == Kind.FEE_NOTICE;
-        String amount = fee ? "c.amount" : "c.amount - " + AppRepository.chargePaidSql("c.id");
         String sql = """
                 SELECT p.id AS period_id, a.id AS apartment_id, c.id AS charge_id,
                        COALESCE(c.apartment_code_snapshot, a.code) AS code,
                        COALESCE(c.household_name_snapshot, a.household_name) AS household_name,
                        CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period, p.due_date,
                        f.name, c.calculation_basis_snapshot, c.quantity_snapshot, c.unit_price_snapshot,
-                       c.service_move_in_date_snapshot, %s AS amount
+                       c.service_move_in_date_snapshot, c.amount, %s AS paid
                 FROM charges c JOIN apartments a ON a.id = c.apartment_id
                 JOIN billing_periods p ON p.id = c.billing_period_id
                 JOIN fee_types f ON f.id = c.fee_type_id
                 WHERE (? IS NULL OR p.id = ?) AND %s
                 ORDER BY a.code, a.id, p.id, f.name, c.id
-                """.formatted(amount, fee ? "p.issue_date <= ?" : "p.due_date < ?");
+                """.formatted(AppRepository.chargePaidSql("c.id"), fee ? "p.issue_date <= ?" : "p.due_date < ?");
         var rows = new ArrayList<Candidate>();
         try (var query = connection.prepareStatement(sql)) {
             query.setObject(1, periodId, java.sql.Types.BIGINT);
@@ -375,12 +374,13 @@ public final class ResidentNoticeRepository {
                     // Compute the total and all lines from one consistent read, without GROUP_CONCAT truncation.
                     do {
                         var billed = result.getBigDecimal("amount");
-                        total = total.add(billed);
+                        var paid = result.getBigDecimal("paid");
+                        total = total.add(billed.subtract(paid));
                         if (fee) lines.add(PaymentQr.reference(result.getLong("charge_id")) + " · "
                                 + ResidentNotice.feeLine(result.getString("name"),
                                 CalculationBasis.valueOf(result.getString("calculation_basis_snapshot")),
                                 result.getBigDecimal("quantity_snapshot"), result.getBigDecimal("unit_price_snapshot"),
-                                result.getObject("service_move_in_date_snapshot", LocalDate.class), billed));
+                                result.getObject("service_move_in_date_snapshot", LocalDate.class), billed, paid));
                         more = result.next();
                     } while (more && id == result.getLong("period_id") && apartment == result.getLong("apartment_id"));
                     if (total.signum() > 0) {

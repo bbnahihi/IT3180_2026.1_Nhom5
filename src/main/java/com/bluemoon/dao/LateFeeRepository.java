@@ -101,6 +101,18 @@ public final class LateFeeRepository {
     }
 
     private static List<Preview> previews(Connection c, long fee, Policy policy, LocalDate date, Long source) throws SQLException {
+        return previews(c, fee, policy, date, source, false);
+    }
+
+    static List<Preview> previewAtIssue(Connection c, LocalDate issue, LocalDate due, LocalDate date) throws SQLException {
+        if (!YearMonth.from(date).equals(YearMonth.from(issue)) || date.isBefore(issue) || date.isAfter(due)) return List.of();
+        var policy = policy(c);
+        if (policy == null || !policy.automatic() || date.isBefore(policy.terms().start())) return List.of();
+        return previews(c, policy.feeId(), policy, date, null, true);
+    }
+
+    private static List<Preview> previews(Connection c, long fee, Policy policy, LocalDate date, Long source,
+                                           boolean issuing) throws SQLException {
         var result = new ArrayList<Preview>();
         String sql = """
                 SELECT s.id, s.apartment_code_snapshot, p.period_year, p.period_month, p.due_date,
@@ -114,6 +126,13 @@ public final class LateFeeRepository {
                 WHERE s.fee_type_id=? AND s.calculation_basis_snapshot='PER_M2' AND p.due_date<?
                     AND NOT EXISTS (SELECT 1 FROM late_fee_decisions d WHERE d.source_charge_id=s.id)
                 """.formatted(AppRepository.chargePaidSql("s.id"));
+        // Before issue there is no target charge yet. Match the same household as the future SERVICE snapshot.
+        if (issuing) sql += """
+                AND EXISTS (SELECT 1 FROM apartments a JOIN fee_types f ON f.id=s.fee_type_id
+                    WHERE a.id=s.apartment_id AND a.active AND f.active AND f.required AND f.calculation_basis='PER_M2'
+                    AND (a.household_move_in_date IS NULL OR a.household_move_in_date < ?)
+                    AND BINARY a.code=s.apartment_code_snapshot AND BINARY a.household_name=s.household_name_snapshot)
+                """;
         try (var q = c.prepareStatement(sql + (source == null ? " ORDER BY s.id" : " AND s.id=? FOR SHARE"))) {
             q.setInt(1, date.getYear());
             q.setInt(2, date.getMonthValue());
@@ -121,13 +140,14 @@ public final class LateFeeRepository {
             q.setLong(4, fee);
             q.setObject(5, date);
             if (source != null) q.setLong(6, source);
+            if (issuing) q.setObject(6, date.withDayOfMonth(1).plusMonths(1));
             try (var r = q.executeQuery()) {
                 while (r.next()) {
                     var due = r.getObject("due_date", LocalDate.class);
                     var principal = r.getBigDecimal("principal");
                     int days = policy.terms().days(due, date);
                     var amount = policy.terms().interest(principal, days);
-                    if (amount.signum() <= 0) continue;
+                    if (amount.signum() <= 0 || (issuing && amount.precision() > 13)) continue;
                     result.add(new Preview(r.getLong("id"), r.getString("apartment_code_snapshot"),
                             YearMonth.of(r.getInt("period_year"), r.getInt("period_month")), due, principal, days,
                             amount, date, r.getObject("target", Long.class), policy.id()));

@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Map;
+import java.util.Properties;
 
 public final class Database {
     private final String url;
@@ -20,7 +21,7 @@ public final class Database {
         if (!production && !"demo".equalsIgnoreCase(profile)) {
             throw new IllegalStateException("BLUEMOON_PROFILE phải là demo hoặc production.");
         }
-        url = setting(env, "BLUEMOON_DB_URL", production, "jdbc:mysql://localhost:3307/bluemoon?connectionTimeZone=Asia/Ho_Chi_Minh");
+        url = setting(env, "BLUEMOON_DB_URL", production, "jdbc:mysql://localhost:3307/bluemoon");
         username = setting(env, "BLUEMOON_DB_USER", production, "bluemoon_app");
         password = setting(env, "BLUEMOON_DB_PASSWORD", production, "bluemoon_dev");
         if (production && (username.strip().equalsIgnoreCase("root") || password.equals("bluemoon_dev")
@@ -37,7 +38,13 @@ public final class Database {
     }
 
     public Connection openConnection() throws SQLException {
-        return DriverManager.getConnection(url, username, password);
+        var properties = new Properties();
+        if (username != null) properties.setProperty("user", username);
+        if (password != null) properties.setProperty("password", password);
+        // Use Vietnam's offset so MySQL can set the session even without named time zone tables.
+        properties.setProperty("connectionTimeZone", "+07:00");
+        properties.setProperty("forceConnectionTimeZoneToSession", "true");
+        return DriverManager.getConnection(url, properties);
     }
 
     private static String setting(Map<String, String> env, String name, boolean required, String fallback) {

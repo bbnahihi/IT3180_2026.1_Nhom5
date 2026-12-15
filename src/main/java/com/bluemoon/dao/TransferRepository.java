@@ -3,6 +3,7 @@ package com.bluemoon.dao;
 import com.bluemoon.config.Database;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.PaymentMethod;
+import com.bluemoon.model.Domain.Role;
 import com.bluemoon.model.TransferSubmission;
 import com.bluemoon.model.TransferSubmission.Status;
 
@@ -39,13 +40,17 @@ public final class TransferRepository {
         var rows = new ArrayList<TransferSubmission>();
         try (var connection = database.openConnection(); var query = connection.prepareStatement(VIEW)) {
             query.setLong(1, user.id());
+            var suggestions = user.role() == Role.ACCOUNTANT
+                    ? BankTransactionRepository.suggestions(connection) : null;
             try (var result = query.executeQuery()) {
                 while (result.next()) {
                     rows.add(new TransferSubmission(result.getLong("id"), result.getString("code"),
                             result.getString("name"), result.getString("period"), result.getString("payer_name"),
                             result.getObject("transferred_on", LocalDate.class), result.getBigDecimal("amount"),
                             result.getString("reference"), Status.valueOf(result.getString("status")),
-                            result.getString("review_note"), result.getObject("payment_id", Long.class)));
+                            result.getString("review_note"), result.getObject("payment_id", Long.class),
+                            suggestions == null || result.getObject("payment_id") != null ? null
+                                    : suggestions.reports.get(result.getLong("id"))));
                 }
             }
         }
@@ -100,46 +105,76 @@ public final class TransferRepository {
     }
 
     public long confirm(long reviewerId, long submissionId) throws SQLException {
-        return AppRepository.inPaymentTransaction(database, connection -> {
-            // Bank imports lock the reference before updating a pending submission.
-            try (var query = connection.prepareStatement("SELECT reference FROM transfer_submissions WHERE id = ?")) {
-                query.setLong(1, submissionId);
-                try (var row = query.executeQuery()) {
-                    if (!row.next()) throw new IllegalArgumentException("Không tìm thấy yêu cầu chờ xác nhận.");
-                    AppRepository.lockReference(connection, row.getString(1));
+        return confirm(reviewerId, submissionId, null);
+    }
+
+    public long confirm(long reviewerId, long submissionId, Long transactionId) throws SQLException {
+        return AppRepository.inPaymentTransaction(database, connection ->
+                confirm(connection, reviewerId, submissionId, transactionId, null));
+    }
+
+    static long confirm(Connection connection, long reviewerId, long submissionId, Long transactionId,
+                        BigDecimal expectedBalance) throws SQLException {
+        var suggestion = BankTransactionRepository.suggestions(connection).report(submissionId);
+        // Lock both codes in the same order as a batch import, then recheck the pair under the charge lock.
+        try (var query = connection.prepareStatement("SELECT reference FROM transfer_submissions WHERE id = ?")) {
+            query.setLong(1, submissionId);
+            try (var row = query.executeQuery()) {
+                if (!row.next()) throw new IllegalArgumentException("Không tìm thấy yêu cầu chờ xác nhận.");
+                String reference = row.getString(1);
+                if (suggestion == null) AppRepository.lockReference(connection, reference);
+                else {
+                    for (String code : java.util.stream.Stream.of(reference, suggestion.bankReference())
+                            .sorted(String.CASE_INSENSITIVE_ORDER).distinct().toList()) AppRepository.lockReference(connection, code);
                 }
             }
-            try (var query = connection.prepareStatement("""
-                    SELECT s.charge_id, s.payer_name, s.transferred_on, s.amount, s.reference, s.status, s.payment_id
-                    FROM transfer_submissions s
-                    JOIN app_users reviewer ON reviewer.id = ? AND reviewer.active = TRUE AND reviewer.role = 'ACCOUNTANT'
-                    WHERE s.id = ? FOR UPDATE OF s FOR SHARE OF reviewer
-                    """)) {
-                query.setLong(1, reviewerId);
-                query.setLong(2, submissionId);
-                try (ResultSet result = query.executeQuery()) {
-                    if (!result.next()) throw new IllegalArgumentException("Không tìm thấy yêu cầu chờ xác nhận.");
-                    Status status = Status.valueOf(result.getString("status"));
-                    if (status == Status.CONFIRMED) return result.getLong("payment_id");
-                    if (status != Status.PENDING) throw new IllegalArgumentException("Yêu cầu đã bị từ chối.");
-                    BankTransactionRepository.requireOutsideStatement(connection, result.getString("reference"));
-                    var payment = AppRepository.postPayment(connection, result.getLong("charge_id"),
-                            result.getBigDecimal("amount"), result.getString("payer_name"),
-                            result.getObject("transferred_on", LocalDate.class), PaymentMethod.BANK_TRANSFER,
-                            result.getString("reference"), "Đối chiếu chuyển khoản cư dân", reviewerId, null);
-                    try (var update = connection.prepareStatement("""
-                            UPDATE transfer_submissions SET status = 'CONFIRMED', reviewed_at = CURRENT_TIMESTAMP,
-                                reviewed_by = ?, payment_id = ? WHERE id = ? AND status = 'PENDING'
-                            """)) {
-                        update.setLong(1, reviewerId);
-                        update.setLong(2, payment.id());
-                        update.setLong(3, submissionId);
-                        if (update.executeUpdate() != 1) throw new SQLException("Trạng thái yêu cầu đã thay đổi.");
+        }
+        try (var query = connection.prepareStatement("""
+                SELECT s.charge_id, s.payer_name, s.transferred_on, s.amount, s.reference, s.status, s.payment_id,
+                       b.id AS transaction_id
+                FROM transfer_submissions s LEFT JOIN bank_transactions b ON b.payment_id = s.payment_id
+                JOIN app_users reviewer ON reviewer.id = ? AND reviewer.active = TRUE AND reviewer.role = 'ACCOUNTANT'
+                WHERE s.id = ? FOR UPDATE OF s FOR SHARE OF reviewer
+                """)) {
+            query.setLong(1, reviewerId);
+            query.setLong(2, submissionId);
+            try (ResultSet result = query.executeQuery()) {
+                if (!result.next()) throw new IllegalArgumentException("Không tìm thấy yêu cầu chờ xác nhận.");
+                Status status = Status.valueOf(result.getString("status"));
+                if (status == Status.CONFIRMED && (transactionId == null || result.getLong("transaction_id") == transactionId)) {
+                    return result.getLong("payment_id");
+                }
+                if (status == Status.REJECTED || (transactionId != null && (suggestion == null || suggestion.transactionId() != transactionId))
+                        || (suggestion != null && !java.util.Objects.equals(suggestion.paymentId(), result.getObject("payment_id", Long.class)))) {
+                    throw new IllegalArgumentException("Yêu cầu đã thay đổi. Hãy kiểm tra lại.");
+                }
+                long charge = result.getLong("charge_id");
+                AppRepository.lockChargeLedger(connection, charge);
+                long payment;
+                if (suggestion != null) {
+                    payment = BankTransactionRepository.confirmTransfer(connection, suggestion, reviewerId, expectedBalance);
+                    if (status == Status.CONFIRMED) return payment;
+                } else {
+                    if (BankTransactionRepository.suggestions(connection).report(submissionId) != null) {
+                        throw new IllegalArgumentException("Đã có sao kê mới. Hãy kiểm tra lại.");
                     }
-                    return payment.id();
+                    BankTransactionRepository.requireOutsideStatement(connection, result.getString("reference"));
+                    payment = AppRepository.postPayment(connection, charge, result.getBigDecimal("amount"), result.getString("payer_name"),
+                            result.getObject("transferred_on", LocalDate.class), PaymentMethod.BANK_TRANSFER,
+                            result.getString("reference"), "Đối chiếu chuyển khoản cư dân", reviewerId, null).id();
                 }
+                try (var update = connection.prepareStatement("""
+                        UPDATE transfer_submissions SET status = 'CONFIRMED', reviewed_at = CURRENT_TIMESTAMP,
+                            reviewed_by = ?, payment_id = ? WHERE id = ? AND status = 'PENDING'
+                        """)) {
+                    update.setLong(1, reviewerId);
+                    update.setLong(2, payment);
+                    update.setLong(3, submissionId);
+                    if (update.executeUpdate() != 1) throw new SQLException("Trạng thái yêu cầu đã thay đổi.");
+                }
+                return payment;
             }
-        });
+        }
     }
 
     public void reject(long reviewerId, long submissionId, String reason) throws SQLException {

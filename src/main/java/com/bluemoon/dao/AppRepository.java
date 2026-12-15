@@ -20,7 +20,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -306,7 +305,7 @@ public final class AppRepository {
             query.setLong(1, userId);
             try (var result = query.executeQuery()) {
                 while (result.next()) {
-                    history.add(new PasswordResetEvent(result.getTimestamp(1).toLocalDateTime(), result.getString(2)));
+                    history.add(new PasswordResetEvent(result.getObject(1, LocalDateTime.class), result.getString(2)));
                 }
             }
         }
@@ -707,8 +706,8 @@ public final class AppRepository {
                         result.getString("reporter_name"), RequestCategory.valueOf(result.getString("category")),
                         result.getString("subject"), result.getString("description"),
                         RequestStatus.valueOf(result.getString("status")), result.getString("handling_note"),
-                        result.getTimestamp("created_at").toLocalDateTime(),
-                        result.getTimestamp("updated_at").toLocalDateTime(), result.getString("creator")));
+                        result.getObject("created_at", LocalDateTime.class),
+                        result.getObject("updated_at", LocalDateTime.class), result.getString("creator")));
             }
         }
         return requests;
@@ -1097,7 +1096,7 @@ public final class AppRepository {
                         result.getString("full_name"), result.getString("apartment_code"),
                         ResidenceStatus.valueOf(result.getString("status")),
                         result.getDate("start_date").toLocalDate(), endDate == null ? null : endDate.toLocalDate(),
-                        result.getString("reason"), result.getTimestamp("recorded_at").toLocalDateTime(),
+                        result.getString("reason"), result.getObject("recorded_at", LocalDateTime.class),
                         result.getString("display_name")));
             }
         }
@@ -1279,7 +1278,7 @@ public final class AppRepository {
             query.setLong(1, periodId);
             try (var rows = query.executeQuery()) {
                 while (rows.next()) events.add("%1$td/%1$tm/%1$tY %1$tT · %2$s · %3$s%n%4$s".formatted(
-                        rows.getTimestamp(1), rows.getString(2), rows.getBoolean(3) ? "Chốt sổ" : "Mở lại", rows.getString(4)));
+                        rows.getObject(1, LocalDateTime.class), rows.getString(2), rows.getBoolean(3) ? "Chốt sổ" : "Mở lại", rows.getString(4)));
             }
         }
         return events;
@@ -1308,16 +1307,32 @@ public final class AppRepository {
         return periods;
     }
 
-    public BillingPeriod issuePeriod(int year, int month, LocalDate issueDate,
-                                     LocalDate dueDate, long userId) throws SQLException {
-        String addPeriod = "INSERT INTO billing_periods(period_year, period_month, issue_date, due_date, created_by) VALUES (?, ?, ?, ?, ?)";
+    public BillingPreview previewPeriod(LocalDate issueDate, LocalDate dueDate) throws SQLException {
+        return inPaymentTransaction(database, Connection.TRANSACTION_REPEATABLE_READ, connection -> {
+            try (var query = connection.prepareStatement(
+                    "SELECT 1 FROM billing_periods WHERE period_year = ? AND period_month = ?")) {
+                query.setInt(1, issueDate.getYear());
+                query.setInt(2, issueDate.getMonthValue());
+                try (var rows = query.executeQuery()) {
+                    if (rows.next()) throw new IllegalArgumentException("Kỳ thu tháng %d/%d đã được phát hành."
+                            .formatted(issueDate.getMonthValue(), issueDate.getYear()));
+                }
+            }
+            var draft = draft(connection, issueDate, dueDate, null);
+            return withInterest(draft.preview(), LateFeeRepository.previewAtIssue(connection, issueDate, dueDate, LateFeeRepository.today()));
+        });
+    }
+
+    private static Draft draft(Connection connection, LocalDate issueDate, LocalDate dueDate, Long supplementId)
+            throws SQLException {
+        LocalDate firstDay = BillingRules.rateDate(issueDate.getYear(), issueDate.getMonthValue());
         String loadInputs = """
                 SELECT a.id AS apartment_id, a.code, a.household_name, a.area_m2, a.household_move_in_date,
                        COALESCE(rc.resident_count, 0) AS resident_count,
                        COALESCE(vc.motorcycle_count, 0) AS motorcycle_count, COALESCE(vc.car_count, 0) AS car_count,
                        f.id AS fee_id, f.code AS fee_code, f.calculation_basis, r.unit_price
                 FROM apartments a CROSS JOIN fee_types f
-                JOIN fee_rates r ON r.fee_type_id = f.id
+                LEFT JOIN fee_rates r ON r.fee_type_id = f.id
                   AND r.effective_from = (SELECT MAX(r2.effective_from) FROM fee_rates r2
                                           WHERE r2.fee_type_id = f.id AND r2.effective_from <= ?)
                 LEFT JOIN (SELECT apartment_id, COUNT(*) AS resident_count FROM residents WHERE move_out_date IS NULL GROUP BY apartment_id) rc
@@ -1327,8 +1342,75 @@ public final class AppRepository {
                                   COUNT(CASE WHEN vehicle_type = 'CAR' THEN 1 END) AS car_count
                            FROM vehicles WHERE active = TRUE GROUP BY apartment_id) vc ON vc.apartment_id = a.id
                 WHERE a.active = TRUE AND f.active = TRUE AND f.required = TRUE
-                ORDER BY a.code, f.name
+                  AND (a.household_move_in_date IS NULL OR a.household_move_in_date < ?)
+                  AND (? IS NULL OR (a.household_move_in_date >= ? AND NOT EXISTS
+                      (SELECT 1 FROM charges c WHERE c.billing_period_id = ? AND c.apartment_id = a.id)))
+                ORDER BY a.code, f.name, f.id
                 """;
+        var inputs = new ArrayList<ChargeInput>();
+        try (var query = connection.prepareStatement(loadInputs)) {
+            query.setObject(1, firstDay);
+            query.setObject(2, firstDay.plusMonths(1));
+            query.setObject(3, supplementId, Types.BIGINT);
+            query.setObject(4, firstDay);
+            query.setObject(5, supplementId, Types.BIGINT);
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    var price = rows.getBigDecimal("unit_price");
+                    if (price == null) throw new IllegalStateException("Thiếu đơn giá đầu kỳ cho khoản " + rows.getString("fee_code") + ".");
+                    var basis = CalculationBasis.valueOf(rows.getString("calculation_basis"));
+                    var moveIn = BillingRules.serviceProrationDate(rows.getString("fee_code"), basis, firstDay,
+                            rows.getObject("household_move_in_date", LocalDate.class));
+                    var area = rows.getBigDecimal("area_m2");
+                    int residents = rows.getInt("resident_count");
+                    int motorcycles = rows.getInt("motorcycle_count");
+                    int cars = rows.getInt("car_count");
+                    var amount = BillingRules.calculate(basis, area, price, residents, motorcycles, cars, moveIn);
+                    var quantity = BillingRules.quantity(basis, area, residents, motorcycles, cars);
+                    inputs.add(new ChargeInput(rows.getLong("apartment_id"), rows.getString("code"),
+                            rows.getString("household_name"), rows.getLong("fee_id"), basis, quantity, price, amount, moveIn));
+                }
+            }
+        }
+        if (inputs.isEmpty()) throw new IllegalStateException(supplementId == null
+                ? "Cần có ít nhất một căn hộ đang hoạt động và một khoản thu bắt buộc."
+                : "Không có căn mới chuyển đến trong tháng cần phát hành bổ sung. Kiểm tra ngày hộ thực tế chuyển đến.");
+        var homes = inputs.stream().map(ChargeInput::apartmentId).collect(java.util.stream.Collectors.toSet());
+        try (var query = connection.prepareStatement("""
+                SELECT b.apartment_id, b.amount, f.id AS fee_id, a.code, a.household_name
+                FROM utility_bills b JOIN apartments a ON a.id = b.apartment_id
+                LEFT JOIN fee_types f ON f.code = CONCAT('UTILITY_', b.utility_type)
+                WHERE b.period_year = ? AND b.period_month = ? ORDER BY a.code, b.utility_type
+                """)) {
+            query.setInt(1, firstDay.getYear());
+            query.setInt(2, firstDay.getMonthValue());
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    long home = rows.getLong("apartment_id");
+                    if (!homes.contains(home)) continue;
+                    long fee = rows.getLong("fee_id");
+                    if (rows.wasNull()) throw new IllegalStateException("Thiếu loại khoản thu cho một hóa đơn tiện ích.");
+                    var amount = rows.getBigDecimal("amount");
+                    inputs.add(new ChargeInput(home, rows.getString("code"), rows.getString("household_name"),
+                            fee, CalculationBasis.EXTERNAL_BILL, BigDecimal.ONE, amount, amount, null));
+                }
+            }
+        }
+        var total = inputs.stream().map(ChargeInput::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        var codes = inputs.stream().map(ChargeInput::apartmentCode).distinct().toList();
+        String key = supplementId + "/" + issueDate + "/" + dueDate + "/" + inputs;
+        String token = java.util.UUID.nameUUIDFromBytes(key.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        return new Draft(inputs, new BillingPreview(inputs.size(), total, codes, token));
+    }
+
+    public BillingPeriod issuePeriod(int year, int month, LocalDate issueDate,
+                                     LocalDate dueDate, long userId) throws SQLException {
+        return issuePeriod(year, month, issueDate, dueDate, userId, null);
+    }
+
+    public BillingPeriod issuePeriod(int year, int month, LocalDate issueDate, LocalDate dueDate,
+                                     long userId, String preview) throws SQLException {
+        String addPeriod = "INSERT INTO billing_periods(period_year, period_month, issue_date, due_date, created_by) VALUES (?, ?, ?, ?, ?)";
         return inPaymentTransaction(database, Connection.TRANSACTION_REPEATABLE_READ, connection -> {
             // Payments lock the source charge before checking the payment month. Keep that order here.
             LocalDate today = LateFeeRepository.today();
@@ -1347,135 +1429,107 @@ public final class AppRepository {
                 }
             }
 
-            int apartmentCount = countActive(connection, "apartments");
-            int feeCount = countRequiredFees(connection);
-            int expected = apartmentCount * feeCount;
-            if (expected == 0) throw new SQLException("Cần có ít nhất một căn hộ đang hoạt động và một khoản thu bắt buộc.");
+            var draft = draft(connection, issueDate, dueDate, null);
+            insertCharges(connection, periodId, draft);
+            var interest = LateFeeRepository.postAtIssue(connection, policy, today, periodId, userId);
+            var actual = withInterest(draft.preview(), interest);
+            if (preview != null) requireConfirmed(actual, preview);
+            applyCredits(connection, periodId, year, month, null);
+            return new BillingPeriod(periodId, year, month, issueDate, dueDate, actual.chargeCount(), actual.totalAmount());
+        });
+    }
 
-            LocalDate firstDay = BillingRules.rateDate(year, month);
-            List<ChargeInput> inputs = new ArrayList<>();
-            try (PreparedStatement query = connection.prepareStatement(loadInputs)) {
-                query.setDate(1, Date.valueOf(firstDay));
-                try (ResultSet result = query.executeQuery()) {
-                    while (result.next()) {
-                        CalculationBasis basis = CalculationBasis.valueOf(result.getString("calculation_basis"));
-                        LocalDate prorationDate = BillingRules.serviceProrationDate(result.getString("fee_code"), basis,
-                                firstDay, result.getObject("household_move_in_date", LocalDate.class));
-                        inputs.add(new ChargeInput(result.getLong("apartment_id"), result.getString("code"),
-                                result.getString("household_name"), result.getBigDecimal("area_m2"),
-                                result.getInt("resident_count"), result.getInt("motorcycle_count"),
-                                result.getInt("car_count"), result.getLong("fee_id"),
-                                basis, result.getBigDecimal("unit_price"), prorationDate));
-                    }
-                }
-            }
-            if (inputs.size() != expected) throw new SQLException("Thiếu đơn giá có hiệu lực cho một hoặc nhiều khoản thu.");
+    private static BillingPreview withInterest(BillingPreview base, List<com.bluemoon.service.LateFeeService.Preview> interest) {
+        if (interest.isEmpty()) return base;
+        var total = base.totalAmount();
+        var key = new StringBuilder(base.token());
+        for (var row : interest) {
+            total = total.add(row.amount());
+            key.append('/').append(row.source()).append('/').append(row.amount());
+        }
+        String token = java.util.UUID.nameUUIDFromBytes(key.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        return new BillingPreview(base.chargeCount() + interest.size(), total, base.apartments(), token);
+    }
 
-            String addCharge = """
+    private static void requireConfirmed(BillingPreview actual, String preview) {
+        if (!actual.token().equals(preview)) {
+            throw new IllegalStateException("Dữ liệu kỳ thu đã thay đổi. Hãy xem lại trước khi phát hành.");
+        }
+    }
+
+    private static void insertCharges(Connection connection, long periodId, Draft draft) throws SQLException {
+        String addCharge = """
                     INSERT INTO charges(billing_period_id, apartment_id, fee_type_id, calculation_basis_snapshot,
                                         quantity_snapshot, unit_price_snapshot, amount,
                                         apartment_code_snapshot, household_name_snapshot, service_move_in_date_snapshot)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """;
-            BigDecimal total = BigDecimal.ZERO;
-            try (PreparedStatement insert = connection.prepareStatement(addCharge)) {
-                for (ChargeInput input : inputs) {
-                    BigDecimal quantity = switch (input.basis()) {
-                        case PER_M2 -> input.areaM2();
-                        case PER_RESIDENT -> BigDecimal.valueOf(input.residentCount());
-                        case PER_MOTORCYCLE -> BigDecimal.valueOf(input.motorcycleCount());
-                        case PER_CAR -> BigDecimal.valueOf(input.carCount());
-                        case FIXED -> BigDecimal.ONE;
-                        case EXTERNAL_BILL -> BigDecimal.ONE;
-                        case VOLUNTARY -> throw new SQLException("Không thể lập phí bắt buộc từ khoản đóng góp.");
-                    };
-                    BigDecimal amount = BillingRules.calculate(input.basis(), input.areaM2(),
-                            input.unitPrice(), input.residentCount(), input.motorcycleCount(), input.carCount(),
-                            input.prorationDate());
-                    insert.setLong(1, periodId);
-                    insert.setLong(2, input.apartmentId());
-                    insert.setLong(3, input.feeId());
-                    insert.setString(4, input.basis().name());
-                    insert.setBigDecimal(5, quantity);
-                    insert.setBigDecimal(6, input.unitPrice());
-                    insert.setBigDecimal(7, amount);
-                    insert.setString(8, input.apartmentCode());
-                    insert.setString(9, input.householdName());
-                    insert.setObject(10, input.prorationDate(), Types.DATE);
-                    insert.addBatch();
-                    total = total.add(amount);
-                }
-                insert.executeBatch();
+        try (var insert = connection.prepareStatement(addCharge)) {
+            for (var input : draft.inputs()) {
+                insert.setLong(1, periodId);
+                insert.setLong(2, input.apartmentId());
+                insert.setLong(3, input.feeId());
+                insert.setString(4, input.basis().name());
+                insert.setBigDecimal(5, input.quantity());
+                insert.setBigDecimal(6, input.unitPrice());
+                insert.setBigDecimal(7, input.amount());
+                insert.setString(8, input.apartmentCode());
+                insert.setString(9, input.householdName());
+                insert.setObject(10, input.prorationDate(), Types.DATE);
+                insert.addBatch();
             }
-            UtilityChargeTotal utilities = issueUtilityBills(connection, periodId, year, month);
-            total = total.add(utilities.amount());
-            var interest = LateFeeRepository.postAtIssue(connection, policy, today, periodId, userId);
-            for (var row : interest) total = total.add(row.amount());
-            applyCredits(connection, periodId, year, month);
-            return new BillingPeriod(periodId, year, month, issueDate, dueDate,
-                    inputs.size() + utilities.count() + interest.size(), total);
+            insert.executeBatch();
+        }
+    }
+
+    private static BillingPeriod lockOpenPeriod(Connection connection, long periodId, long actor) throws SQLException {
+        try (var query = connection.prepareStatement("""
+                SELECT p.*, 0 AS charge_count, 0 AS total_amount FROM billing_periods p
+                JOIN app_users u ON u.id = ? AND u.active AND u.role = 'ACCOUNTANT'
+                WHERE p.id = ? FOR UPDATE OF p FOR SHARE OF u
+                """)) {
+            query.setLong(1, actor);
+            query.setLong(2, periodId);
+            try (var rows = query.executeQuery()) {
+                if (!rows.next()) throw new IllegalStateException("Không tìm thấy kỳ thu hoặc quyền kế toán đã thay đổi.");
+                if (rows.getBoolean("closed")) throw new IllegalStateException("Kỳ thu đã chốt sổ.");
+                return readPeriod(rows);
+            }
+        }
+    }
+
+    public BillingPreview supplementPeriod(long periodId, long actor, String confirmedPreview) throws SQLException {
+        return inPaymentTransaction(database, Connection.TRANSACTION_REPEATABLE_READ, connection -> {
+            var period = lockOpenPeriod(connection, periodId, actor);
+            var draft = draft(connection, period.issueDate(), period.dueDate(), periodId);
+            if (confirmedPreview != null) {
+                requireConfirmed(draft.preview(), confirmedPreview);
+                insertCharges(connection, periodId, draft);
+                var homes = draft.inputs().stream().map(ChargeInput::apartmentId).collect(java.util.stream.Collectors.toSet());
+                applyCredits(connection, periodId, period.year(), period.month(), homes);
+            }
+            return draft.preview();
         });
     }
 
-    private static UtilityChargeTotal issueUtilityBills(Connection connection, long periodId,
-                                                         int year, int month) throws SQLException {
-        String querySql = """
-                SELECT b.apartment_id, b.utility_type, b.amount, f.id AS fee_id, a.code, a.household_name
-                FROM utility_bills b
-                JOIN apartments a ON a.id = b.apartment_id
-                LEFT JOIN fee_types f ON f.code = CONCAT('UTILITY_', b.utility_type)
-                WHERE b.period_year = ? AND b.period_month = ? AND a.active = TRUE
-                ORDER BY a.code, b.utility_type
-                """;
-        String insertSql = """
-                INSERT INTO charges(billing_period_id, apartment_id, fee_type_id, calculation_basis_snapshot,
-                                    quantity_snapshot, unit_price_snapshot, amount,
-                                    apartment_code_snapshot, household_name_snapshot)
-                VALUES (?, ?, ?, 'EXTERNAL_BILL', 1, ?, ?, ?, ?)
-                """;
-        BigDecimal total = BigDecimal.ZERO;
-        int count = 0;
-        try (PreparedStatement query = connection.prepareStatement(querySql);
-             PreparedStatement insert = connection.prepareStatement(insertSql)) {
-            query.setInt(1, year);
-            query.setInt(2, month);
-            try (ResultSet result = query.executeQuery()) {
-                while (result.next()) {
-                    long feeId = result.getLong("fee_id");
-                    if (result.wasNull()) throw new SQLException("Thiếu loại khoản thu cho một hóa đơn tiện ích.");
-                    BigDecimal amount = result.getBigDecimal("amount");
-                    insert.setLong(1, periodId);
-                    insert.setLong(2, result.getLong("apartment_id"));
-                    insert.setLong(3, feeId);
-                    insert.setBigDecimal(4, amount);
-                    insert.setBigDecimal(5, amount);
-                    insert.setString(6, result.getString("code"));
-                    insert.setString(7, result.getString("household_name"));
-                    insert.addBatch();
-                    total = total.add(amount);
-                    count++;
+    public void deleteUnpaidPeriod(long periodId, long actor, long expectedCharges) throws SQLException {
+        inPaymentTransaction(database, connection -> {
+            lockOpenPeriod(connection, periodId, actor);
+            // Restrictive foreign keys keep payments, credit applications and the audit trail intact.
+            try (var charges = connection.prepareStatement("DELETE FROM charges WHERE billing_period_id = ?");
+                 var period = connection.prepareStatement("DELETE FROM billing_periods WHERE id = ? AND NOT closed")) {
+                charges.setLong(1, periodId);
+                if (charges.executeUpdate() != expectedCharges) {
+                    throw new IllegalStateException("Số khoản đã thay đổi. Hãy tải lại kỳ thu trước khi xóa.");
                 }
+                period.setLong(1, periodId);
+                if (period.executeUpdate() != 1) throw new IllegalStateException("Kỳ thu đã thay đổi.");
+            } catch (SQLException e) {
+                if (e.getErrorCode() != 1451) throw e;
+                throw new IllegalStateException("Không thể xóa kỳ đã có thanh toán, bù trừ, báo chuyển khoản, thông báo, lãi hoặc lịch sử chốt sổ.", e);
             }
-            if (count > 0) insert.executeBatch();
-        }
-        return new UtilityChargeTotal(count, total);
-    }
-
-    private static int countActive(Connection connection, String table) throws SQLException {
-        String sql = "apartments".equals(table) ? "SELECT COUNT(*) FROM apartments WHERE active = TRUE"
-                : "SELECT COUNT(*) FROM fee_types WHERE active = TRUE AND required = TRUE";
-        try (Statement query = connection.createStatement(); ResultSet result = query.executeQuery(sql)) {
-            result.next();
-            return result.getInt(1);
-        }
-    }
-
-    private static int countRequiredFees(Connection connection) throws SQLException {
-        try (Statement query = connection.createStatement();
-             ResultSet result = query.executeQuery("SELECT COUNT(*) FROM fee_types WHERE active = TRUE AND required = TRUE")) {
-            result.next();
-            return result.getInt(1);
-        }
+            return null;
+        });
     }
 
     static final String EFFECTIVE_ALLOCATION = """
@@ -1501,7 +1555,8 @@ public final class AppRepository {
         }
     }
 
-    private static void applyCredits(Connection connection, long periodId, int year, int month) throws SQLException {
+    private static void applyCredits(Connection connection, long periodId, int year, int month,
+                                     java.util.Set<Long> newHomes) throws SQLException {
         try (PreparedStatement charges = connection.prepareStatement(
                 "SELECT id, apartment_id, amount FROM charges WHERE billing_period_id = ? ORDER BY apartment_id, id FOR UPDATE")) {
             charges.setLong(1, periodId);
@@ -1509,6 +1564,7 @@ public final class AppRepository {
                 while (chargeRows.next()) {
                     long chargeId = chargeRows.getLong("id");
                     long apartmentId = chargeRows.getLong("apartment_id");
+                    if (newHomes != null && !newHomes.contains(apartmentId)) continue;
                     BigDecimal balance = chargeRows.getBigDecimal("amount").subtract(appliedToCharge(connection, chargeId));
                     try (PreparedStatement credits = connection.prepareStatement(
                             "SELECT ac.id, ac.remaining_amount FROM apartment_credits ac"
@@ -1729,11 +1785,10 @@ public final class AppRepository {
                     }
                     BigDecimal totalDue = result.getBigDecimal("total_due");
                     BigDecimal paid = result.getBigDecimal("paid");
-                    Timestamp lastPaid = result.getTimestamp("last_paid");
                     debts.add(new HouseholdDebt(result.getString("code"), result.getString("household_name"),
                             result.getInt("floor"), result.getBigDecimal("area_m2"), result.getInt("resident_count"),
                             totalDue, paid, totalDue.subtract(paid), result.getBigDecimal("credit_balance"),
-                            BillingRules.status(totalDue, paid), lastPaid == null ? null : lastPaid.toLocalDateTime(),
+                            BillingRules.status(totalDue, paid), result.getObject("last_paid", LocalDateTime.class),
                             "%02d/%d".formatted(result.getInt("period_month"), result.getInt("period_year")),
                             result.getObject("due_date", LocalDate.class)));
                 }
@@ -1800,10 +1855,14 @@ public final class AppRepository {
         try (PreparedStatement query = connection.prepareStatement("""
                 SELECT 1 FROM payments WHERE reference_key = UPPER(?)
                 UNION ALL SELECT 1 FROM contributions WHERE reference_key = UPPER(?)
+                UNION ALL SELECT 1 FROM transfer_submissions WHERE status = 'CONFIRMED' AND active_reference = UPPER(?)
+                UNION ALL SELECT 1 FROM bank_transactions WHERE payment_id IS NOT NULL AND reference_key = UPPER(?)
                 LIMIT 1
                 """)) {
             query.setString(1, paymentReference);
             query.setString(2, paymentReference);
+            query.setString(3, paymentReference);
+            query.setString(4, paymentReference);
             try (ResultSet result = query.executeQuery()) {
                 if (result.next()) throw new IllegalArgumentException("Mã giao dịch đã được ghi nhận.");
             }
@@ -1865,7 +1924,7 @@ public final class AppRepository {
         try (PreparedStatement insert = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             insert.setLong(1, chargeId);
             insert.setString(2, payerName);
-            insert.setTimestamp(3, Timestamp.valueOf(paidOn.atStartOfDay()));
+            insert.setObject(3, paidOn.atStartOfDay());
             insert.setBigDecimal(4, amount);
             insert.setBigDecimal(5, applied);
             insert.setString(6, method.name());
@@ -1918,8 +1977,8 @@ public final class AppRepository {
         try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
             LocalDate start = month.atDay(1);
             LocalDate end = start.plusMonths(1);
-            query.setTimestamp(1, Timestamp.valueOf(start.atStartOfDay()));
-            query.setTimestamp(2, Timestamp.valueOf(end.atStartOfDay()));
+            query.setObject(1, start.atStartOfDay());
+            query.setObject(2, end.atStartOfDay());
             query.setObject(3, start);
             query.setObject(4, end);
             try (ResultSet result = query.executeQuery()) {
@@ -2013,16 +2072,15 @@ public final class AppRepository {
             for (int index = 4; index <= 11; index++) query.setString(index, pattern);
             query.setString(12, term);
             if (day != null) {
-                query.setTimestamp(13, Timestamp.valueOf(day.atStartOfDay()));
-                query.setTimestamp(14, Timestamp.valueOf(day.plusDays(1).atStartOfDay()));
+                query.setObject(13, day.atStartOfDay());
+                query.setObject(14, day.plusDays(1).atStartOfDay());
             }
             query.setMaxRows(maxRows);
             try (ResultSet result = query.executeQuery()) {
                 while (result.next()) {
-                    Timestamp paidAt = result.getTimestamp("paid_at");
                     payments.add(new PaymentRecord(result.getLong("id"), result.getString("code"),
                             result.getString("household_name"), result.getString("fee_name"),
-                            result.getString("period_label"), paidAt.toLocalDateTime(),
+                            result.getString("period_label"), result.getObject("paid_at", LocalDateTime.class),
                             result.getString("payer_name"), result.getBigDecimal("amount"),
                             result.getBigDecimal("applied_amount"), PaymentMethod.valueOf(result.getString("method")),
                             result.getString("reference"), result.getString("note"), result.getString("display_name")));
@@ -2055,7 +2113,7 @@ public final class AppRepository {
             try (ResultSet result = query.executeQuery()) {
                 while (result.next()) {
                     applications.add(new PaymentApplication(result.getLong("receipt_id"), result.getString("reference"),
-                            PaymentMethod.valueOf(result.getString("method")), result.getTimestamp("applied_at").toLocalDateTime(),
+                            PaymentMethod.valueOf(result.getString("method")), result.getObject("applied_at", LocalDateTime.class),
                             result.getBigDecimal("applied_amount"), result.getBoolean("from_credit")));
                 }
             }
@@ -2176,10 +2234,9 @@ public final class AppRepository {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-    private record ChargeInput(long apartmentId, String apartmentCode, String householdName,
-                               BigDecimal areaM2, int residentCount, int motorcycleCount,
-                               int carCount, long feeId,
-                               CalculationBasis basis, BigDecimal unitPrice, LocalDate prorationDate) {}
+    private record ChargeInput(long apartmentId, String apartmentCode, String householdName, long feeId,
+                               CalculationBasis basis, BigDecimal quantity, BigDecimal unitPrice,
+                               BigDecimal amount, LocalDate prorationDate) {}
 
-    private record UtilityChargeTotal(int count, BigDecimal amount) {}
+    private record Draft(List<ChargeInput> inputs, BillingPreview preview) {}
 }

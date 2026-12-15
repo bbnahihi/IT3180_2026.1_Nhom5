@@ -133,6 +133,7 @@ public final class DatabaseBootstrap {
                         """);
             }
         }
+        com.bluemoon.dao.BankTransactionRepository.repairConfirmedTransfers(connection);
     }
 
     private static void ensureReferenceKey(Connection connection, String table, String index, String expression)

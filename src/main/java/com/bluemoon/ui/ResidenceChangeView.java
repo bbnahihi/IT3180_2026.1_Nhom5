@@ -1,5 +1,7 @@
 package com.bluemoon.ui;
 
+import static com.bluemoon.model.Domain.VIETNAM;
+
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.ResidenceChange;
 import com.bluemoon.model.Domain.ResidenceStatus;
@@ -134,7 +136,7 @@ final class ResidenceChangeView extends VBox {
         });
         status.setValue(ResidenceStatus.TEMPORARY_RESIDENCE);
         status.getStyleClass().add("bm-input");
-        DatePicker start = Ui.datePicker(LocalDate.now());
+        DatePicker start = Ui.datePicker(LocalDate.now(VIETNAM));
         start.getStyleClass().add("bm-input");
         DatePicker end = Ui.datePicker(null);
         end.getStyleClass().add("bm-input");

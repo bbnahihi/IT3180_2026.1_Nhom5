@@ -1,5 +1,7 @@
 package com.bluemoon.ui;
 
+import static com.bluemoon.model.Domain.VIETNAM;
+
 import com.bluemoon.model.Domain.Apartment;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.BillingPeriod;
@@ -151,7 +153,7 @@ final class ResidentView extends VBox {
 
     private void load() {
         if (busy.get()) return;
-        applied = new DirectoryFilter(search.getText(), statusFilter.getValue(), includeDeparted.isSelected(), LocalDate.now());
+        applied = new DirectoryFilter(search.getText(), statusFilter.getValue(), includeDeparted.isSelected(), LocalDate.now(VIETNAM));
         loadPage(0);
     }
 
@@ -182,7 +184,7 @@ final class ResidentView extends VBox {
     private void exportRoster() {
         if (busy.get() || user.role() != Role.ADMIN || getScene() == null) return;
         var filter = applied;
-        var date = LocalDate.now();
+        var date = LocalDate.now(VIETNAM);
         var target = MonthlyReportExporter.chooseTarget(getScene().getWindow(), "Xuất danh sách nhân khẩu",
                 "danh-sach-nhan-khau-" + date + ".xlsx", "Bảng tính Excel (*.xlsx)", "*.xlsx");
         if (target == null) return;
@@ -237,7 +239,7 @@ final class ResidentView extends VBox {
         });
         apartment.getStyleClass().add("bm-input");
         var fullName = Ui.textField("Họ và tên");
-        var dateOfBirth = Ui.datePicker(LocalDate.now().minusYears(18));
+        var dateOfBirth = Ui.datePicker(LocalDate.now(VIETNAM).minusYears(18));
         dateOfBirth.getStyleClass().add("bm-input");
         ComboBox<Gender> gender = new ComboBox<>();
         gender.getItems().setAll(Gender.values());
@@ -256,7 +258,7 @@ final class ResidentView extends VBox {
             @Override public HouseholdRelationship fromString(String value) { return HouseholdRelationship.OTHER; }
         });
         relationship.getStyleClass().add("bm-input");
-        var moveIn = Ui.datePicker(LocalDate.now());
+        var moveIn = Ui.datePicker(LocalDate.now(VIETNAM));
         moveIn.getStyleClass().add("bm-input");
         if (selected == null) {
             apartment.setValue(apartments.isEmpty() ? null : apartments.getFirst());
@@ -341,7 +343,7 @@ final class ResidentView extends VBox {
         GridPane form = new GridPane();
         form.setHgap(14);
         form.setVgap(12);
-        var moveOut = Ui.datePicker(LocalDate.now());
+        var moveOut = Ui.datePicker(LocalDate.now(VIETNAM));
         moveOut.getStyleClass().add("bm-input");
         addRow(form, 0, "Ngày chuyển đi", moveOut);
         if (household.size() == 1) {

@@ -48,7 +48,7 @@ final class BankReconciliationView extends VBox {
         var contributionButton = Ui.button("Ghép đóng góp", false);
         var refresh = Ui.button("Làm mới", false);
         matchButton.setDisable(true);
-        contributionButton.disableProperty().bind(matchButton.disableProperty());
+        contributionButton.setDisable(true);
         contributionButton.setOnAction(event -> matchContribution(table.getSelectionModel().getSelectedItem()));
         importButton.setOnAction(event -> importStatement());
         matchButton.setOnAction(event -> chooseCharge(table.getSelectionModel().getSelectedItem()));
@@ -70,8 +70,14 @@ final class BankReconciliationView extends VBox {
         table.getColumns().add(amount);
         table.getColumns().add(Ui.textColumn("Nội dung", 150, 220, row -> row.input().description()));
         table.getColumns().add(Ui.textColumn("Đối chiếu", 140, 165, BankTransaction::matchLabel));
-        table.getSelectionModel().selectedItemProperty().addListener((event, before, selected) ->
-                matchButton.setDisable(selected == null || !selected.pending()));
+        table.getSelectionModel().selectedItemProperty().addListener((event, before, selected) -> {
+            boolean report = selected != null && selected.transfer() != null;
+            matchButton.setDisable(selected == null || !selected.pending());
+            matchButton.setText(report ? selected.transfer().action() : "Ghép khoản thu");
+            contributionButton.setDisable(matchButton.isDisabled() || report);
+            if (report) status.setText(selected.matchLabel());
+            else if (before != null && before.transfer() != null) status.setText("");
+        });
         var tabs = new TabPane(new Tab("Giao dịch sao kê", statements),
                 new Tab("Kiểm tra chênh lệch", variancePanel()));
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
@@ -222,6 +228,15 @@ final class BankReconciliationView extends VBox {
     }
 
     private void chooseCharge(BankTransaction row) {
+        if (row.transfer() != null) {
+            var confirm = new Alert(Alert.AlertType.CONFIRMATION, row.matchLabel());
+            confirm.initOwner(getScene().getWindow());
+            confirm.setHeaderText(row.input().payer() + " · " + Ui.date(row.input().date()) + " · " + Ui.money(row.input().amount()));
+            if (confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
+            run("Đang đối chiếu giao dịch…", () -> services.transfers().confirm(user, row.transfer().submissionId(), row.id()),
+                    receipt -> reloadAfterChange("Đã đối chiếu với phiếu #" + receipt + ". "));
+            return;
+        }
         var selected = selectCharge(row);
         if (selected == null) return;
         run("Đang đối chiếu giao dịch…", () -> services.bankReconciliation().match(user, row.id(),

@@ -2,6 +2,7 @@ package com.bluemoon.ui;
 
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.BillingPeriod;
+import com.bluemoon.model.Domain.BillingPreview;
 import com.bluemoon.model.Domain.Role;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Insets;
@@ -80,7 +81,12 @@ final class BillingView extends VBox {
             if (user.role() == Role.ACCOUNTANT && !period.closed()) {
                 var annual = new MenuItem("Chốt cả năm " + period.year());
                 annual.setOnAction(event -> changeLock(period, true));
-                menu.getItems().add(annual);
+                var supplement = new MenuItem("Phát hành bổ sung");
+                supplement.setOnAction(event -> supplement(period));
+                var delete = new MenuItem("Xóa kỳ thu");
+                delete.setOnAction(event -> deletePeriod(period));
+                menu.getItems().add(0, supplement);
+                menu.getItems().addAll(annual, delete);
             }
             return new HBox(4, details, menu);
         });
@@ -150,12 +156,82 @@ final class BillingView extends VBox {
         });
     }
 
+    private void deletePeriod(BillingPeriod period) {
+        var delete = new ButtonType("Xóa kỳ thu", ButtonBar.ButtonData.OK_DONE);
+        var cancel = new ButtonType("Hủy", ButtonBar.ButtonData.CANCEL_CLOSE);
+        var confirm = new Alert(Alert.AlertType.WARNING, "Xóa " + period.chargeCount() + " khoản phải thu, tổng "
+                + Ui.money(period.totalAmount()) + ". Chỉ xóa kỳ chưa có thanh toán, bù trừ hoặc chứng từ liên quan.", cancel, delete);
+        confirm.initOwner(getScene().getWindow());
+        confirm.setTitle("Xóa kỳ thu");
+        confirm.setHeaderText("Xóa kỳ " + period.label() + " và toàn bộ bảng kê của kỳ?");
+        ((Button) confirm.getDialogPane().lookupButton(delete)).setDefaultButton(false);
+        if (confirm.showAndWait().orElse(cancel) != delete) return;
+        loading.set(true);
+        Ui.runInBackground(() -> {
+            services.billing().deleteUnpaid(user, period.id(), period.chargeCount());
+            return true;
+        }, ignored -> load(), error -> {
+            loading.set(false);
+            Ui.error("Không thể xóa kỳ thu", error);
+        });
+    }
+
+    private void supplement(BillingPeriod period) {
+        loading.set(true);
+        Ui.runInBackground(() -> services.billing().previewSupplement(user, period.id()), preview -> {
+            loading.set(false);
+            if (getScene() == null) return;
+            confirmIssue(preview, period.label(), period.dueDate(), true, () -> {
+                services.billing().supplement(user, period.id(), preview.token());
+                return true;
+            });
+        }, error -> {
+            loading.set(false);
+            Ui.error("Phát hành bổ sung", error);
+        });
+    }
+
+    private void confirmIssue(BillingPreview preview, String period, LocalDate due, boolean supplement,
+                              java.util.concurrent.Callable<?> publish) {
+        String action = supplement ? "Phát hành bổ sung" : "Phát hành kỳ thu";
+        var save = new ButtonType(action, ButtonBar.ButtonData.OK_DONE);
+        var cancel = new ButtonType("Hủy", ButtonBar.ButtonData.CANCEL_CLOSE);
+        var dialog = new Dialog<ButtonType>();
+        dialog.initOwner(getScene().getWindow());
+        dialog.setTitle("Xem trước kỳ thu");
+        dialog.setHeaderText(action + " " + period);
+        var totals = Ui.label("Sẽ tạo " + preview.chargeCount() + " khoản cho " + preview.apartments().size()
+                + " căn hộ. Hạn nộp " + Ui.date(due) + ".\nTổng phải thu trước bù trừ " + Ui.money(preview.totalAmount()) + ".", "bm-field-label");
+        totals.setWrapText(true);
+        var content = new VBox(12, totals);
+        content.setPrefWidth(460);
+        if (supplement) {
+            var homes = new TextArea(String.join(", ", preview.apartments()));
+            homes.setWrapText(true);
+            homes.setEditable(false);
+            homes.setPrefRowCount(3);
+            homes.setAccessibleText("Căn hộ bổ sung");
+            content.getChildren().add(homes);
+        }
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().setAll(save, cancel);
+        dialog.getDialogPane().lookupButton(save).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            event.consume();
+            Ui.submitInBackground(dialog, save, "Đang phát hành…", publish, ignored -> {
+                load();
+                Ui.info("Đã phát hành kỳ " + period, "Đã tạo " + preview.chargeCount()
+                        + " khoản phải thu, tổng cộng " + Ui.money(preview.totalAmount()) + ".");
+            }, error -> Ui.error("Không phát hành được kỳ thu", error));
+        });
+        dialog.showAndWait();
+    }
+
     private void issue() {
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Phát hành kỳ thu");
         dialog.setHeaderText("Tạo bảng kê cho các căn hộ đang hoạt động");
         dialog.initOwner(getScene().getWindow());
-        ButtonType publish = new ButtonType("Phát hành", ButtonBar.ButtonData.OK_DONE);
+        ButtonType publish = new ButtonType("Xem trước", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(publish, ButtonType.CANCEL);
 
         LocalDate today = LocalDate.now();
@@ -183,20 +259,11 @@ final class BillingView extends VBox {
             int selectedYear = year.getValue();
             LocalDate issuedOn = issueDate.getValue();
             LocalDate dueOn = dueDate.getValue();
-            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-            confirm.setTitle("Xác nhận phát hành");
-            confirm.setHeaderText("Phát hành kỳ thu %02d/%d".formatted(selectedMonth, selectedYear));
-            confirm.setContentText("BlueMoon sẽ tạo bảng kê các khoản phí bắt buộc cho từng căn hộ đang hoạt động. Mỗi tháng có một kỳ thu.");
-            ((Button) confirm.getDialogPane().lookupButton(ButtonType.OK)).setText("Phát hành kỳ thu");
-            confirm.initOwner(dialog.getDialogPane().getScene().getWindow());
-            if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
-            Ui.submitInBackground(dialog, publish, "Đang phát hành…",
-                    () -> services.billing().issue(user, selectedYear, selectedMonth, issuedOn, dueOn),
-                    issued -> {
-                        load();
-                        Ui.info("Đã phát hành kỳ thu", "Đã tạo " + issued.chargeCount()
-                                + " khoản phải thu, tổng cộng " + Ui.money(issued.totalAmount()) + ".");
-                    }, failure -> Ui.error("Không phát hành được kỳ thu", failure));
+            Ui.submitInBackground(dialog, publish, "Đang tính…",
+                    () -> services.billing().preview(user, selectedYear, selectedMonth, issuedOn, dueOn),
+                    preview -> confirmIssue(preview, "%02d/%d".formatted(selectedMonth, selectedYear), dueOn, false,
+                            () -> services.billing().issue(user, selectedYear, selectedMonth, issuedOn, dueOn, preview.token())),
+                    failure -> Ui.error("Không thể xem trước kỳ thu", failure));
         });
         dialog.showAndWait();
     }
