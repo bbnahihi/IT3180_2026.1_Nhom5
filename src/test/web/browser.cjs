@@ -108,7 +108,21 @@ async function check(browser, channel, i) {
         }
         if (route === '/billing' && role !== 'resident') {
             const ledger = await page.locator('a[href^="/billing?periodId="]').first().getAttribute('href');
+            if (role === 'accountant') {
+                await page.getByText('Phát hành kỳ thu', { exact: true }).first().click();
+                const draft = page.locator('form[action="/billing/preview"]');
+                await draft.locator('[name=period]').fill('2026-12');
+                await draft.locator('[name=issueDate]').fill('2026-12-01');
+                await draft.locator('[name=dueDate]').fill('2026-12-31');
+                await draft.locator('button').click();
+                await page.waitForURL(url => url.pathname === '/billing/preview');
+                const body = await page.locator('body').innerText();
+                assert.match(body, /Sẽ tạo 44 khoản/);
+                assert.match(body, /Tổng phải thu trước bù trừ 16\.042\.500/);
+                assert.equal(await page.locator('form[action="/billing/issue"] button').count(), 1);
+            }
             await page.goto(origin + ledger);
+            assert.equal(await page.getByRole('link', { name: 'Phát hành bổ sung' }).count(), role === 'accountant' ? 1 : 0);
             await page.getByRole('link', { name: 'In thông báo cả kỳ' }).click();
             const households = await page.locator('.invoice').count();
             assert.ok(households > 1);

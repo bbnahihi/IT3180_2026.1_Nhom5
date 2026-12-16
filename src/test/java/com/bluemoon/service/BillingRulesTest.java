@@ -68,14 +68,26 @@ class BillingRulesTest {
     }
 
     @Test
-    void keepsFullFeeUnlessTheServiceFeeHasADocumentedMidMonthHouseholdMoveIn() {
+    void decemberMoveInIncludesAllTwentyTwoDaysForBothFees() {
+        var first = LocalDate.of(2026, 12, 1);
+        var moveIn = first.withDayOfMonth(10);
+        assertEquals(new BigDecimal("354839"), areaFee("50", "10000",
+                BillingRules.serviceProrationDate("SERVICE", CalculationBasis.PER_M2, first, moveIn)));
+        assertEquals(new BigDecimal("248387"), areaFee("50", "7000",
+                BillingRules.serviceProrationDate("MANAGEMENT", CalculationBasis.PER_M2, first, moveIn)));
+    }
+
+    @Test
+    void onlyProratesServiceAndManagementPerSquareMetreWithAMidMonthMoveIn() {
         LocalDate firstDay = LocalDate.of(2026, 10, 1);
         LocalDate moveIn = firstDay.withDayOfMonth(16);
         assertNull(BillingRules.serviceProrationDate("SERVICE", CalculationBasis.PER_M2, firstDay, null));
         assertNull(BillingRules.serviceProrationDate("SERVICE", CalculationBasis.PER_M2, firstDay, firstDay));
         assertNull(BillingRules.serviceProrationDate("SERVICE", CalculationBasis.PER_M2, firstDay, firstDay.minusDays(1)));
         assertNull(BillingRules.serviceProrationDate("SERVICE", CalculationBasis.PER_M2, firstDay, firstDay.plusMonths(1)));
-        assertNull(BillingRules.serviceProrationDate("MANAGEMENT", CalculationBasis.PER_M2, firstDay, moveIn));
+        assertEquals(moveIn, BillingRules.serviceProrationDate("MANAGEMENT", CalculationBasis.PER_M2, firstDay, moveIn));
+        assertNull(BillingRules.serviceProrationDate("OTHER", CalculationBasis.PER_M2, firstDay, moveIn));
+        assertNull(BillingRules.serviceProrationDate("MANAGEMENT", CalculationBasis.FIXED, firstDay, moveIn));
         assertNull(BillingRules.serviceProrationDate("SERVICE", CalculationBasis.FIXED, firstDay, moveIn));
         assertEquals(new BigDecimal("480000"), areaFee("48", "10000", null));
     }

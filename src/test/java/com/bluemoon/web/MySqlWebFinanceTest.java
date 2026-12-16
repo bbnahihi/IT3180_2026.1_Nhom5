@@ -56,7 +56,7 @@ class MySqlWebFinanceTest {
             var staff = new Browser(port, "staff");
             var admin = new Browser(port, "admin");
             var resident = new Browser(port, "resident");
-            staff.save("/billing/issue", Map.of("period", "2025-01", "issueDate", "2025-01-01", "dueDate", "2025-01-15"));
+            staff.issue(Map.of("period", "2025-01", "issueDate", "2025-01-01", "dueDate", "2025-01-15"));
             String period = String.valueOf(repo.listBillingPeriods().getFirst().id());
             String charge = String.valueOf(repo.listCharges(null, "A101").getFirst().id());
             String ledger = "/billing?periodId=" + period;
@@ -91,6 +91,11 @@ class MySqlWebFinanceTest {
             stale.put("amount", "10");
             staff.save("/payments/record", stale);
             assertEquals(1, repo.listPayments("").size());
+            var notices = new ResidentNoticeRepository(db);
+            staff.save("/notices/send", Map.of("period", period, "kind", "FEE_NOTICE", "apartment_1", "on", "email", "on"));
+            var email = notices.emailHistory().getFirst();
+            assertEquals(ResidentNotice.EmailStatus.SIMULATED, email.status());
+            assertTrue(email.body().contains("Còn phải nộp lúc gửi 40 VND"));
             String receipt = String.valueOf(repo.listPayments("").getFirst().id());
             String path = "/payments/receipt?paymentId=" + receipt;
             var correction = Map.of("paymentId", receipt, "kind", "VOID", "reason", "Wrong account",
@@ -117,10 +122,10 @@ class MySqlWebFinanceTest {
             assertNotNull(bank.list().getFirst().contributionId());
             assertEquals(1, repo.listPayments("").size());
 
-            var notices = new ResidentNoticeRepository(db);
-            staff.save("/notices/send", Map.of("period", period, "kind", "FEE_NOTICE", "apartment_1", "on", "email", "on"));
-            assertEquals(ResidentNotice.EmailStatus.SIMULATED, notices.emailHistory().getFirst().status());
-            assertTrue(resident.get("/notices").contains("Fee &lt;qa&gt; · Mức cố định"));
+            String history = resident.get("/notices");
+            assertTrue(history.contains("Fee &lt;qa&gt; · Mức cố định"));
+            assertTrue(history.contains("Còn phải nộp lúc gửi 40 VND"), "Voiding the payment must preserve the notice");
+            assertEquals(email.body(), notices.emailHistory().getFirst().body());
             assertEquals(403, staff.post("/notices/emergency", Map.of()));
             admin.save("/notices/emergency", Map.of("message", "Alert <qa>"));
             String alerts = resident.get("/notices");
@@ -233,12 +238,39 @@ class MySqlWebFinanceTest {
         for (String choice : java.util.List.of("reject", "confirm")) {
             resident.save("/transfers/submit", Map.of("chargeId", charge, "amount", "15", "payerName", "QA",
                     "transferredOn", "2025-01-05", "reference", "QA-" + choice));
+            if (choice.equals("confirm")) {
+                staff.save("/bank/import", Map.of("csv", "reference,date,amount,payer,description\nQA-confirm,2025-01-05,15,QA,BM" + charge));
+                String hint = "Sao kê xác nhận báo chuyển khoản này";
+                assertTrue(staff.get("/bank?pending=on").contains(hint));
+                assertTrue(staff.get("/transfers").contains(hint));
+                assertFalse(resident.get("/transfers").contains(hint));
+                assertTrue(repo.listPayments("QA-confirm").isEmpty());
+            }
             String submission = field(staff.get("/transfers"), "submissionId");
             assertEquals(403, resident.post("/transfers/" + choice, Map.of("submissionId", submission)));
-            staff.save("/transfers/" + choice, Map.of("submissionId", submission, "reason", "QA incorrect detail"));
-            if (choice.equals("reject")) assertTrue(resident.get("/transfers").contains("QA incorrect detail"));
-            else assertEquals(1, repo.listPayments("QA-confirm").size());
+            if (choice.equals("reject")) {
+                staff.save("/transfers/reject", Map.of("submissionId", submission, "reason", "QA incorrect detail"));
+                assertTrue(resident.get("/transfers").contains("QA incorrect detail"));
+            } else {
+                var statement = bank.list().stream().filter(t -> t.input().reference().equals("QA-confirm")).findFirst().orElseThrow();
+                var confirm = Map.of("submissionId", submission, "transaction", String.valueOf(statement.id()));
+                staff.save("/transfers/confirm", confirm);
+                staff.save("/transfers/confirm", confirm);
+                assertTrue(bank.list().stream().anyMatch(t -> t.id() == statement.id() && t.paymentId() != null));
+                assertEquals(1, repo.listPayments("QA-confirm").size());
+            }
         }
+        resident.save("/transfers/submit", Map.of("chargeId", charge, "amount", "60", "payerName", "QA",
+                "transferredOn", "2025-01-06", "reference", "QA-paid"));
+        String paid = field(staff.get("/transfers"), "submissionId");
+        staff.save("/transfers/confirm", Map.of("submissionId", paid));
+        long receipt = repo.listPayments("QA-paid").getFirst().id();
+        staff.save("/bank/import", Map.of("csv", "reference,date,amount,payer,description\nQA-bank,2025-01-06,60,QA,BM" + charge));
+        String pending = staff.get("/bank?pending=on");
+        assertTrue(pending.contains("Ghép với phiếu đã thu") && pending.contains("Đã thu theo phiếu #" + receipt));
+        staff.save("/transfers/confirm", Map.of("submissionId", field(pending, "submissionId"), "transaction", field(pending, "transaction")));
+        assertTrue(bank.list().stream().anyMatch(t -> t.input().reference().equals("QA-bank") && t.paymentId() == receipt));
+        assertTrue(repo.listPayments("QA-bank").isEmpty());
     }
 
     @Test
@@ -264,7 +296,7 @@ class MySqlWebFinanceTest {
             var staff = new Browser(port, "staff");
             admin.save("/fees/create", Map.of("code", "SERVICE", "name", "Phí dịch vụ", "basis", "PER_M2",
                     "price", "20000", "effectiveFrom", "2020-01-01"));
-            staff.save("/billing/issue", Map.of("period", old.toString(), "issueDate", old.atDay(1).toString(),
+            staff.issue(Map.of("period", old.toString(), "issueDate", old.atDay(1).toString(),
                     "dueDate", today.minusDays(12).toString()));
             var policy = Map.of("fee", "1", "start", today.minusDays(30).toString(), "rate", "3.65", "grace", "2",
                     "reference", "QA policy", "automatic", "on");
@@ -272,7 +304,14 @@ class MySqlWebFinanceTest {
             admin.save("/late-fees/enable", policy);
             String preview = staff.get("/late-fees");
             staff.save("/late-fees/waive", Map.of("source", field(preview, "source"), "token", field(preview, "token"), "reason", "QA waiver"));
-            var issued = repo.issuePeriod(month.getYear(), month.getMonthValue(), today, month.atEndOfMonth(), 2);
+            var issue = Map.of("period", month.toString(), "issueDate", today.toString(), "dueDate", month.atEndOfMonth().toString());
+            var confirmed = staff.preview(issue);
+            var forecast = repo.previewPeriod(today, month.atEndOfMonth());
+            assertEquals(3, forecast.chargeCount());
+            assertEquals(2001000, forecast.totalAmount().intValueExact());
+            assertEquals(forecast.token(), confirmed.get("preview"));
+            staff.save("/billing/issue", confirmed);
+            var issued = repo.listBillingPeriods().getFirst();
             assertEquals(3, issued.chargeCount());
             assertEquals(2001000, issued.totalAmount().intValueExact());
             assertEquals(3, repo.listCharges(issued.id(), "").size());
@@ -313,8 +352,10 @@ class MySqlWebFinanceTest {
                         "price", code.equals("SERVICE") ? "10000" : "7000", "effectiveFrom", "2026-01-01"));
             }
             var issue = Map.of("period", "2026-10", "issueDate", "2026-10-01", "dueDate", "2026-11-15");
-            staff.save("/billing/issue", issue);
-            staff.save("/billing/issue", issue);
+            var confirmed = staff.preview(issue);
+            assertTrue(repo.listBillingPeriods().isEmpty());
+            staff.save("/billing/issue", confirmed);
+            staff.save("/billing/issue", confirmed);
             assertTrue(staff.get("/billing").contains("Kỳ thu tháng 10/2026 đã được phát hành."));
             assertEquals(1, repo.listBillingPeriods().size());
             var october = repo.listBillingPeriods().getFirst();
@@ -331,7 +372,7 @@ class MySqlWebFinanceTest {
             var debts = repo.listHouseholdDebts(october.id());
             assertEquals(9156750, debts.stream().mapToInt(d -> d.balance().intValueExact()).sum());
             assertTrue(debts.stream().anyMatch(d -> d.apartmentCode().equals("A102") && d.creditBalance().intValueExact() == 75000));
-            staff.save("/billing/issue", Map.of("period", "2026-11", "issueDate", "2026-11-01", "dueDate", "2026-12-15"));
+            staff.issue(Map.of("period", "2026-11", "issueDate", "2026-11-01", "dueDate", "2026-12-15"));
             var november = repo.listBillingPeriods().getFirst();
             assertEquals(11, november.month());
             assertTrue(repo.listHouseholdDebts(november.id()).stream().anyMatch(d -> d.apartmentCode().equals("A102")
@@ -359,7 +400,21 @@ class MySqlWebFinanceTest {
         var home = Map.of("code", "P0508", "householdCode", "HK-P0508", "areaM2", "80,25", "householdName", "QA",
                 "contactPhone", "0900000000", "moveInDate", "2020-01-01", "occupancyStatus", "OCCUPIED", "active", "on");
         assertEquals(403, staff.post("/apartments/save", home));
-        admin.save("/apartments/save", home);
+        var moved = new java.util.HashMap<>(home);
+        moved.put("householdMoveInDate", "2026-11-05");
+        admin.save("/apartments/save", moved);
+        var november = repo.listBillingPeriods().getFirst();
+        var fields = Map.of("periodId", Long.toString(november.id()));
+        assertTrue(staff.get("/billing?periodId=" + november.id()).contains("Phát hành bổ sung"));
+        var supplement = staff.preview(fields);
+        assertTrue(repo.listCharges(november.id(), "P0508").isEmpty());
+        staff.save("/billing/supplement", supplement);
+        staff.save("/billing/supplement", supplement);
+        assertEquals(java.util.List.of(486850, 695500), repo.listCharges(november.id(), "P0508").stream()
+                .map(c -> c.amount().intValueExact()).sorted().toList());
+        staff.save("/billing/delete", Map.of("periodId", fields.get("periodId"), "confirm", "on",
+                "chargeCount", String.valueOf(november.chargeCount() + 2)));
+        assertEquals(2, repo.listBillingPeriods().size(), "Applied credit prevents deletion");
         var apartment = repo.listApartments().stream().filter(a -> a.code().equals("P0508")).findFirst().orElseThrow();
         assertEquals(5, apartment.floor());
         var person = new java.util.HashMap<>(Map.of("apartmentId", apartment.id().toString(), "fullName", "Chủ hộ QA",
@@ -380,9 +435,23 @@ class MySqlWebFinanceTest {
         assertEquals(1, members.stream().filter(r -> r.relationship() == com.bluemoon.model.Domain.HouseholdRelationship.HEAD).count());
         var next = Map.of("period", "2027-01", "issueDate", "2027-01-01", "dueDate", "2027-01-31");
         assertEquals(403, admin.post("/billing/issue", next));
+        assertEquals(403, admin.post("/billing/supplement", Map.of()));
+        assertEquals(403, admin.post("/billing/delete", Map.of()));
         staff.save("/billing/issue", next);
+        assertEquals(2, repo.listBillingPeriods().size());
+        staff.issue(next);
         var charges = repo.listCharges(repo.listBillingPeriods().getFirst().id(), "P0508");
         assertEquals(java.util.List.of(561750, 802500), charges.stream().map(c -> c.amount().intValueExact()).sorted().toList());
+        String january = Long.toString(repo.listBillingPeriods().getFirst().id());
+        staff.save("/billing/delete", Map.of("periodId", january));
+        assertEquals(3, repo.listBillingPeriods().size());
+        staff.save("/billing/delete", Map.of("periodId", january, "chargeCount", "1", "confirm", "on"));
+        assertEquals(3, repo.listBillingPeriods().size(), "An outdated confirmation cannot delete newly added charges");
+        String count = field(staff.get("/billing?periodId=" + january), "chargeCount");
+        staff.save("/billing/delete", Map.of("periodId", january, "chargeCount", count, "confirm", "on"));
+        assertEquals(2, repo.listBillingPeriods().size());
+        staff.issue(next);
+        assertEquals(3, repo.listBillingPeriods().size());
     }
 
     private static void collect(Browser staff, long id, String balance, String amount, String method) throws Exception {
@@ -413,6 +482,19 @@ class MySqlWebFinanceTest {
                     HttpResponse.BodyHandlers.ofString());
             assertEquals(200, response.statusCode(), path);
             return response.body();
+        }
+
+        Map<String, String> preview(Map<String, String> fields) throws Exception {
+            String page = get("/billing/preview?" + fields.entrySet().stream()
+                    .map(e -> e.getKey() + "=" + e.getValue()).collect(Collectors.joining("&")));
+            assertTrue(page.contains("Sẽ tạo ") && page.contains("Tổng phải thu"));
+            var confirmed = new java.util.HashMap<>(fields);
+            confirmed.put("preview", field(page, "preview"));
+            return confirmed;
+        }
+
+        void issue(Map<String, String> fields) throws Exception {
+            save("/billing/issue", preview(fields));
         }
 
         void save(String path, Map<String, String> fields) throws Exception {

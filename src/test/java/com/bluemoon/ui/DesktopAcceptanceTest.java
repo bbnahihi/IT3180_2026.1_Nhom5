@@ -375,8 +375,10 @@ class DesktopAcceptanceTest {
                                                     && m.getAccessibleText().startsWith("Sổ kỳ")).findFirst().orElseThrow();
                                     assertTrue(ledger.localToScene(ledger.getBoundsInLocal()).getMaxX() <= width - 32,
                                             name + " hidden period menu");
-                                    assertEquals(role == Role.ACCOUNTANT, ledger.getItems().stream()
-                                            .anyMatch(i -> i.getText().equals("Chốt sổ tháng")));
+                                    for (String action : List.of("Chốt sổ tháng", "Phát hành bổ sung", "Xóa kỳ thu")) {
+                                        assertEquals(role == Role.ACCOUNTANT, ledger.getItems().stream()
+                                                .anyMatch(i -> action.equals(i.getText())), action);
+                                    }
                                     assertEquals(role == Role.ACCOUNTANT, root().lookupAll(".button").stream()
                                             .anyMatch(n -> n instanceof Button b && b.getText().equals("Phát hành kỳ thu")));
                                 }

@@ -121,9 +121,9 @@ class MySqlAccountLifecycleTest {
                 accounts.changeRole(admin, target.id(), Role.RESIDENT, id, PASSWORD);
                 var signedIn = auth.login(targetName, PASSWORD);
                 var people = residents.list(admin, id);
-                residents.recordDeparture(admin, id, people.getFirst().id(), java.time.LocalDate.now(), null);
+                residents.recordDeparture(admin, id, people.getFirst().id(), java.time.LocalDate.now(com.bluemoon.model.Domain.VIETNAM), null);
                 assertEquals(1, apartments.list(signedIn).size());
-                residents.recordDeparture(admin, id, people.getLast().id(), java.time.LocalDate.now(), null);
+                residents.recordDeparture(admin, id, people.getLast().id(), java.time.LocalDate.now(com.bluemoon.model.Domain.VIETNAM), null);
                 assertNull(auth.login(targetName, PASSWORD));
                 assertThrows(com.bluemoon.service.SessionExpiredException.class, () -> apartments.list(signedIn));
             } finally {
@@ -190,6 +190,19 @@ class MySqlAccountLifecycleTest {
                 cleanup.executeUpdate();
             }
         }
+    }
+
+    @Test
+    void resetHistoryShowsVietnamTimeAcrossMidnight() throws Exception {
+        var instant = java.time.Instant.parse("2026-12-15T18:12:26Z");
+        try (var connection = database.openConnection(); var insert = connection.prepareStatement(
+                "INSERT INTO password_reset_events(user_id, reset_at) VALUES (?, FROM_UNIXTIME(?))")) {
+            insert.setLong(1, target.id());
+            insert.setLong(2, instant.getEpochSecond());
+            insert.executeUpdate();
+        }
+        assertEquals(java.time.LocalDateTime.of(2026, 12, 16, 1, 12, 26),
+                accounts.resetHistory(admin, target.id()).getFirst().resetAt());
     }
 
     @Test

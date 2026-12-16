@@ -69,6 +69,19 @@ class AuthorizationTest {
     }
 
     @Test
+    void onlyAccountantsCanPreviewSupplementOrDeletePeriods() {
+        var billing = new BillingService(null);
+        var first = LocalDate.of(2026, 12, 1);
+        for (var user : java.util.List.of(admin, resident)) {
+            assertThrows(SecurityException.class, () -> billing.preview(user, 2026, 12, first, first.plusDays(15)));
+            assertThrows(SecurityException.class, () -> billing.previewSupplement(user, 1));
+            assertThrows(SecurityException.class, () -> billing.supplement(user, 1, "preview"));
+            assertThrows(SecurityException.class, () -> billing.deleteUnpaid(user, 1, 1));
+        }
+        assertThrows(IllegalArgumentException.class, () -> billing.supplement(accountant, 1, ""));
+    }
+
+    @Test
     void accountantCanIssuePeriods() {
         assertThrows(IllegalArgumentException.class, () -> new BillingService(null).issue(accountant, 2026, 13,
                 LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31)));

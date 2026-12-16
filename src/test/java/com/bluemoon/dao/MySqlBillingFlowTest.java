@@ -868,7 +868,7 @@ class MySqlBillingFlowTest {
                     "INSERT INTO payments(charge_id, paid_at, amount, method, reference, note, recorded_by)"
                             + " VALUES (?, ?, ?, ?, ?, ?, ?)")) {
                 insert.setLong(1, chargeId);
-                insert.setTimestamp(2, java.sql.Timestamp.valueOf(paidOn.atStartOfDay()));
+                insert.setObject(2, paidOn.atStartOfDay());
                 insert.setBigDecimal(3, amount);
                 insert.setString(4, PaymentMethod.CASH.name());
                 insert.setString(5, null);

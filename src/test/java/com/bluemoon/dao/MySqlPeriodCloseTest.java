@@ -45,12 +45,22 @@ class MySqlPeriodCloseTest {
             assertEquals(0, original.revision());
             assertEquals(amount, original.amount());
             repo.recordPayment(charge, amount, "QA", date, PaymentMethod.CASH, "QA-FIRST", null, 1, null);
-            long payment = repo.listPayments("QA-FIRST").getFirst().id();
+            var receipt = repo.listPayments("QA-FIRST").getFirst();
+            assertEquals(date.atStartOfDay(), receipt.paidAt());
+            try (var rs = sql.executeQuery("SELECT UNIX_TIMESTAMP(paid_at) FROM payments WHERE reference = 'QA-FIRST'")) {
+                assertTrue(rs.next());
+                assertEquals(java.time.Instant.parse("2025-12-31T17:00:00Z").getEpochSecond(), rs.getLong(1));
+            }
+            long payment = receipt.id();
+            assertThrows(IllegalStateException.class, () -> billing.deleteUnpaid(accountant, period.id(), period.chargeCount()));
+            assertEquals(charge, repo.listCharges(period.id(), "").getFirst().id());
             assertThrows(SecurityException.class, () -> billing.changeLock(admin, period, true, false, "Wrong role"));
             assertThrows(IllegalStateException.class, () -> billing.changeLock(accountant, period, true, true, "Incomplete"));
             assertFalse(billing.list(accountant).getFirst().closed());
             billing.changeLock(accountant, period, true, false, "Checked");
             assertTrue(billing.list(accountant).getFirst().closed());
+            assertThrows(IllegalStateException.class, () -> billing.previewSupplement(accountant, period.id()));
+            assertThrows(IllegalStateException.class, () -> billing.deleteUnpaid(accountant, period.id(), period.chargeCount()));
             assertThrows(SecurityException.class, () -> billing.changeLock(accountant, period, false, false, "Wrong role"));
             assertThrows(IllegalArgumentException.class, () -> billing.changeLock(admin, period, false, false, "  "));
             var request = new com.bluemoon.model.PaymentCorrection.Request(com.bluemoon.model.PaymentCorrection.Kind.VOID,

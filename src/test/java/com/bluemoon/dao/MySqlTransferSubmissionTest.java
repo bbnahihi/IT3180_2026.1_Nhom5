@@ -2,6 +2,7 @@ package com.bluemoon.dao;
 
 import com.bluemoon.config.Database;
 import com.bluemoon.config.DatabaseBootstrap;
+import com.bluemoon.model.BankTransaction.Input;
 import com.bluemoon.model.Domain.CalculationBasis;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.model.TransferSubmission.Status;
@@ -48,10 +49,14 @@ class MySqlTransferSubmissionTest {
                         INSERT INTO apartments(code, household_code, area_m2, household_name, contact_phone, move_in_date)
                         VALUES (?, ?, 48, 'QA transfer household', '0900000000', '2020-01-01')
                         """, code, code);
-                long otherApartment = app.listApartments().stream().filter(a -> !a.code().equals(code)).findFirst().orElseThrow().id();
+                long otherApartment = insert(connection, """
+                        INSERT INTO apartments(code, household_code, area_m2, household_name, contact_phone, move_in_date)
+                        VALUES (?, ?, 48, 'QA neighbor', '0900000001', '2020-01-01')
+                        """, neighbor, neighbor);
                 app.createUser(accountantName, "unused", "Accountant QA", Role.ACCOUNTANT);
                 var accountant = app.findLoginCredential(accountantName).user();
-                var admin = app.findLoginCredential("admin").user();
+                app.createUser("admin-" + tag, "unused", "Admin QA", Role.ADMIN);
+                var admin = app.findLoginCredential("admin-" + tag).user();
                 period = insert(connection, """
                         INSERT INTO billing_periods(period_year, period_month, issue_date, due_date, created_by)
                         VALUES (2098, 12, '2098-12-01', '2098-12-31', ?)
@@ -97,42 +102,83 @@ class MySqlTransferSubmissionTest {
                 assertEquals(originalCharge.balance().subtract(amount), collection.charges(accountant, period, code).getFirst().balance());
 
                 var reconciliation = new com.bluemoon.service.BankReconciliationService(new BankTransactionRepository(database));
-                var automatic = new com.bluemoon.model.BankTransaction.Input(reference + "-A", LocalDate.now(),
-                        new BigDecimal("150000"), "QA", "BM" + charge);
-                var review = new com.bluemoon.model.BankTransaction.Input(reference + "-B", LocalDate.now(),
+                boolean byCode = basis == CalculationBasis.FIXED;
+                String reported = reference + (byCode ? "-A" : "-RESIDENT");
+                var statement = new Input(reference + "-A", LocalDate.now(),
+                        new BigDecimal("150000"), "QA", byCode ? "" : "BM" + charge);
+                var review = new Input(reference + "-B", LocalDate.now(),
                         new BigDecimal("125000"), "QA", "Khong ro");
-                var existing = new com.bluemoon.model.BankTransaction.Input(reference, LocalDate.now(),
-                        amount, "QA", "BM" + charge);
-                var ambiguous = new com.bluemoon.model.BankTransaction.Input(reference + "-C", LocalDate.now(),
+                var existing = new Input(reference, LocalDate.now(),
+                        amount, "QA", "No charge code");
+                var receipt = transfers.list(resident).getFirst().paymentId();
+                if (byCode) {
+                    insert(connection, """
+                            INSERT INTO bank_transactions(reference,booked_on,amount,payer_name,description,imported_by)
+                            VALUES (?,?,?,?,?,?)
+                            """, reference, existing.date(), amount, "QA", existing.description(), accountant.id());
+                    new DatabaseBootstrap(database).initialize();
+                    assertFalse(reconciliation.page(accountant, true, 0, 25).rows().stream()
+                            .anyMatch(row -> row.input().reference().equals(reference)));
+                } else assertEquals(1, reconciliation.importRows(accountant, java.util.List.of(existing)));
+                assertEquals(receipt, reconciliation.list(accountant).stream().filter(row -> row.input().reference().equals(reference))
+                        .findFirst().orElseThrow().paymentId());
+                execute(connection, "UPDATE bank_transactions SET payment_id=NULL, matched_by=NULL, matched_at=NULL WHERE reference=?", reference);
+                var ambiguous = new Input(reference + "-C", LocalDate.now(),
                         new BigDecimal("10000"), "QA", "BM" + charge + " BM999999");
-                var conflict = new com.bluemoon.model.BankTransaction.Input(reference + "-A", LocalDate.now(),
+                var conflict = new Input(reference + "-A", LocalDate.now(),
                         new BigDecimal("160000"), "QA", "BM" + charge);
-                var uncertain = new com.bluemoon.model.BankTransaction.Input(reference + "-D", LocalDate.now(),
+                var uncertain = new Input(reference + "-D", LocalDate.now(),
                         new BigDecimal("10000"), "QA", "BM" + charge);
-                transfers.submit(resident, charge, automatic.amount(), "QA", automatic.date(), automatic.reference());
-                assertThrows(SecurityException.class, () -> reconciliation.importRows(resident, java.util.List.of(automatic)));
+                transfers.submit(resident, charge, statement.amount(), "QA", statement.date(), reported);
+                long submissionId = transfers.list(resident).getFirst().id();
+                assertThrows(SecurityException.class, () -> reconciliation.importRows(resident, java.util.List.of(statement)));
                 transfers.submit(resident, charge, new BigDecimal("9000"), "QA", uncertain.date(), uncertain.reference());
-                var batch = java.util.List.of(automatic, review, existing, ambiguous, uncertain);
-                assertEquals(5, reconciliation.importRows(accountant, batch));
+                var batch = java.util.List.of(statement, review, existing, ambiguous, uncertain);
+                assertEquals(4, reconciliation.importRows(accountant, batch));
                 assertEquals(0, reconciliation.importRows(accountant, batch));
                 assertThrows(IllegalArgumentException.class, () -> reconciliation.importRows(accountant, java.util.List.of(conflict)));
                 var rows = reconciliation.list(accountant).stream()
                         .filter(row -> row.input().reference().startsWith(reference)).toList();
-                var automaticallyMatched = rows.stream().filter(row -> row.input().reference().equals(automatic.reference()))
-                        .findFirst().orElseThrow();
+                assertEquals(receipt, rows.stream().filter(row -> row.input().equals(existing)).findFirst().orElseThrow().paymentId());
+                var suggested = rows.stream().filter(row -> row.input().equals(statement)).findFirst().orElseThrow();
                 var unmatched = rows.stream().filter(row -> row.input().reference().equals(review.reference()))
                         .findFirst().orElseThrow();
-                assertNotNull(automaticallyMatched.paymentId());
+                assertTrue(suggested.pending());
+                assertTrue(collection.payments(accountant, statement.reference()).isEmpty());
+                assertTrue(suggested.matchLabel().contains("Sao kê xác nhận báo chuyển khoản này"));
+                assertEquals(submissionId, suggested.transfer().submissionId());
+                assertNull(transfers.list(resident).stream().filter(t -> t.id() == submissionId).findFirst().orElseThrow().statement());
+                assertThrows(IllegalArgumentException.class, () -> transfers.confirm(accountant, submissionId, unmatched.id()));
+                assertThrows(IllegalStateException.class, () -> reconciliation.match(accountant, suggested.id(), chargeId, amount));
+                if (!byCode) {
+                    transfers.submit(resident, charge, statement.amount(), "QA", statement.date(), reference + "-SECOND");
+                    long duplicate = transfers.list(resident).getFirst().id();
+                    assertNull(reconciliation.list(accountant).stream().filter(t -> t.id() == suggested.id()).findFirst().orElseThrow().transfer());
+                    assertThrows(IllegalArgumentException.class, () -> transfers.confirm(accountant, submissionId, suggested.id()));
+                    assertThrows(IllegalArgumentException.class, () -> reconciliation.match(accountant, suggested.id(), chargeId, new BigDecimal("275000")));
+                    assertTrue(collection.payments(accountant, statement.reference()).isEmpty());
+                    transfers.reject(accountant, duplicate, "Trùng báo cáo");
+                }
+                try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+                    var fromTransfer = pool.submit(() -> transfers.confirm(accountant, submissionId));
+                    var fromBank = pool.submit(() -> reconciliation.match(accountant, suggested.id(), chargeId, new BigDecimal("275000")));
+                    assertEquals(fromTransfer.get(5, TimeUnit.SECONDS), fromBank.get(5, TimeUnit.SECONDS));
+                }
+                var matchedReport = transfers.list(resident).stream().filter(t -> t.id() == submissionId).findFirst().orElseThrow();
+                assertEquals(Status.CONFIRMED, matchedReport.status());
+                assertEquals(matchedReport.paymentId(), reconciliation.list(accountant).stream()
+                        .filter(t -> t.id() == suggested.id()).findFirst().orElseThrow().paymentId());
                 assertNull(unmatched.paymentId());
                 assertNull(rows.stream().filter(row -> row.input().reference().equals(ambiguous.reference()))
                         .findFirst().orElseThrow().paymentId());
-                assertEquals(1, collection.payments(accountant, automatic.reference()).size());
-                assertEquals(1, collection.payments(accountant, reference).stream()
-                        .filter(payment -> reference.equals(payment.reference())).count());
-                var automaticSubmission = transfers.list(resident).stream()
-                        .filter(row -> automatic.reference().equals(row.reference())).findFirst().orElseThrow();
-                assertEquals(Status.CONFIRMED, automaticSubmission.status());
-                assertEquals(automaticallyMatched.paymentId(), automaticSubmission.paymentId());
+                assertEquals(1, collection.payments(accountant, statement.reference()).size());
+                assertEquals(2, collection.payments(accountant, reference).size());
+                assertThrows(IllegalArgumentException.class, () -> transfers.submit(resident, chargeId,
+                        statement.amount(), "QA", statement.date(), reported));
+                assertEquals(matchedReport.paymentId(), transfers.confirm(accountant, submissionId, suggested.id()));
+                assertThrows(IllegalArgumentException.class, () -> reconciliation.match(accountant,
+                        rows.stream().filter(t -> t.input().equals(uncertain)).findFirst().orElseThrow().id(),
+                        chargeId, new BigDecimal("125000")));
                 assertNull(rows.stream().filter(row -> row.input().reference().equals(uncertain.reference()))
                         .findFirst().orElseThrow().paymentId());
                 var uncertainSubmission = transfers.list(resident).stream()
@@ -141,22 +187,56 @@ class MySqlTransferSubmissionTest {
                 assertThrows(IllegalArgumentException.class, () -> collection.recordPayment(accountant, chargeId,
                         uncertain.amount(), "QA", uncertain.date(), com.bluemoon.model.Domain.PaymentMethod.BANK_TRANSFER,
                         uncertain.reference(), ""));
+                var wrongDay = new Input(reference + "-E", LocalDate.now().minusDays(1),
+                        BigDecimal.TEN, "QA", "BM" + charge);
+                transfers.submit(resident, charge, wrongDay.amount(), "QA", LocalDate.now(), reference + "-DAY");
+                long wrongDaySubmission = transfers.list(resident).getFirst().id();
+                reconciliation.importRows(accountant, java.util.List.of(wrongDay));
+                var dayRow = reconciliation.list(accountant).stream().filter(t -> t.input().equals(wrongDay)).findFirst().orElseThrow();
+                assertTrue(dayRow.pending());
+                assertNull(dayRow.transfer());
+                assertThrows(IllegalArgumentException.class, () -> transfers.confirm(accountant, wrongDaySubmission));
                 assertThrows(IllegalStateException.class, () -> reconciliation.match(accountant, unmatched.id(), chargeId, amount));
-                long matched = reconciliation.match(accountant, unmatched.id(), charge, new BigDecimal("125000"));
-                assertEquals(matched, reconciliation.match(accountant, unmatched.id(), charge, new BigDecimal("125000")));
+                if (byCode) {
+                    long matched = reconciliation.match(accountant, unmatched.id(), charge, new BigDecimal("125000"));
+                    assertEquals(matched, reconciliation.match(accountant, unmatched.id(), charge, new BigDecimal("125000")));
+                } else {
+                    var partial = new BigDecimal("50000");
+                    transfers.submit(resident, charge, partial, "QA", review.date(), reference + "-LAST");
+                    long last = transfers.list(resident).getFirst().id();
+                    long paid = transfers.confirm(accountant, last);
+                    var corrected = new Input(reference + "-BANK", review.date(), partial, "QA", "BM" + charge);
+                    reconciliation.importRows(accountant, java.util.List.of(corrected));
+                    var row = reconciliation.list(accountant).stream().filter(t -> t.input().equals(corrected)).findFirst().orElseThrow();
+                    assertTrue(row.pending());
+                    assertNotNull(row.transfer());
+                    assertTrue(row.matchLabel().contains("#" + paid));
+                    assertEquals(paid, transfers.confirm(accountant, last, row.id()));
+                    assertEquals(paid, transfers.confirm(accountant, last, row.id()));
+                    assertTrue(reconciliation.list(accountant).stream().anyMatch(t -> t.id() == row.id() && t.paymentId() == paid));
+                    assertEquals(0, reconciliation.importRows(accountant, java.util.List.of(corrected)));
+                    assertEquals(3, collection.payments(accountant, reference).size());
+                    assertEquals(new BigDecimal("75000"), collection.charges(accountant, period, code).getFirst().balance());
+                    assertTrue(reconciliation.variance(accountant, java.time.YearMonth.from(review.date())).exceptions().stream()
+                            .noneMatch(item -> corrected.reference().equals(item.reference()) || (reference + "-LAST").equals(item.reference())));
+                    assertThrows(IllegalArgumentException.class, () -> transfers.submit(resident, chargeId, partial,
+                            "QA", review.date(), corrected.reference()));
+                    transfers.submit(resident, charge, new BigDecimal("75000"), "QA", review.date(), reference + "-REST");
+                    transfers.confirm(accountant, transfers.list(resident).getFirst().id());
+                }
                 assertEquals(0, collection.charges(accountant, period, code).getFirst().balance().signum());
                 assertThrows(IllegalArgumentException.class, () -> transfers.submit(resident, chargeId, BigDecimal.ONE,
                         "QA", LocalDate.now(), reference + "-CLOSED"));
             } finally {
-                execute(connection, "DELETE FROM bank_transactions WHERE reference IN (?, ?, ?, ?, ?)",
-                        reference, reference + "-A", reference + "-B", reference + "-C", reference + "-D");
+                execute(connection, "DELETE FROM bank_transactions WHERE reference IN (?, ?, ?, ?, ?, ?, ?)",
+                        reference, reference + "-A", reference + "-B", reference + "-C", reference + "-D", reference + "-E", reference + "-BANK");
                 execute(connection, "DELETE FROM transfer_submissions WHERE charge_id = ?", charge);
                 execute(connection, "DELETE FROM payments WHERE charge_id = ?", charge);
                 execute(connection, "DELETE FROM charges WHERE id = ?", charge);
                 execute(connection, "DELETE FROM billing_periods WHERE id = ?", period);
                 execute(connection, "DELETE FROM fee_types WHERE id = ?", fee);
-                execute(connection, "DELETE FROM app_users WHERE username IN (?, ?, ?)", username, neighbor, accountantName);
-                execute(connection, "DELETE FROM apartments WHERE id = ?", apartment);
+                execute(connection, "DELETE FROM app_users WHERE username IN (?, ?, ?, ?)", username, neighbor, accountantName, "admin-" + tag);
+                execute(connection, "DELETE FROM apartments WHERE id = ? OR code = ?", apartment, neighbor);
             }
         }
     }

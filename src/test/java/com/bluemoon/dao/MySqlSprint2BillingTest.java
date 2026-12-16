@@ -140,13 +140,14 @@ class MySqlSprint2BillingTest {
     }
 
     @Test
-    void issuesOnlyTheServiceFeeAtTheDocumentedDayRatioAndKeepsItsSnapshot() throws SQLException {
+    void issuesServiceAndManagementAtTheDocumentedDayRatioAndKeepsSnapshots() throws SQLException {
         long movedInId = addApartment(TEST_APARTMENT);
         String legacyCode = "Q3002";
         long legacyId = addApartment(legacyCode);
         YearMonth month = YearMonth.of(2096, 2);
         var handover = month.atDay(7);
         var movedIn = month.atDay(15);
+        var initialPreview = repository.previewPeriod(month.atDay(1), month.atEndOfMonth());
         repository.saveApartment(new Apartment(movedInId, TEST_APARTMENT, "HK-" + TEST_APARTMENT,
                 BigDecimal.valueOf(48), "QA Sprint 2", "0900000000", handover,
                 com.bluemoon.model.Domain.OccupancyStatus.OCCUPIED, true, movedIn));
@@ -154,13 +155,15 @@ class MySqlSprint2BillingTest {
                 "QA Sprint 2", "0900000000", handover, com.bluemoon.model.Domain.OccupancyStatus.OCCUPIED, true);
         repository.saveApartment(legacy);
 
+        assertThrows(IllegalStateException.class, () -> repository.issuePeriod(month.getYear(), month.getMonthValue(),
+                month.atDay(1), month.atEndOfMonth(), billingAccountant.id(), initialPreview.token()));
         var february = issue(month);
         var service = charge(february, TEST_APARTMENT, "Phí dịch vụ");
         assertCharge(service, CalculationBasis.PER_M2, 48, 10_000, 248_276, ChargeStatus.UNPAID);
         assertEquals(movedIn, service.prorationDate());
         var management = charge(february, TEST_APARTMENT, "Phí quản lý");
-        assertCharge(management, CalculationBasis.PER_M2, 48, 7_000, 336_000, ChargeStatus.UNPAID);
-        assertNull(management.prorationDate());
+        assertCharge(management, CalculationBasis.PER_M2, 48, 7_000, 173_793, ChargeStatus.UNPAID);
+        assertEquals(movedIn, management.prorationDate());
         var legacyService = charge(february, legacyCode, "Phí dịch vụ");
         assertCharge(legacyService, CalculationBasis.PER_M2, 48, 10_000, 480_000, ChargeStatus.UNPAID);
         assertNull(legacyService.prorationDate());

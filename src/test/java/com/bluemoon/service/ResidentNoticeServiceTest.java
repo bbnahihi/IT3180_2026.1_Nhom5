@@ -28,6 +28,18 @@ class ResidentNoticeServiceTest {
     }
 
     @Test
+    void feeMessageIdentifiesOutstandingAmountAtSendTime() {
+        String line = ResidentNotice.feeLine("Quản lý", CalculationBasis.FIXED, BigDecimal.ONE,
+                new BigDecimal("1424000"), null, new BigDecimal("1424000"), new BigDecimal("20000"));
+        assertTrue(line.contains("= 1.424.000 VND"));
+        assertTrue(line.contains("Đã thanh toán 20.000 VND"));
+        assertTrue(line.contains("Còn 1.404.000 VND"));
+        String body = ResidentNotice.feeMessage("A101", "10/2001", new BigDecimal("1404000"),
+                LocalDate.of(2001, 10, 15), line);
+        assertTrue(body.contains("Còn phải nộp lúc gửi 1.404.000 VND"), body);
+    }
+
+    @Test
     void oldNoticeWithoutDetailsKeepsItsTotalAndDoesNotInventFeeLines() {
         String body = ResidentNotice.feeMessage("A101", "10/2001", new BigDecimal("50000"),
                 LocalDate.of(2001, 10, 15), null);

@@ -62,6 +62,8 @@ class MySqlBankVarianceTest {
             sql.execute("ALTER TABLE bank_transactions ADD contribution_id BIGINT NULL UNIQUE");
             sql.executeUpdate("INSERT INTO contributions VALUES (7, ' fund ', '2024-02-29', 50, 'BANK_TRANSFER')");
             sql.executeUpdate("INSERT INTO bank_transactions VALUES (16, 'FUND', '2024-02-29', 50, NULL, 7)");
+            sql.execute("ALTER TABLE bank_transactions ADD description VARCHAR(500) NOT NULL DEFAULT ''");
+            sql.execute("CREATE TEMPORARY TABLE transfer_submissions (payment_id BIGINT, charge_id BIGINT, reference VARCHAR(120), status VARCHAR(20))");
             var february = BankTransactionRepository.readVariance(connection, YearMonth.of(2024, 2));
             assertEquals(2, february.recognizedCount());
             assertEquals(new BigDecimal("90"), february.recognizedTotal());

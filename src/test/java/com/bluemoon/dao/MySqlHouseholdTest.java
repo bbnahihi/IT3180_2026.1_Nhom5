@@ -109,7 +109,7 @@ class MySqlHouseholdTest {
             repo.verifyRecoveryPhone(leaving, "100000013", "0900000013");
             repo.updatePassword(leaving, hash);
             var departed = auth.login("0900000013", password);
-            new ResidentService(repo).recordDeparture(admin, 1, 13, LocalDate.now(), null);
+            new ResidentService(repo).recordDeparture(admin, 1, 13, LocalDate.now(com.bluemoon.model.Domain.VIETNAM), null);
             assertThrows(SessionExpiredException.class, () -> AccessRules.requireSignedIn(departed));
             assertNull(auth.login("0900000013", password));
             assertThrows(IllegalArgumentException.class, () -> household.create(head, 13, "0900000014", password));
