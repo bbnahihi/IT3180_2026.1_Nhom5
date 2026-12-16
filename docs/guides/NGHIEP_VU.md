@@ -69,7 +69,7 @@ Lúc phát hành, code lấy các căn có `active=TRUE` và các khoản thu c�
 
 Yêu cầu nghiệp vụ: **lấy đơn giá có hiệu lực tại ngày 01 của tháng kỳ thu**, chọn bản ghi có ngày hiệu lực gần nhất nhưng không sau ngày đầu kỳ.
 
-Mốc chọn giá nằm trong `AppRepository.issuePeriod()`. Ví dụ phí dịch vụ 10.000 đồng/m² từ 01/01/2026, tăng lên 12.000 đồng/m² từ 15/10/2026, phát hành kỳ 10 vào 20/10:
+Bản xem trước, phát hành lần đầu và phát hành bổ sung dùng chung mốc chọn giá trong `AppRepository.draft()`. Ví dụ phí dịch vụ 10.000 đồng/m² từ 01/01/2026, tăng lên 12.000 đồng/m² từ 15/10/2026, phát hành kỳ 10 vào 20/10:
 
 | Trường hợp A101, 48 m² | Phí dịch vụ |
 |---|---:|
@@ -78,15 +78,19 @@ Mốc chọn giá nằm trong `AppRepository.issuePeriod()`. Ví dụ phí dịc
 
 Truy vấn hiện dùng ngày đầu kỳ. Case MySQL ngày 25/11 đã kiểm tra ngày phát hành sau ngày đổi giá; bộ dữ liệu không có thay đổi giá giữa tháng thì không phát hiện được chỗ lệch này.
 
-### Phí dịch vụ khi hộ chuyển đến giữa tháng (RAW-011 / PB-009 / NFR-004)
+### Phí dịch vụ và quản lý khi hộ chuyển đến giữa tháng (RAW-011 / PB-009 / NFR-004)
 
-Trong hồ sơ căn hộ, nhập **Ngày hộ thực tế chuyển đến** khi đã xác nhận; đây không phải ngày nhận nhà hay ngày đăng ký của một nhân khẩu. Nếu ngày này sau ngày 01 và thuộc tháng đang phát hành, chỉ phí dịch vụ theo diện tích (`SERVICE`, `PER_M2`) được tính bằng `diện tích × đơn giá đầu kỳ × số ngày từ ngày chuyển đến (tính cả ngày đó) đến hết tháng / tổng số ngày trong tháng`. Làm tròn một lần đến đồng (`HALF_UP`). Ví dụ: hộ 48 m² chuyển đến ngày 16/10, đơn giá 10.000 đồng/m², tính 16/31 ngày = 247.742 đồng.
+Khi đã xác nhận ngày bắt đầu ở, nhập **Ngày hộ thực tế chuyển đến** trong hồ sơ căn hộ. Với phí dịch vụ (`SERVICE`) và phí quản lý (`MANAGEMENT`) tính theo m², tiền của tháng chuyển đến bằng `diện tích × đơn giá đầu kỳ × số ngày ở / số ngày trong tháng`. Tính cả ngày chuyển đến và làm tròn từng khoản một lần đến đồng (`HALF_UP`). Các khoản khác giữ nguyên cách tính.
 
-Để trống nếu chưa có ngày chuyển đến đáng tin cậy: phí vẫn tính đủ tháng, kể cả hồ sơ cũ. Không suy ra thời gian ở từ tạm trú, tạm vắng, tình trạng căn hộ hay ngày nhận nhà. Quy tắc này không điều chỉnh khoản thu khác hoặc các tháng ngoài tháng chuyển đến.
+Ví dụ, hộ A110 diện tích 50 m² chuyển đến ngày 10/12, ở 22/31 ngày. Phí dịch vụ với đơn giá 10.000 đồng/m² là 354.839 đồng. Phí quản lý với đơn giá 7.000 đồng/m² là 248.387 đồng.
+
+Nếu để trống ngày chuyển đến hoặc hộ đã ở từ đầu tháng, hệ thống tính đủ tháng. Hộ có ngày chuyển đến sau tháng thu được loại khỏi kỳ đó. Hệ thống không suy ra ngày chuyển đến từ ngày nhận nhà, đăng ký nhân khẩu hay tạm trú.
+
+Khi phát hành bổ sung, BlueMoon chỉ chọn căn đang hoạt động có ngày chuyển đến trong tháng và chưa có khoản nào trong kỳ. Các khoản đã phát hành cho căn khác giữ nguyên. Kế toán xem số khoản và tổng trước bù trừ rồi xác nhận. Hệ thống yêu cầu xem lại nếu dữ liệu tính phí thay đổi.
 
 ### Dữ liệu giữ lại sau phát hành
 
-Cách tính, số lượng, đơn giá, số tiền, mã căn và tên hộ của từng khoản giữ nguyên sau khi phát hành. `quantity_snapshot` lưu số lượng đã dùng để tính khoản đó (diện tích đầy đủ nếu tính theo m²). Với phí dịch vụ tính theo ngày, bảng kê lưu thêm ngày hộ chuyển đến đã dùng lúc phát hành để hiển thị tỷ lệ ngày trên bảng kê và giấy báo; sửa hồ sơ căn hộ không đổi kỳ đã phát hành. Với kỳ phát hành trước khi hệ thống lưu mã căn và tên hộ, chứng từ in lại dùng hồ sơ hiện tại vì dữ liệu tại lúc phát hành không còn sẵn.
+Cách tính, số lượng, đơn giá, số tiền, mã căn và tên hộ của từng khoản giữ nguyên sau khi phát hành. `quantity_snapshot` lưu số lượng đã dùng để tính khoản đó (diện tích đầy đủ nếu tính theo m²). Với phí dịch vụ và phí quản lý tính theo ngày, bảng kê lưu thêm ngày hộ chuyển đến đã dùng lúc phát hành để hiển thị tỷ lệ ngày trên bảng kê và giấy báo; sửa hồ sơ căn hộ không đổi kỳ đã phát hành. Với kỳ phát hành trước khi hệ thống lưu mã căn và tên hộ, chứng từ in lại dùng hồ sơ hiện tại vì dữ liệu tại lúc phát hành không còn sẵn.
 
 ## Thu tiền, công nợ và nộp dư
 

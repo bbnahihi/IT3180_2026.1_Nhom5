@@ -61,7 +61,7 @@ Khởi động đúng database của project và chạy test hồi quy trên d�
 
 ```powershell
 docker compose up -d mysql
-$env:BLUEMOON_IT_DB_URL = 'jdbc:mysql://localhost:3307/bluemoon?connectionTimeZone=Asia/Ho_Chi_Minh'
+$env:BLUEMOON_IT_DB_URL = 'jdbc:mysql://localhost:3307/bluemoon'
 $env:BLUEMOON_IT_DB_USER = 'bluemoon_app'
 $env:BLUEMOON_IT_DB_PASSWORD = 'bluemoon_dev'
 $env:BLUEMOON_IT_EXISTING_DB = 'true'

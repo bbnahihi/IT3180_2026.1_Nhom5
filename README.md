@@ -7,7 +7,7 @@ BlueMoon là ứng dụng quản lý chung cư cho ban quản trị, kế toán 
 ## Chức năng
 
 - Tra cứu căn hộ theo tầng, quản lý nhân khẩu, biến động cư trú, phương tiện và thẻ ra vào.
-- Thiết lập đơn giá, nhập hóa đơn tiện ích, phát hành kỳ thu và chốt sổ. Chính sách lãi chậm nộp mặc định tắt.
+- Thiết lập đơn giá, nhập hóa đơn tiện ích, xem trước và phát hành kỳ thu, bổ sung căn mới rồi chốt sổ. Phí quản lý và dịch vụ theo m² tính theo số ngày thực ở trong tháng chuyển đến. Chính sách lãi chậm nộp mặc định tắt.
 - In thông báo theo căn hoặc cả kỳ, tạo VietQR cho từng khoản, đối soát sao kê, theo dõi công nợ và số dư nộp trước.
 - Quản lý đợt đóng góp, nhà thầu và lịch sử sửa khoản chi. Xuất CSV, biên lai PDF và báo cáo thu chi theo tháng hoặc năm.
 - Gửi cảnh báo, tiếp nhận phản ánh, đánh giá bảo trì, duyệt khách qua đêm và tổ chức bỏ phiếu theo căn.
@@ -106,10 +106,10 @@ Quản trị viên và kế toán mở trang báo cáo BlueMoon trên trình duy
 
 ## Cấu hình kết nối
 
-Ứng dụng đọc cấu hình từ biến môi trường và mặc định trỏ tới MySQL trong Docker tại `localhost:3307`.
+Ứng dụng đọc cấu hình từ biến môi trường và mặc định trỏ tới MySQL trong Docker tại `localhost:3307`. BlueMoon đặt múi giờ cho từng kết nối MySQL theo giờ Việt Nam (UTC+7).
 
 ```powershell
-$env:BLUEMOON_DB_URL = 'jdbc:mysql://localhost:3307/bluemoon?connectionTimeZone=Asia/Ho_Chi_Minh'
+$env:BLUEMOON_DB_URL = 'jdbc:mysql://localhost:3307/bluemoon'
 $env:BLUEMOON_DB_USER = 'bluemoon_app'
 $env:BLUEMOON_DB_PASSWORD = 'mat-khau-cua-ban'
 ```

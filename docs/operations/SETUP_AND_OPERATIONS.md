@@ -59,7 +59,7 @@ Volume mới sẽ được khởi tạo lại từ schema và dữ liệu demo. 
 Đặt thông tin kết nối trong đúng cửa sổ PowerShell chạy ứng dụng:
 
 ```powershell
-$env:BLUEMOON_DB_URL = 'jdbc:mysql://localhost:3307/bluemoon?connectionTimeZone=Asia/Ho_Chi_Minh'
+$env:BLUEMOON_DB_URL = 'jdbc:mysql://localhost:3307/bluemoon'
 $env:BLUEMOON_DB_USER = 'bluemoon_app'
 $env:BLUEMOON_DB_PASSWORD = 'mat-khau-cua-ban'
 .\mvnw.cmd javafx:run
