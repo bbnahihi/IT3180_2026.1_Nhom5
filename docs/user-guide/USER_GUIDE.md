@@ -48,8 +48,12 @@ Trong **Công nợ & thu tiền → Đóng góp**, bấm **Tạo đợt đóng g
 
 1. Kiểm tra danh mục và đơn giá ở **Thu phí → Khoản thu**.
 2. Mở **Thu phí → Hóa đơn dịch vụ** để nhập, sửa hoặc xóa hóa đơn của tháng trước khi phát hành.
-3. Mở **Thu phí → Kỳ thu**, chọn tháng, ngày phát hành và hạn nộp, rồi phát hành. Mỗi tháng chỉ có một kỳ.
-4. Trong cột **Thao tác** của kỳ vừa tạo, chọn **Bảng kê** để kiểm tra khoản thu và số tiền trước khi in hoặc gửi thông báo.
+3. Mở **Thu phí → Kỳ thu → Phát hành kỳ thu**, chọn tháng, ngày phát hành và hạn nộp. Bấm **Xem trước** để kiểm tra số căn, số khoản và tổng phải thu trước bù trừ. Xác nhận phát hành để tạo bảng kê. Mỗi tháng chỉ có một kỳ.
+4. Chọn **Bảng kê** để kiểm tra từng khoản trước khi in hoặc gửi thông báo.
+
+Nếu có hộ mới sau khi phát hành, Ban quản trị cập nhật **Ngày hộ thực tế chuyển đến**. Kế toán mở menu **…** của kỳ trên desktop hoặc mở sổ kỳ trên web, chọn **Phát hành bổ sung**, kiểm tra danh sách căn và tổng tiền rồi xác nhận. Chỉ căn đang hoạt động, chuyển đến trong tháng và chưa có khoản thu trong kỳ mới xuất hiện. Phí dịch vụ và phí quản lý theo m² tính từ ngày chuyển đến đến hết tháng. Các khoản khác giữ nguyên cách tính và kỳ giữ nguyên hạn nộp.
+
+Nếu phát hành nhầm, chọn **Xóa kỳ thu** và xác nhận. Chỉ xóa được kỳ đang mở, chưa có thanh toán, bù trừ, báo chuyển khoản, thông báo, quyết định lãi hoặc lịch sử chốt sổ. Sau khi xóa, kế toán có thể sửa dữ liệu và phát hành lại.
 
 ### Chốt sổ và mở lại
 
@@ -80,10 +84,13 @@ BlueMoon giữ phiếu gốc và lưu ngày, lý do, tài khoản ghi sổ cùng
 
    ```csv
    reference,date,amount,payer,description
-   DEMO-TRANSFER-01,2026-11-30,125000,Nguyễn Văn A,"BM123, phí điện"
+   DEMO-TRANSFER-01,2026-11-30,125000,Lê Hoài An,"BM123, phí điện"
    ```
 
-2. Kiểm tra kết quả. Mã khoản thu `BM` duy nhất và số tiền phù hợp có thể được ghi tự động. Nếu đã có phiếu chuyển khoản khớp mã giao dịch, khoản thu, ngày và số tiền, BlueMoon dùng lại phiếu đó. Nhập lại cùng dữ liệu giữ nguyên số phiếu thu.
+2. Kiểm tra kết quả. BlueMoon dùng lại phiếu đã xác nhận khi trùng mã giao dịch, ngày và số tiền, kể cả khi nội dung thiếu mã `BM`. Nếu có mã `BM`, mã phải đúng với khoản đã thu. Nhập lại cùng dữ liệu giữ nguyên số phiếu thu.
+   - Nếu đã thu tiền nhưng mã sao kê khác mã cư dân báo, BlueMoon gợi ý phiếu thu khi mã `BM`, ngày và số tiền khớp duy nhất. Kiểm tra số phiếu và hai mã, rồi chọn **Ghép với phiếu đã thu**. Thao tác này giữ nguyên công nợ và số phiếu thu.
+   - Với báo chuyển khoản đang chờ, BlueMoon ưu tiên mã giao dịch, sau đó đối chiếu theo mã `BM` và số tiền. Giao dịch phải khớp ngày, số tiền và chỉ có một kết quả phù hợp. Khi thấy **Sao kê xác nhận báo chuyển khoản này**, kiểm tra thông tin và xác nhận một lần để ghép cả hai vào cùng phiếu thu.
+   - Nếu có nhiều báo cáo trùng nhau hoặc dữ liệu mâu thuẫn, kế toán cần kiểm tra lại trước khi duyệt. Giao dịch có một mã `BM` hợp lệ, số tiền trong giới hạn dư nợ và không liên quan đến báo chuyển khoản có thể được ghi tự động.
 3. Với giao dịch chờ xử lý, chọn dòng và bấm **Ghép khoản thu**. Tìm theo căn hộ, kỳ, tên khoản thu hoặc mã `BM`. Kiểm tra dư nợ và số dư nộp trước sẽ phát sinh (nếu có) trước khi xác nhận.
 4. Với đóng góp chuyển khoản, ghi đúng mã giao dịch ngân hàng, ngày và số tiền. Sao kê nhập sau sẽ tự ghép khi khớp; nếu đã nhập sao kê trước thì chọn dòng đang chờ và bấm **Ghép đóng góp** sau khi ghi nhận đóng góp. Không tạo thêm phiếu thu cho khoản này.
 5. Bỏ chọn **Chỉ hiện giao dịch chờ xử lý** để xem các dòng đã ghép cùng mã phiếu thu hoặc đóng góp.
@@ -94,7 +101,7 @@ Mở **Sổ chi phí** để ghi ngày chi, loại chi phí, nội dung và số
 
 ### Thông báo thu phí và nhắc nợ
 
-Kế toán mở **Thu phí → Thông báo thu phí**. Ban quản trị mở **Thu phí → Thông báo & cảnh báo**. Thông báo kỳ thu mới lưu từng khoản, cách tính, số tiền và hạn nộp tại thời điểm gửi; lịch sử cũ không tự bổ sung chi tiết còn thiếu. Mô phỏng email không gửi thư ra ngoài.
+Kế toán mở **Thu phí → Thông báo thu phí**. Ban quản trị mở **Thu phí → Thông báo & cảnh báo**. Thông báo kỳ thu ghi số còn phải nộp tại thời điểm gửi sau khi trừ tiền đã thanh toán và số dư kỳ trước đã cấn trừ. Ví dụ, căn có tổng phí 1.424.000 đồng và đã cấn 20.000 đồng nhận thông báo 1.404.000 đồng. Hộ đã thanh toán đủ không nằm trong danh sách gửi. Lịch sử giữ nguyên nội dung đã gửi. Mô phỏng email không gửi thư ra ngoài.
 
 Chỉ Ban quản trị có thể vào **Cảnh báo khẩn cấp** để gửi đến tất cả tài khoản cư dân đang hoạt động. Cư dân đang mở app sẽ thấy cảnh báo và có thể xác nhận đã đọc. Đây là cảnh báo trong ứng dụng, không phải SMS hay thông báo đẩy khi tắt app.
 
