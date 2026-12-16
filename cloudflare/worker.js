@@ -9,7 +9,7 @@ export class BlueMoon extends Container {
     BLUEMOON_WEB_DEMO_OTP: 'true',
     BLUEMOON_WEB_BIND: '0.0.0.0',
     BLUEMOON_WEB_ORIGIN: this.env.BLUEMOON_WEB_ORIGIN,
-    BLUEMOON_DB_URL: this.env.BLUEMOON_DB_URL + '&connectionTimeZone=Asia/Ho_Chi_Minh&connectTimeout=5000&socketTimeout=30000',
+    BLUEMOON_DB_URL: this.env.BLUEMOON_DB_URL + '&connectTimeout=5000&socketTimeout=30000',
     BLUEMOON_DB_USER: this.env.BLUEMOON_DB_USER,
     BLUEMOON_DB_PASSWORD: this.env.BLUEMOON_DB_PASSWORD
   };

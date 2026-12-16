@@ -28,7 +28,7 @@ services:
       BLUEMOON_WEB_DEMO_OTP: 'true'
       BLUEMOON_WEB_BIND: 0.0.0.0
       BLUEMOON_WEB_ORIGIN: ${WEB_ORIGIN:?Set the HTTPS origin}
-      BLUEMOON_DB_URL: jdbc:mysql://db:3306/bluemoon?connectionTimeZone=Asia/Ho_Chi_Minh&connectTimeout=5000&socketTimeout=30000
+      BLUEMOON_DB_URL: jdbc:mysql://db:3306/bluemoon?connectTimeout=5000&socketTimeout=30000
       BLUEMOON_DB_USER: webapp
       BLUEMOON_DB_PASSWORD: ${WEB_DB_PASSWORD:?Generate the web environment first}
     read_only: true
