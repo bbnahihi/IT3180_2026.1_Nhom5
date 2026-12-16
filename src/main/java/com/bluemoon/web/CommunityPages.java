@@ -51,8 +51,8 @@ final class CommunityPages {
     }
 
     private String page(WebApp.View v) throws SQLException {
-        return "<p><a href=\"" + HOME + "\">Bỏ phiếu</a> · <a href=\"" + GUESTS
-                + "\">Khách qua đêm</a> · <a href=\"" + RATINGS + "\">Đánh giá bảo trì</a></p>" + switch (v.get("tab")) {
+        return "<p><a href=\"" + HOME + "\">Bỏ phiếu</a>, <a href=\"" + GUESTS
+                + "\">Khách qua đêm</a>, <a href=\"" + RATINGS + "\">Đánh giá bảo trì</a></p>" + switch (v.get("tab")) {
             case "ratings" -> ratings(v);
             case "guests" -> guests(v);
             default -> polls(v);
@@ -95,10 +95,10 @@ final class CommunityPages {
     private String polls(WebApp.View v) throws SQLException {
         boolean admin = v.user().role() == ADMIN;
         String create = !admin ? "" : details("Tạo cuộc bỏ phiếu", v.form(HOME + "/poll", "Mở bỏ phiếu",
-                input("question", "Câu hỏi", "text", "", true) + area("options", "2–8 phương án, mỗi dòng một phương án", "", true)));
+                input("question", "Câu hỏi", "text", "", true) + area("options", "Từ 2 đến 8 phương án, mỗi dòng một phương án", "", true)));
         var rows = new ArrayList<List<String>>();
         for (var p : service.polls(v.user())) {
-            String results = p.options().stream().map(o -> text(o.label()) + " — " + o.votes() + " phiếu")
+            String results = p.options().stream().map(o -> text(o.label()) + ": " + o.votes() + " phiếu")
                     .collect(Collectors.joining("<br>"));
             String action = text(p.statusLabel());
             if (!p.closed() && admin) {

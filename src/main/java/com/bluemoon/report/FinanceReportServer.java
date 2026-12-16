@@ -1,5 +1,6 @@
 package com.bluemoon.report;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.config.Database;
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.dao.ExpenseRepository;
@@ -152,7 +153,7 @@ public final class FinanceReportServer implements AutoCloseable {
                 error(exchange, 404, "Không tìm thấy trang.");
                 return;
             }
-            html(exchange, 200, FinanceReportPage.statement(LocalDate.now().getYear(), signer != null, ""));
+            html(exchange, 200, FinanceReportPage.statement(LocalDate.now(VIETNAM).getYear(), signer != null, ""));
             return;
         }
         var months = reports.months(user);
@@ -185,7 +186,7 @@ public final class FinanceReportServer implements AutoCloseable {
             error(exchange, 503, "Dịch vụ ký số sao kê chưa được cấu hình.");
             return;
         }
-        int year = LocalDate.now().getYear();
+        int year = LocalDate.now(VIETNAM).getYear();
         if (query == null || !query.matches("year=[0-9]{4}")) {
             html(exchange, 400, FinanceReportPage.statement(year, true, "Năm sao kê không hợp lệ."));
             return;
@@ -195,7 +196,7 @@ public final class FinanceReportServer implements AutoCloseable {
         try {
             entries = collections.annualStatement(user, year);
         } catch (IllegalArgumentException exception) {
-            html(exchange, 400, FinanceReportPage.statement(LocalDate.now().getYear(), true, exception.getMessage()));
+            html(exchange, 400, FinanceReportPage.statement(LocalDate.now(VIETNAM).getYear(), true, exception.getMessage()));
             return;
         }
         if (entries.isEmpty()) {

@@ -1,5 +1,6 @@
 package com.bluemoon.ui;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.model.Domain.Apartment;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.UtilityBill;
@@ -180,7 +181,7 @@ final class UtilityView extends VBox {
         type.getStyleClass().add("bm-input");
         ComboBox<Integer> month = new ComboBox<>();
         month.getItems().setAll(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12);
-        month.setValue(current == null ? LocalDate.now().getMonthValue() : current.month());
+        month.setValue(current == null ? LocalDate.now(VIETNAM).getMonthValue() : current.month());
         month.setConverter(new javafx.util.StringConverter<>() {
             @Override public String toString(Integer value) { return value == null ? "" : "%02d".formatted(value); }
             @Override public Integer fromString(String value) { return null; }
@@ -188,7 +189,7 @@ final class UtilityView extends VBox {
         month.getStyleClass().add("bm-input");
         Spinner<Integer> year = new Spinner<>();
         year.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(2000, 2200,
-                current == null ? LocalDate.now().getYear() : current.year()));
+                current == null ? LocalDate.now(VIETNAM).getYear() : current.year()));
         year.setEditable(false);
         year.getStyleClass().add("bm-input");
         HBox period = new HBox(8, Ui.label("Tháng", "bm-field-label"), month,

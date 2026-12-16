@@ -1,5 +1,6 @@
 package com.bluemoon.ui;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.model.BankTransaction;
 import com.bluemoon.model.BankVariance;
 import com.bluemoon.model.Domain.AppUser;
@@ -94,7 +95,7 @@ final class BankReconciliationView extends VBox {
     private VBox variancePanel() {
         var month = new ComboBox<YearMonth>();
         month.getStyleClass().add("bm-input");
-        YearMonth currentMonth = YearMonth.now();
+        YearMonth currentMonth = YearMonth.now(VIETNAM);
         for (YearMonth option = currentMonth; option.getYear() >= 1970; option = option.minusMonths(1)) {
             month.getItems().add(option);
         }

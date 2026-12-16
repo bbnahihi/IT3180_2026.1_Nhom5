@@ -15,6 +15,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -136,8 +137,10 @@ public final class BankTransactionRepository {
                     Long reportedCharge = result.getObject("reported_charge", Long.class);
                     boolean linkedReport = reportedCharge != null && reportedCharge.equals(chargeFromDescription(result.getString("description")))
                             && receipt != null && result.getString("reported_reference").equalsIgnoreCase(receipt.reference());
-                    if (receipt != null && item.date().equals(receipt.date())
-                            && item.amount().compareTo(receipt.amount()) == 0 && receipt.reference() != null
+                    // Bank credit can land up to three days after the reported transfer date.
+                    boolean receiptDay = receipt != null && (item.date().equals(receipt.date())
+                            || (linkedReport && Math.abs(ChronoUnit.DAYS.between(receipt.date(), item.date())) <= 3));
+                    if (receiptDay && item.amount().compareTo(receipt.amount()) == 0 && receipt.reference() != null
                             && (linkedReport || item.reference().strip().equalsIgnoreCase(receipt.reference().strip()))) {
                         unmatched.remove(link);
                     } else {
@@ -409,8 +412,8 @@ public final class BankTransactionRepository {
         try (var query = connection.prepareStatement("""
                 SELECT 1 FROM transfer_submissions s
                 WHERE UPPER(s.active_reference) = UPPER(?) OR (s.charge_id = ? AND s.amount = ?
-                    AND (s.status = 'PENDING' OR (s.status = 'CONFIRMED' AND s.transferred_on = ? AND NOT EXISTS
-                        (SELECT 1 FROM bank_transactions b WHERE b.payment_id = s.payment_id))))
+                    AND (s.status = 'PENDING' OR (s.status = 'CONFIRMED' AND ABS(DATEDIFF(s.transferred_on, ?)) <= 3
+                        AND NOT EXISTS (SELECT 1 FROM bank_transactions b WHERE b.payment_id = s.payment_id))))
                 LIMIT 1
                 """)) {
             query.setString(1, input.reference());
@@ -442,11 +445,13 @@ public final class BankTransactionRepository {
         try (var query = connection.createStatement(); var rows = query.executeQuery("""
                 SELECT b.id, b.reference, b.description, s.id AS submission, s.reference AS reported, s.charge_id,
                        s.payment_id, UPPER(s.active_reference) = b.reference_key AS same_code,
-                       s.amount = b.amount AND s.transferred_on = b.booked_on
+                       s.amount = b.amount
                          AND p.id IS NULL AND c.id IS NULL AND rc.id IS NULL
-                         AND ((s.status = 'PENDING' AND rp.id IS NULL) OR
+                         AND ((s.status = 'PENDING' AND s.transferred_on = b.booked_on AND rp.id IS NULL) OR
                               (s.status = 'CONFIRMED' AND rp.id = s.payment_id AND rp.method = 'BANK_TRANSFER'
-                               AND rp.charge_id = s.charge_id AND rp.amount = b.amount AND DATE(rp.paid_at) = b.booked_on
+                               AND rp.charge_id = s.charge_id AND rp.amount = b.amount
+                               AND ABS(DATEDIFF(s.transferred_on, b.booked_on)) <= 3
+                               AND ABS(DATEDIFF(DATE(rp.paid_at), b.booked_on)) <= 3
                                AND NOT EXISTS (SELECT 1 FROM payment_corrections pc WHERE pc.payment_id = rp.id AND pc.kind = 'VOID')))
                          AS compatible
                 FROM transfer_submissions s JOIN bank_transactions b
@@ -459,7 +464,7 @@ public final class BankTransactionRepository {
                 LEFT JOIN payments rp ON rp.reference_key = UPPER(s.reference)
                 LEFT JOIN contributions rc ON rc.reference_key = UPPER(s.reference)
                 WHERE b.payment_id IS NULL AND b.contribution_id IS NULL
-                  AND (s.status = 'PENDING' OR (s.status = 'CONFIRMED' AND s.transferred_on = b.booked_on
+                  AND (s.status = 'PENDING' OR (s.status = 'CONFIRMED' AND ABS(DATEDIFF(s.transferred_on, b.booked_on)) <= 3
                        AND NOT EXISTS (SELECT 1 FROM bank_transactions linked WHERE linked.payment_id = s.payment_id)))
                 """)) {
             while (rows.next()) {

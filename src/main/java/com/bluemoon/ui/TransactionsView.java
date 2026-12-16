@@ -4,6 +4,8 @@ import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.PaymentRecord;
 import com.bluemoon.model.Domain.Role;
+
+import static com.bluemoon.model.Domain.VIETNAM;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -73,7 +75,7 @@ final class TransactionsView extends VBox {
 
     private void exportAnnualStatement() {
         var owner = getScene().getWindow();
-        int currentYear = java.time.Year.now().getValue();
+        int currentYear = java.time.Year.now(VIETNAM).getValue();
         var year = Ui.textField("YYYY");
         year.setText(Integer.toString(currentYear));
         year.setTextFormatter(new TextFormatter<String>(change ->

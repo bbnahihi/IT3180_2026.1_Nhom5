@@ -1,5 +1,6 @@
 package com.bluemoon.service;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.dao.ExpenseRepository;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Role;
@@ -58,7 +59,7 @@ public final class ExpenseService {
     private record ExpenseInput(LocalDate date, String category, String description, BigDecimal amount) {}
 
     private static ExpenseInput validated(LocalDate date, String category, String description, BigDecimal amount) {
-        if (date == null || date.getYear() < 1000 || date.isAfter(LocalDate.now())) {
+        if (date == null || date.getYear() < 1000 || date.isAfter(LocalDate.now(VIETNAM))) {
             throw new IllegalArgumentException("Ngày chi phải từ năm 1000 và không được lớn hơn ngày hiện tại.");
         }
         String trimmedCategory = category == null ? "" : category.strip();

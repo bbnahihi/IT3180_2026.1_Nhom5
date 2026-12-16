@@ -1,5 +1,6 @@
 package com.bluemoon.ui;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.model.Domain.Apartment;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.BillingPeriod;
@@ -304,7 +305,7 @@ final class DashboardView extends VBox {
         }
 
         var bill = residentBill(data);
-        var payments = paymentFeed("Nộp tiền gần đây", "Lịch sử nộp tiền", data.payments(), true, false, LocalDate.now());
+        var payments = paymentFeed("Nộp tiền gần đây", "Lịch sử nộp tiền", data.payments(), true, false, LocalDate.now(VIETNAM));
         var details = billDetails(data);
         var requests = card("dashboard-panel", panelTitle("Yêu cầu của tôi", "Xem tất cả", navigation.openRequests()));
         if (data.requests().isEmpty()) {
@@ -485,7 +486,7 @@ final class DashboardView extends VBox {
     }
 
     private static String greeting(String displayName) {
-        int hour = LocalTime.now().getHour();
+        int hour = LocalTime.now(VIETNAM).getHour();
         String greeting = hour < 11 ? "Chào buổi sáng" : hour < 13 ? "Chào buổi trưa"
                 : hour < 18 ? "Chào buổi chiều" : "Chào buổi tối";
         String name = displayName == null ? "" : displayName.strip();

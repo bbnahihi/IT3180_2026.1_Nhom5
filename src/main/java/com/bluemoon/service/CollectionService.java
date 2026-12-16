@@ -1,5 +1,6 @@
 package com.bluemoon.service;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.model.AnnualFeeEntry;
 import com.bluemoon.model.Domain.AppUser;
@@ -112,7 +113,7 @@ public final class CollectionService {
         if (payer.isEmpty() || payer.length() > 50) {
             throw new IllegalArgumentException("Tên người nộp phải có từ 1 đến 50 ký tự.");
         }
-        if (paidOn == null || paidOn.isAfter(LocalDate.now())) {
+        if (paidOn == null || paidOn.isAfter(LocalDate.now(VIETNAM))) {
             throw new IllegalArgumentException("Ngày thu không được ở tương lai.");
         }
         if (method == null) throw new IllegalArgumentException("Cần chọn hình thức thanh toán.");
@@ -139,7 +140,7 @@ public final class CollectionService {
         }
         String key = request.idempotencyKey() == null ? "" : request.idempotencyKey().strip();
         if (key.isEmpty() || key.length() > 120) throw new IllegalArgumentException("Mã yêu cầu không hợp lệ.");
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(VIETNAM);
         switch (request.kind()) {
             case REFUND -> {
                 BillingRules.validatePaymentAmount(request.amount());
@@ -169,7 +170,7 @@ public final class CollectionService {
 
     public List<AnnualFeeEntry> annualStatement(AppUser user, int year) throws SQLException {
         AccessRules.requireRole(user, Role.RESIDENT);
-        if (year < 1000 || year > LocalDate.now().getYear()) {
+        if (year < 1000 || year > LocalDate.now(VIETNAM).getYear()) {
             throw new IllegalArgumentException("Chọn năm sao kê hợp lệ.");
         }
         LocalDate start = LocalDate.of(year, 1, 1);

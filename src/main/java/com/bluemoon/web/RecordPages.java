@@ -217,10 +217,10 @@ final class RecordPages {
         String filters = select("status", "Trạng thái cư trú", status, RESIDENCE_STATUSES, false)
                 + (admin ? check("includeDeparted", "Hiện nhân khẩu đã chuyển đi", includeDeparted) : "");
         long pages = Math.max(1, Math.ceilDiv(result.total(), RESIDENT_PAGE_SIZE));
-        String links = "<p>Trang " + page + "/" + pages + " · " + result.residentCount() + " nhân khẩu"
-                + (page > 1 ? " · " + recordLink(query, "page", page - 1, "Trang trước") : "")
-                + (page < pages ? " · " + recordLink(query, "page", page + 1L, "Trang sau") : "")
-                + (admin && result.residentCount() > 0 ? " · <a href=\"" + text(query + "&format=xlsx")
+        String links = "<p>Trang " + page + "/" + pages + ", " + result.residentCount() + " nhân khẩu"
+                + (page > 1 ? ". " + recordLink(query, "page", page - 1, "Trang trước") : "")
+                + (page < pages ? ". " + recordLink(query, "page", page + 1L, "Trang sau") : "")
+                + (admin && result.residentCount() > 0 ? ". <a href=\"" + text(query + "&format=xlsx")
                         + "\">Tải danh sách nhân khẩu theo bộ lọc (XLSX)</a>" : "") + "</p>";
         return editor + section("Danh sách nhân khẩu", search(v, RESIDENTS, "Mã căn hộ, tầng, vị trí, họ tên hoặc CCCD / CMND", filters)
                 + links + table("Danh sách nhân khẩu", List.of("Căn hộ", "Tầng", "Vị trí căn hộ", "Mã hộ", "Họ tên", "Quan hệ", "Cư trú", "Hồ sơ"),
@@ -292,7 +292,7 @@ final class RecordPages {
             if (!people.isEmpty()) {
                 editor = section("Ghi nhận biến động cư trú", v.form(RESIDENCE + "/record", "Ghi nhận",
                         select("residentId", "Nhân khẩu", null, optionMap(people, entry -> entry.resident().id(),
-                                entry -> entry.apartment().code() + " · " + entry.resident().fullName()), true)
+                                entry -> entry.apartment().code() + ", " + entry.resident().fullName()), true)
                                 + select("status", "Trạng thái cư trú", null, RESIDENCE_STATUSES, true)
                                 + input("startDate", "Ngày bắt đầu", "date", LocalDate.now(VIETNAM), true)
                                 + input("endDate", "Ngày kết thúc", "date", null, false)
@@ -381,7 +381,7 @@ final class RecordPages {
 
     private static Map<?, String> activeApartments(List<Apartment> entries) {
         return optionMap(entries.stream().filter(Apartment::active).toList(), Apartment::id,
-                apartment -> apartment.code() + " · " + apartment.householdName());
+                apartment -> apartment.code() + ", " + apartment.householdName());
     }
 
     private static Object floor(Apartment apartment) {
@@ -419,7 +419,7 @@ final class RecordPages {
         for (int i = 0; i < pairs.length; i += 2) {
             Object value = pairs[i + 1];
             html.append("<dt>").append(text(pairs[i])).append("</dt><dd>")
-                    .append(value == null || value.toString().isBlank() ? "—" : text(value)).append("</dd>");
+                    .append(value == null || value.toString().isBlank() ? "Không có" : text(value)).append("</dd>");
         }
         return html.append("</dl>").toString();
     }

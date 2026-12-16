@@ -148,7 +148,8 @@ final class AccountPages {
         String detail;
         if (resident) {
             var charges = collections.charges(user, id, "");
-            long open = charges.stream().filter(c -> c.balance().signum() > 0).count();
+            var openCharges = charges.stream().filter(c -> c.balance().signum() > 0).toList();
+            long open = openCharges.size();
             detail = section("Chi tiết khoản thu", table(List.of("Khoản thu", "Phải thu", "Còn nợ"), charges.stream()
                     .map(c -> List.of(text(c.feeName()), currency.format(c.amount()), currency.format(c.balance()))).toList())
                     + "<a href=\"/billing?periodId=" + id + "\">Bảng kê phải thu</a>");
@@ -156,7 +157,9 @@ final class AccountPages {
                     "<strong class=\"balance\">" + currency.format(totals.balance()) + "</strong><p>Còn phải nộp · " + open
                             + " khoản chưa tất toán</p>" + progress(totals) + "<p>Tổng phí kỳ này <b>" + currency.format(totals.totalDue())
                             + "</b></p><p>Đã thanh toán <b>" + currency.format(totals.paid()) + "</b></p>"
-                            + (open == 0 ? "" : "<a class=\"primary\" href=\"/transfers\">Xem mã QR và báo chuyển khoản</a>")))
+                            + (open == 0 ? "" : "<a class=\"primary\" href=\"/transfers"
+                                    + (open == 1 ? "?chargeId=" + openCharges.getFirst().id() : "")
+                                    + "\">Xem mã QR chuyển khoản</a>")))
                     .append(detail).append("</div>");
         } else {
             var age = accountant ? DebtAge.OUTSTANDING : DebtAge.FOLLOW_UP;
@@ -204,7 +207,7 @@ final class AccountPages {
     }
 
     private static String percent(DebtSummary totals) {
-        if (totals.totalDue().signum() <= 0) return "—";
+        if (totals.totalDue().signum() <= 0) return "0%";
         BigDecimal rate = totals.paid().movePointRight(2).divide(totals.totalDue(), 1, RoundingMode.HALF_UP);
         return rate.toPlainString().replace('.', ',') + "%";
     }
@@ -255,7 +258,7 @@ final class AccountPages {
         var homes = apartments.list(v.user());
         var names = optionMap(homes, Apartment::id, Apartment::code);
         var rows = accounts.list(v.user()).stream().map(account -> List.of(text(account.displayName()),
-                text(account.username()), text(enumLabel(account.role())), text(names.getOrDefault(account.apartmentId(), "—")),
+                text(account.username()), text(enumLabel(account.role())), text(names.getOrDefault(account.apartmentId(), "Chưa gắn căn hộ")),
                 text(account.email()), text(account.phone()), text(status(account)),
                 "<a href=\"/account?id=" + account.id() + "\">Chi tiết</a>")).toList();
         var options = optionMap(homes.stream().filter(Apartment::active).toList(), Apartment::id, Apartment::code);
@@ -350,7 +353,7 @@ final class AccountPages {
 
     private static String roleFields(Role role, Long apartmentId, Map<?, String> options) {
         return select("role", "Vai trò", role, enums(Role.class), true)
-                + select("apartment", "Căn hộ (bắt buộc với cư dân)", apartmentId, options, false);
+                + select("apartment", "Căn hộ (bắt buộc với cư dân)", apartmentId, options, false, "Không gắn căn hộ");
     }
 
     private static void accountLocation(WebApp.View v) { v.go("/account?id=" + v.id("id")); }

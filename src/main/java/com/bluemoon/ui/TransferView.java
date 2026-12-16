@@ -1,5 +1,6 @@
 package com.bluemoon.ui;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.google.zxing.WriterException;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.ChargeSummary;
@@ -94,7 +95,7 @@ final class TransferView extends VBox {
         amount.getStyleClass().add("money");
         amount.setText(charge.balance().toPlainString());
         var reference = Ui.textField("Mã giao dịch trên sao kê hoặc ứng dụng ngân hàng");
-        DatePicker date = Ui.datePicker(LocalDate.now());
+        DatePicker date = Ui.datePicker(LocalDate.now(VIETNAM));
         date.getStyleClass().add("bm-input");
         date.setEditable(false);
         date.setAccessibleText("Ngày chuyển khoản");

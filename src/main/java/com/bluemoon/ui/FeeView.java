@@ -1,5 +1,6 @@
 package com.bluemoon.ui;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.CalculationBasis;
 import com.bluemoon.model.Domain.FeeType;
@@ -125,7 +126,7 @@ final class FeeView extends VBox {
             @Override public Boolean fromString(String value) { return true; }
         });
         required.getStyleClass().add("bm-input");
-        var effective = Ui.datePicker(LocalDate.now());
+        var effective = Ui.datePicker(LocalDate.now(VIETNAM));
         effective.getStyleClass().add("bm-input");
         Label basisLabel = formLabel("Cách tính");
         Label priceLabel = formLabel("Đơn giá");
@@ -195,7 +196,7 @@ final class FeeView extends VBox {
         dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
         var price = Ui.textField("Nhập đơn giá mới");
         price.getStyleClass().add("money");
-        var effective = Ui.datePicker(LocalDate.now());
+        var effective = Ui.datePicker(LocalDate.now(VIETNAM));
         effective.getStyleClass().add("bm-input");
         GridPane form = form();
         addRow(form, 0, "Đơn giá mới", price);

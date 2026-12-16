@@ -53,7 +53,7 @@ final class WebShell {
                     case "/dashboard" -> resident ? "Tổng quan" : "Bảng điều khiển";
                     case "/payments" -> resident ? "Lịch sử nộp tiền" : "Lịch sử thu";
                     case "/billing" -> resident ? "Bảng kê phải thu" : "Kỳ thu & bảng kê";
-                    case "/requests" -> resident ? "Yêu cầu của tôi" : "Yêu cầu – phản ánh";
+                    case "/requests" -> resident ? "Yêu cầu của tôi" : "Yêu cầu và phản ánh";
                     case "/contributions" -> "Đóng góp";
                     case "/household" -> "Tài khoản hộ";
                     default -> links.get(url);

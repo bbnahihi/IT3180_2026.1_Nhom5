@@ -1,5 +1,6 @@
 package com.bluemoon.ui;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.BillingPeriod;
 import com.bluemoon.model.Domain.CalculationBasis;
@@ -464,7 +465,7 @@ final class ChargesView extends VBox {
         var amount = Ui.textField(charge.balance().toPlainString());
         amount.setText(charge.balance().toPlainString());
         var payer = Ui.textField(charge.householdName());
-        var paidOn = Ui.datePicker(java.time.LocalDate.now());
+        var paidOn = Ui.datePicker(java.time.LocalDate.now(VIETNAM));
         paidOn.getStyleClass().add("bm-input");
         var method = new ComboBox<PaymentMethod>();
         method.getItems().setAll(PaymentMethod.values());

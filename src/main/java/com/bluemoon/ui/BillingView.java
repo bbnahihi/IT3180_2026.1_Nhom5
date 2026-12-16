@@ -1,5 +1,6 @@
 package com.bluemoon.ui;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.BillingPeriod;
 import com.bluemoon.model.Domain.BillingPreview;
@@ -234,7 +235,7 @@ final class BillingView extends VBox {
         ButtonType publish = new ButtonType("Xem trước", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(publish, ButtonType.CANCEL);
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(VIETNAM);
         var month = new Spinner<Integer>(1, 12, today.getMonthValue());
         var year = new Spinner<Integer>(2000, 2200, today.getYear());
         month.setEditable(true);

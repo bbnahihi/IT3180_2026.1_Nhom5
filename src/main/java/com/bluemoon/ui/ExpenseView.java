@@ -1,5 +1,6 @@
 package com.bluemoon.ui;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Expense;
 import com.bluemoon.service.ExpenseService;
@@ -135,7 +136,7 @@ final class ExpenseView extends VBox {
         ButtonType save = new ButtonType("Lưu khoản chi", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
 
-        DatePicker spentOn = Ui.datePicker(LocalDate.now());
+        DatePicker spentOn = Ui.datePicker(LocalDate.now(VIETNAM));
         spentOn.getStyleClass().add("bm-input");
         TextField category = Ui.textField("Nhập nhóm chi phí");
         TextArea description = new TextArea();

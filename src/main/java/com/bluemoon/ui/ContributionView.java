@@ -1,5 +1,6 @@
 package com.bluemoon.ui;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Apartment;
 import com.bluemoon.model.Domain.Contribution;
@@ -210,7 +211,7 @@ final class ContributionView extends VBox {
         dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
         var code = Ui.textField("Nhập mã đợt đóng góp");
         var name = Ui.textField("Tên quỹ hoặc đợt đóng góp");
-        var start = datePicker(LocalDate.now());
+        var start = datePicker(LocalDate.now(VIETNAM));
         var end = datePicker(null);
         GridPane form = form();
         addRow(form, 0, "Mã đợt", code);
@@ -282,7 +283,7 @@ final class ContributionView extends VBox {
         style(apartment);
         var amount = Ui.textField("Số tiền VND");
         amount.getStyleClass().add("money");
-        var receivedOn = datePicker(LocalDate.now());
+        var receivedOn = datePicker(LocalDate.now(VIETNAM));
         ComboBox<PaymentMethod> method = new ComboBox<>();
         method.getItems().setAll(PaymentMethod.values());
         method.setValue(PaymentMethod.CASH);

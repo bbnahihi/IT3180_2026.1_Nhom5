@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 
 import static com.bluemoon.model.Domain.Role.*;
+import static com.bluemoon.model.Domain.VIETNAM;
 import static com.bluemoon.web.WebHtml.*;
 
 public final class FacilitiesPages {
@@ -55,7 +56,7 @@ public final class FacilitiesPages {
             var card = data.cards().stream().filter(c -> c.id() == selected).findFirst()
                     .orElseThrow(IllegalArgumentException::new);
             var options = Arrays.stream(Status.values()).filter(s -> s != card.status()).toList();
-            form = section(card.apartment() + " · " + card.code() + " · " + card.status().label(),
+            form = section(card.apartment() + ", " + card.code() + ", " + card.status().label(),
                     v.form("/cards/status", "Lưu trạng thái", hidden("card", selected) + hidden("original", card.status())
                     + select("status", "Trạng thái mới", null, optionMap(options, Status::name, Status::label), true))
                     + "<a href=\"/cards\">Hủy</a>");
@@ -79,7 +80,7 @@ public final class FacilitiesPages {
     }
 
     private String monthly(WebApp.View v) throws Exception {
-        var month = v.get("month").isBlank() ? YearMonth.now() : month(v);
+        var month = v.get("month").isBlank() ? YearMonth.now(VIETNAM) : month(v);
         var report = service.monthly(v.user(), month);
         boolean edit = v.user().role() == ACCOUNTANT;
         String path = "/facilities?month=" + month;
@@ -92,7 +93,7 @@ public final class FacilitiesPages {
                     .orElseThrow(IllegalArgumentException::new);
             var options = optionMap(report.contractors(), Contractor::id, Contractor::toString);
             if (entry.contractorId() != null) options.put("unlink", "Gỡ liên kết");
-            form = section("Khoản chi #" + selected + " · " + entry.description() + " · " + money(entry.amount()),
+            form = section("Khoản chi #" + selected + ": " + entry.description() + ", " + money(entry.amount()),
                     v.form("/facilities/link", "Lưu liên kết", hidden("month", month) + hidden("expense", selected)
                     + hidden("original", entry.contractorId())
                     + select("contractor", "Nhà thầu", entry.contractorId(), options, true))

@@ -1,5 +1,6 @@
 package com.bluemoon.service;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.dao.BankTransactionRepository;
 import com.bluemoon.model.BankTransaction;
@@ -97,7 +98,7 @@ public final class BankReconciliationService {
 
     public BankVariance variance(AppUser user, YearMonth month) throws SQLException {
         AccessRules.requireRole(user, Role.ACCOUNTANT);
-        if (month == null || month.isBefore(YearMonth.of(1970, 1)) || month.isAfter(YearMonth.now())) {
+        if (month == null || month.isBefore(YearMonth.of(1970, 1)) || month.isAfter(YearMonth.now(VIETNAM))) {
             throw new IllegalArgumentException("Hãy chọn tháng hợp lệ để kiểm tra chênh lệch.");
         }
         return repository.variance(month);
@@ -130,7 +131,7 @@ public final class BankReconciliationService {
         }
         String description = text(row.description());
         if (description.length() > 500) throw new IllegalArgumentException("Nội dung chuyển khoản tối đa 500 ký tự.");
-        if (row.date() == null || row.date().isBefore(LocalDate.of(1970, 1, 2)) || row.date().isAfter(LocalDate.now())) {
+        if (row.date() == null || row.date().isBefore(LocalDate.of(1970, 1, 2)) || row.date().isAfter(LocalDate.now(VIETNAM))) {
             throw new IllegalArgumentException("Ngày giao dịch chưa hợp lệ.");
         }
         return new Input(reference, row.date(), row.amount(), payer, description);

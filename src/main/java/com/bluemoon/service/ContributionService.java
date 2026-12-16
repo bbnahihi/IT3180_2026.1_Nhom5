@@ -1,5 +1,6 @@
 package com.bluemoon.service;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Contribution;
@@ -36,7 +37,7 @@ public final class ContributionService {
                 || contribution.amount().stripTrailingZeros().scale() > 0) {
             throw new IllegalArgumentException("Số tiền đóng góp phải là số nguyên VND dương.");
         }
-        if (contribution.receivedOn() == null || contribution.receivedOn().isAfter(LocalDate.now())) {
+        if (contribution.receivedOn() == null || contribution.receivedOn().isAfter(LocalDate.now(VIETNAM))) {
             throw new IllegalArgumentException("Ngày nhận không được lớn hơn ngày hiện tại.");
         }
         if (contribution.method() == null) throw new IllegalArgumentException("Chọn hình thức nhận tiền.");

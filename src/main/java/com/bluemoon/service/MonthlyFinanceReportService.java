@@ -1,5 +1,6 @@
 package com.bluemoon.service;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.dao.ExpenseRepository;
 import com.bluemoon.model.Domain.AppUser;
@@ -34,7 +35,7 @@ public final class MonthlyFinanceReportService {
     }
 
     public List<YearMonth> months(AppUser user) throws SQLException {
-        YearMonth latest = YearMonth.now();
+        YearMonth latest = YearMonth.now(VIETNAM);
         for (BillingPeriod period : periods(user)) {
             YearMonth issued = YearMonth.of(period.year(), period.month());
             if (issued.isAfter(latest)) latest = issued;

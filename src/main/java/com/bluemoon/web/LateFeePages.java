@@ -67,9 +67,9 @@ final class LateFeePages {
         String status = "<p>Đang tắt. Không tự động tính hoặc ghi lãi.</p>";
         if (review.policy() != null) {
             var t = review.policy().terms();
-            status = "<p>SERVICE · " + t.rate().stripTrailingZeros().toPlainString() + "%/năm · Ân hạn " + t.grace()
-                    + " ngày · Áp dụng từ " + t.start() + " · " + text(t.reference())
-                    + (review.policy().automatic() ? " · Tự ghi khi phát hành kỳ hiện tại. Miễn lãi trước khi phát hành." : " · Kế toán duyệt từng khoản.") + "</p>";
+            status = "<p>Phí SERVICE, lãi suất " + t.rate().stripTrailingZeros().toPlainString() + "%/năm, ân hạn " + t.grace()
+                    + " ngày, áp dụng từ " + t.start() + ", văn bản " + text(t.reference())
+                    + (review.policy().automatic() ? ", tự ghi khi phát hành kỳ hiện tại và miễn lãi trước khi phát hành." : ", kế toán duyệt từng khoản.") + "</p>";
             if (v.user().role() == ADMIN) status += v.form(PATH + "/disable", "Tắt chính sách", "");
         }
         if (review.feeId() == null) return status + "<p>Chưa có phí SERVICE bắt buộc theo m² đang hoạt động. Tạm ngừng xử lý.</p>";

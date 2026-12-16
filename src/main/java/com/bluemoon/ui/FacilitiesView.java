@@ -1,5 +1,6 @@
 package com.bluemoon.ui;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.config.Database;
 import com.bluemoon.dao.FacilitiesRepository.*;
 import com.bluemoon.model.Domain.AppUser;
@@ -108,7 +109,7 @@ public final class FacilitiesView extends VBox {
                 e -> e.contractorId() == null ? "Chưa liên kết" : e.contractor()));
         Ui.fitTableColumns(expenses);
         var period = Ui.textField("yyyy-MM");
-        period.setText(YearMonth.now().toString());
+        period.setText(YearMonth.now(VIETNAM).toString());
         period.setAccessibleText("Tháng đối soát (yyyy-MM)");
         period.setPrefColumnCount(7);
         var refresh = Ui.button("Xem tháng", false);

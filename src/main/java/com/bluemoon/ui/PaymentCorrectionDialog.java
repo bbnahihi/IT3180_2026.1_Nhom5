@@ -1,5 +1,6 @@
 package com.bluemoon.ui;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.PaymentRecord;
 import com.bluemoon.model.Domain.Role;
@@ -126,7 +127,7 @@ final class PaymentCorrectionDialog {
             @Override public Kind fromString(String value) { return null; }
         });
         var amount = Ui.textField("Số nguyên VND");
-        var date = Ui.datePicker(LocalDate.now());
+        var date = Ui.datePicker(LocalDate.now(VIETNAM));
         date.setEditable(false);
         date.getStyleClass().add("bm-input");
         var reason = new TextArea();

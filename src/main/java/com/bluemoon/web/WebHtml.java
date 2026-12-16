@@ -37,9 +37,13 @@ final class WebHtml {
     }
 
     static String select(String name, String label, Object selected, Map<?, String> options, boolean required) {
+        return select(name, label, selected, options, required, required ? "Chọn một mục" : "Tất cả");
+    }
+
+    static String select(String name, String label, Object selected, Map<?, String> options, boolean required, String placeholder) {
         var result = new StringBuilder("<label>").append(text(label)).append("<select name=\"")
                 .append(text(name)).append('"').append(required ? " required" : "").append('>');
-        result.append("<option value=\"\">").append(required ? "Chọn một mục" : "—").append("</option>");
+        result.append("<option value=\"\">").append(text(placeholder)).append("</option>");
         options.forEach((key, title) -> result.append("<option value=\"").append(text(key)).append('"')
                 .append(key.equals(selected) ? " selected" : "").append('>').append(text(title)).append("</option>"));
         return result.append("</select></label>").toString();
@@ -114,13 +118,19 @@ final class WebHtml {
 
     static String table(String label, List<String> headers, List<List<String>> rows) {
         if (rows.isEmpty()) return "<p class=\"empty\">Chưa có dữ liệu phù hợp.</p>";
+        boolean stack = headers.size() >= 6;
         var html = new StringBuilder("<div class=\"table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"")
-                .append(text(label)).append("\"><table aria-label=\"").append(text(label)).append("\"><thead><tr>");
+                .append(text(label)).append("\"><table").append(stack ? " class=\"stack\"" : "")
+                .append(" aria-label=\"").append(text(label)).append("\"><thead><tr>");
         for (String header : headers) html.append("<th scope=\"col\">").append(text(header)).append("</th>");
         html.append("</tr></thead><tbody>");
         for (var row : rows) {
             html.append("<tr>");
-            for (String cell : row) html.append("<td>").append(cell).append("</td>");
+            for (int index = 0; index < row.size(); index++) {
+                html.append("<td");
+                if (stack && index < headers.size()) html.append(" data-label=\"").append(text(headers.get(index))).append('"');
+                html.append('>').append(row.get(index)).append("</td>");
+            }
             html.append("</tr>");
         }
         return html.append("</tbody></table></div>").toString();
@@ -131,6 +141,6 @@ final class WebHtml {
     }
 
     static String details(String title, String content) {
-        return "<details><summary>" + text(title) + "</summary>" + content + "</details>";
+        return "<details><summary>" + text(title) + "</summary><div class=\"details-body\">" + content + "</div></details>";
     }
 }

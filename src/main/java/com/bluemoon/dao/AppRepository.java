@@ -1501,6 +1501,9 @@ public final class AppRepository {
     public BillingPreview supplementPeriod(long periodId, long actor, String confirmedPreview) throws SQLException {
         return inPaymentTransaction(database, Connection.TRANSACTION_REPEATABLE_READ, connection -> {
             var period = lockOpenPeriod(connection, periodId, actor);
+            if (period.dueDate().isBefore(LocalDate.now(com.bluemoon.model.Domain.VIETNAM))) {
+                throw new IllegalStateException("Kỳ thu đã quá hạn nộp. Không thể phát hành bổ sung.");
+            }
             var draft = draft(connection, period.issueDate(), period.dueDate(), periodId);
             if (confirmedPreview != null) {
                 requireConfirmed(draft.preview(), confirmedPreview);

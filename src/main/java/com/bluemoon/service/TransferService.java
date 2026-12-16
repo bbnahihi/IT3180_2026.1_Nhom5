@@ -1,5 +1,6 @@
 package com.bluemoon.service;
 
+import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.dao.TransferRepository;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Role;
@@ -35,7 +36,7 @@ public final class TransferService {
             throw new IllegalArgumentException("Mã giao dịch ngân hàng phải có từ 1 đến 120 ký tự.");
         }
         if (transferredOn == null || transferredOn.isBefore(LocalDate.of(1970, 1, 2))
-                || transferredOn.isAfter(LocalDate.now())) {
+                || transferredOn.isAfter(LocalDate.now(VIETNAM))) {
             throw new IllegalArgumentException("Ngày chuyển khoản chưa hợp lệ.");
         }
         repository.submit(user.id(), chargeId, amount, payer, transferredOn, bankReference);
