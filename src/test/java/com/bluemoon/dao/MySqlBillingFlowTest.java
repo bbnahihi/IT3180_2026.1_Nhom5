@@ -444,9 +444,26 @@ class MySqlBillingFlowTest {
             assertEquals(previousDebt.totalDue(), previousDebt.balance());
             assertEquals(new BigDecimal("220000"), previousDebt.creditBalance());
 
+            // The first credit must be spent before the larger one, whose surplus stays with A102.
+            var sources = repository.listCharges(period.id(), "A102").stream().filter(c -> c.balance().signum() > 0).toList();
+            collections.recordPayment(accountant, sources.get(0).id(), sources.get(0).balance().add(BigDecimal.ONE),
+                    "QA", LocalDate.now(), PaymentMethod.CASH, "QA-FIRST", null);
+            var surplus = BigDecimal.valueOf(10_000_000);
+            collections.recordPayment(accountant, sources.get(1).id(), sources.get(1).balance().add(surplus),
+                    "QA", LocalDate.now(), PaymentMethod.CASH, "QA-SECOND", null);
             var followingPeriod = repository.issuePeriod(2098, 2, LocalDate.of(2098, 2, 20),
                     LocalDate.of(2098, 2, 28), adminId);
-            var followingDebt = repository.listHouseholdDebts(followingPeriod.id()).stream()
+            var debts = repository.listHouseholdDebts(followingPeriod.id());
+            var second = debts.stream().filter(d -> d.apartmentCode().equals("A102")).findFirst().orElseThrow();
+            assertEquals(second.totalDue(), second.paid());
+            assertEquals(surplus.add(BigDecimal.ONE).subtract(second.totalDue()), second.creditBalance());
+            assertTrue(debts.stream().filter(d -> !d.apartmentCode().equals("A102") && !d.apartmentCode().equals("A101"))
+                    .allMatch(d -> d.paid().signum() == 0));
+            var firstDue = repository.listCharges(followingPeriod.id(), "A102").stream().filter(c -> c.amount().signum() > 0)
+                    .min(java.util.Comparator.comparingLong(ChargeSummary::id)).orElseThrow();
+            assertTrue(collections.paymentsForCharge(outsideResident, firstDue.id()).stream()
+                    .anyMatch(a -> "QA-FIRST".equals(a.reference()) && a.appliedAmount().equals(BigDecimal.ONE)));
+            var followingDebt = debts.stream()
                     .filter(debt -> debt.apartmentCode().equals("A101")).findFirst().orElseThrow();
             assertEquals(new BigDecimal("220000"), followingDebt.paid());
             assertEquals(followingDebt.totalDue().subtract(new BigDecimal("220000")), followingDebt.balance());

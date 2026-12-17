@@ -1400,7 +1400,7 @@ public final class AppRepository {
         var codes = inputs.stream().map(ChargeInput::apartmentCode).distinct().toList();
         String key = supplementId + "/" + issueDate + "/" + dueDate + "/" + inputs;
         String token = java.util.UUID.nameUUIDFromBytes(key.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
-        return new Draft(inputs, new BillingPreview(inputs.size(), total, codes, token));
+        return new Draft(inputs, homes, new BillingPreview(inputs.size(), total, codes, token));
     }
 
     public BillingPeriod issuePeriod(int year, int month, LocalDate issueDate,
@@ -1434,7 +1434,7 @@ public final class AppRepository {
             var interest = LateFeeRepository.postAtIssue(connection, policy, today, periodId, userId);
             var actual = withInterest(draft.preview(), interest);
             if (preview != null) requireConfirmed(actual, preview);
-            applyCredits(connection, periodId, year, month, null);
+            applyCredits(connection, periodId, year, month, draft.homes());
             return new BillingPeriod(periodId, year, month, issueDate, dueDate, actual.chargeCount(), actual.totalAmount());
         });
     }
@@ -1462,23 +1462,30 @@ public final class AppRepository {
                     INSERT INTO charges(billing_period_id, apartment_id, fee_type_id, calculation_basis_snapshot,
                                         quantity_snapshot, unit_price_snapshot, amount,
                                         apartment_code_snapshot, household_name_snapshot, service_move_in_date_snapshot)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES
                     """;
-        try (var insert = connection.prepareStatement(addCharge)) {
-            for (var input : draft.inputs()) {
-                insert.setLong(1, periodId);
-                insert.setLong(2, input.apartmentId());
-                insert.setLong(3, input.feeId());
-                insert.setString(4, input.basis().name());
-                insert.setBigDecimal(5, input.quantity());
-                insert.setBigDecimal(6, input.unitPrice());
-                insert.setBigDecimal(7, input.amount());
-                insert.setString(8, input.apartmentCode());
-                insert.setString(9, input.householdName());
-                insert.setObject(10, input.prorationDate(), Types.DATE);
-                insert.addBatch();
+        // Connector/J can send executeBatch as one round trip per charge. Bound each multi-row insert.
+        int batchSize = 250;
+        var inputs = draft.inputs();
+        for (int start = 0; start < inputs.size(); start += batchSize) {
+            var batch = inputs.subList(start, Math.min(start + batchSize, inputs.size()));
+            String rows = String.join(",", java.util.Collections.nCopies(batch.size(), "(?,?,?,?,?,?,?,?,?,?)"));
+            try (var insert = connection.prepareStatement(addCharge + rows)) {
+                int i = 1;
+                for (var input : batch) {
+                    insert.setLong(i++, periodId);
+                    insert.setLong(i++, input.apartmentId());
+                    insert.setLong(i++, input.feeId());
+                    insert.setString(i++, input.basis().name());
+                    insert.setBigDecimal(i++, input.quantity());
+                    insert.setBigDecimal(i++, input.unitPrice());
+                    insert.setBigDecimal(i++, input.amount());
+                    insert.setString(i++, input.apartmentCode());
+                    insert.setString(i++, input.householdName());
+                    insert.setObject(i++, input.prorationDate(), Types.DATE);
+                }
+                insert.executeUpdate();
             }
-            insert.executeBatch();
         }
     }
 
@@ -1508,8 +1515,7 @@ public final class AppRepository {
             if (confirmedPreview != null) {
                 requireConfirmed(draft.preview(), confirmedPreview);
                 insertCharges(connection, periodId, draft);
-                var homes = draft.inputs().stream().map(ChargeInput::apartmentId).collect(java.util.stream.Collectors.toSet());
-                applyCredits(connection, periodId, period.year(), period.month(), homes);
+                applyCredits(connection, periodId, period.year(), period.month(), draft.homes());
             }
             return draft.preview();
         });
@@ -1560,50 +1566,74 @@ public final class AppRepository {
 
     private static void applyCredits(Connection connection, long periodId, int year, int month,
                                      java.util.Set<Long> newHomes) throws SQLException {
-        try (PreparedStatement charges = connection.prepareStatement(
-                "SELECT id, apartment_id, amount FROM charges WHERE billing_period_id = ? ORDER BY apartment_id, id FOR UPDATE")) {
-            charges.setLong(1, periodId);
-            try (ResultSet chargeRows = charges.executeQuery()) {
-                while (chargeRows.next()) {
-                    long chargeId = chargeRows.getLong("id");
-                    long apartmentId = chargeRows.getLong("apartment_id");
-                    if (newHomes != null && !newHomes.contains(apartmentId)) continue;
-                    BigDecimal balance = chargeRows.getBigDecimal("amount").subtract(appliedToCharge(connection, chargeId));
-                    try (PreparedStatement credits = connection.prepareStatement(
-                            "SELECT ac.id, ac.remaining_amount FROM apartment_credits ac"
-                                    + " JOIN payments pm ON pm.id = ac.source_payment_id"
-                                    + " JOIN charges source_charge ON source_charge.id = pm.charge_id"
-                                    + " JOIN billing_periods source_period ON source_period.id = source_charge.billing_period_id"
-                                    + " WHERE ac.apartment_id = ? AND ac.remaining_amount > 0"
-                                    + " AND (source_period.period_year < ? OR"
-                                    + " (source_period.period_year = ? AND source_period.period_month < ?))"
-                                    + " ORDER BY ac.id FOR UPDATE")) {
-                        credits.setLong(1, apartmentId);
-                        credits.setInt(2, year);
-                        credits.setInt(3, year);
-                        credits.setInt(4, month);
-                        try (ResultSet creditRows = credits.executeQuery()) {
-                            while (balance.signum() > 0 && creditRows.next()) {
-                                long creditId = creditRows.getLong("id");
-                                BigDecimal applied = balance.min(creditRows.getBigDecimal("remaining_amount"));
-                                try (PreparedStatement insert = connection.prepareStatement(
-                                        "INSERT INTO credit_applications(credit_id, charge_id, amount) VALUES (?, ?, ?)")) {
-                                    insert.setLong(1, creditId);
-                                    insert.setLong(2, chargeId);
-                                    insert.setBigDecimal(3, applied);
-                                    insert.executeUpdate();
-                                }
-                                try (PreparedStatement update = connection.prepareStatement(
-                                        "UPDATE apartment_credits SET remaining_amount = remaining_amount - ? WHERE id = ? AND remaining_amount >= ?")) {
-                                    update.setBigDecimal(1, applied);
-                                    update.setLong(2, creditId);
-                                    update.setBigDecimal(3, applied);
-                                    if (update.executeUpdate() != 1) throw new SQLException("Không cập nhật được số dư nộp trước.");
-                                }
-                                balance = balance.subtract(applied);
-                            }
-                        }
+        var homes = newHomes.stream().sorted().toList();
+        int batchSize = 500;
+        for (int start = 0; start < homes.size(); start += batchSize) {
+            var batch = homes.subList(start, Math.min(start + batchSize, homes.size()));
+            String ids = String.join(",", java.util.Collections.nCopies(batch.size(), "?"));
+            try (var credits = connection.prepareStatement("""
+                    SELECT ac.id, ac.apartment_id, ac.remaining_amount FROM apartment_credits ac
+                    JOIN payments pm ON pm.id = ac.source_payment_id
+                    JOIN charges src ON src.id = pm.charge_id
+                    JOIN billing_periods p ON p.id = src.billing_period_id
+                    WHERE ac.apartment_id IN (%s) AND ac.remaining_amount > 0
+                      AND (p.period_year < ? OR (p.period_year = ? AND p.period_month < ?))
+                    ORDER BY ac.apartment_id, ac.id FOR UPDATE OF ac
+                    """.formatted(ids));
+                 var charges = connection.prepareStatement("""
+                    SELECT id, apartment_id, amount FROM charges
+                    WHERE apartment_id IN (%s) AND billing_period_id = ? AND amount > 0
+                    ORDER BY apartment_id, id
+                    """.formatted(ids))) {
+                int i = 1;
+                for (long home : batch) {
+                    credits.setLong(i, home);
+                    charges.setLong(i++, home);
+                }
+                charges.setLong(i, periodId);
+                credits.setInt(i++, year);
+                credits.setInt(i++, year);
+                credits.setInt(i, month);
+                try (var creditRows = credits.executeQuery()) {
+                    if (!creditRows.next()) continue;
+                    // Only newly inserted households are selected, so none of these charges has a payment yet.
+                    try (var chargeRows = charges.executeQuery()) {
+                        allocateCredits(connection, creditRows, chargeRows);
                     }
+                }
+            }
+        }
+    }
+
+    // Both cursors are ordered by household then id. Carry unused credit only within that household.
+    private static void allocateCredits(Connection connection, ResultSet credits, ResultSet charges) throws SQLException {
+        try (var insert = connection.prepareStatement(
+                     "INSERT INTO credit_applications(credit_id, charge_id, amount) VALUES (?, ?, ?)");
+             var update = connection.prepareStatement(
+                     "UPDATE apartment_credits SET remaining_amount = remaining_amount - ? WHERE id = ? AND remaining_amount >= ?")) {
+            BigDecimal remaining = credits.getBigDecimal("remaining_amount");
+            while (charges.next()) {
+                long home = charges.getLong("apartment_id");
+                BigDecimal balance = charges.getBigDecimal("amount");
+                while (balance.signum() > 0) {
+                    if (remaining.signum() == 0 || credits.getLong("apartment_id") < home) {
+                        if (!credits.next()) return;
+                        remaining = credits.getBigDecimal("remaining_amount");
+                        continue;
+                    }
+                    if (credits.getLong("apartment_id") > home) break;
+                    long creditId = credits.getLong("id");
+                    BigDecimal applied = balance.min(remaining);
+                    insert.setLong(1, creditId);
+                    insert.setLong(2, charges.getLong("id"));
+                    insert.setBigDecimal(3, applied);
+                    insert.executeUpdate();
+                    update.setBigDecimal(1, applied);
+                    update.setLong(2, creditId);
+                    update.setBigDecimal(3, applied);
+                    if (update.executeUpdate() != 1) throw new SQLException("Không cập nhật được số dư nộp trước.");
+                    balance = balance.subtract(applied);
+                    remaining = remaining.subtract(applied);
                 }
             }
         }
@@ -2241,5 +2271,5 @@ public final class AppRepository {
                                CalculationBasis basis, BigDecimal quantity, BigDecimal unitPrice,
                                BigDecimal amount, LocalDate prorationDate) {}
 
-    private record Draft(List<ChargeInput> inputs, BillingPreview preview) {}
+    private record Draft(List<ChargeInput> inputs, java.util.Set<Long> homes, BillingPreview preview) {}
 }

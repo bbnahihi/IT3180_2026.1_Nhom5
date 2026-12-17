@@ -34,6 +34,7 @@ final class BillingView extends VBox {
     private final TableView<BillingPeriod> table = Ui.table();
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
     private final Label status = Ui.label("", "muted");
+    private final Label issued = Ui.label("", "bm-field-label");
 
     BillingView(AppServices services, AppUser user, LongConsumer viewCharges) {
         this.services = services;
@@ -48,7 +49,10 @@ final class BillingView extends VBox {
             toolbar.getChildren().add(create);
         }
         toolbar.disableProperty().bind(loading);
-        getChildren().add(Ui.tableCard(table, toolbar));
+        issued.setWrapText(true);
+        issued.visibleProperty().bind(issued.textProperty().isNotEmpty());
+        issued.managedProperty().bind(issued.visibleProperty());
+        getChildren().addAll(issued, Ui.tableCard(table, toolbar));
         configureTable();
         load();
     }
@@ -143,6 +147,7 @@ final class BillingView extends VBox {
     }
 
     private void load() {
+        issued.setText("");
         loading.set(true);
         table.getItems().clear();
         status.setText("Đang tải kỳ thu…");
@@ -220,11 +225,11 @@ final class BillingView extends VBox {
             event.consume();
             Ui.submitInBackground(dialog, save, "Đang phát hành…", publish, ignored -> {
                 load();
-                Ui.info("Đã phát hành kỳ " + period, "Đã tạo " + preview.chargeCount()
-                        + " khoản phải thu, tổng cộng " + Ui.money(preview.totalAmount()) + ".");
-            }, error -> Ui.error("Không phát hành được kỳ thu", error));
+                issued.setText((supplement ? "Đã phát hành bổ sung kỳ " : "Đã phát hành kỳ ") + period
+                        + ". Đã tạo " + preview.chargeCount() + " khoản phải thu, tổng cộng " + Ui.money(preview.totalAmount()) + ".");
+            }, error -> showIssueError(dialog, action + " " + period, error));
         });
-        dialog.showAndWait();
+        dialog.show();
     }
 
     private void issue() {
@@ -264,9 +269,17 @@ final class BillingView extends VBox {
                     () -> services.billing().preview(user, selectedYear, selectedMonth, issuedOn, dueOn),
                     preview -> confirmIssue(preview, "%02d/%d".formatted(selectedMonth, selectedYear), dueOn, false,
                             () -> services.billing().issue(user, selectedYear, selectedMonth, issuedOn, dueOn, preview.token())),
-                    failure -> Ui.error("Không thể xem trước kỳ thu", failure));
+                    failure -> showIssueError(dialog, "Không thể xem trước kỳ thu", failure));
         });
-        dialog.showAndWait();
+        // Opening the preview while showAndWait is unwinding can stall JavaFX on Windows.
+        dialog.show();
+    }
+
+    private static void showIssueError(Dialog<?> dialog, String title, Throwable error) {
+        String message = error instanceof IllegalArgumentException || error instanceof IllegalStateException
+                ? error.getMessage() : "Hãy kiểm tra kết nối và tải lại danh sách kỳ thu trước khi thử lại.";
+        dialog.setHeaderText(title + "\n" + message);
+        dialog.getDialogPane().getScene().getWindow().sizeToScene();
     }
 
     private static void datesFor(int month, int year, DatePicker issue, DatePicker due) {

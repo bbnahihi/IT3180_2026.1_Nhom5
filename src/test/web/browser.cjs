@@ -119,7 +119,20 @@ async function check(browser, channel, i) {
                 const body = await page.locator('body').innerText();
                 assert.match(body, /Sẽ tạo 44 khoản/);
                 assert.match(body, /Tổng phải thu trước bù trừ 16\.042\.500/);
-                assert.equal(await page.locator('form[action="/billing/issue"] button').count(), 1);
+                await page.locator('form[action="/billing/issue"] button').click();
+                await page.waitForURL(url => url.pathname === '/billing' && url.searchParams.has('periodId'));
+                const issued = new URL(page.url()).searchParams.get('periodId');
+                assert.match(issued, /^\d+$/);
+                const issuedLink = page.locator(`a[href="/billing?periodId=${issued}"]`);
+                assert.equal(await issuedLink.textContent(), 'Xem sổ 12/2026');
+                await page.getByText('Xóa kỳ thu', { exact: true }).click();
+                const cleanup = page.locator('form[action="/billing/delete"]');
+                assert.equal(await cleanup.locator('[name=periodId]').inputValue(), issued);
+                assert.equal(await cleanup.locator('[name=chargeCount]').inputValue(), '44');
+                await cleanup.locator('[name=confirm]').check();
+                await cleanup.locator('button').click();
+                await page.waitForURL(origin + '/billing');
+                assert.equal(await issuedLink.count(), 0);
             }
             await page.goto(origin + ledger);
             assert.equal(await page.getByRole('link', { name: 'Phát hành bổ sung' }).count(), role === 'accountant' ? 1 : 0);

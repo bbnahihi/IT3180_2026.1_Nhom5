@@ -140,6 +140,30 @@ class MySqlSprint2BillingTest {
     }
 
     @Test
+    void issuingWithoutCreditsDoesNotQueryAndInsertOncePerCharge() throws SQLException {
+        // Global counters are meaningful only on the disposable, single-suite MySQL server.
+        assumeTrue("true".equals(System.getenv("BLUEMOON_ISOLATED_UI")));
+        for (int i = 0; i < 64; i++) addApartment("QA" + (4100 + i));
+        try (var connection = database.openConnection(); var query = connection.createStatement()) {
+            long before = billingStatements(query);
+            var period = issue(YearMonth.of(2096, 5));
+            long statements = billingStatements(query) - before;
+            System.out.printf("Billing SQL: %d SELECT/INSERT for %d charges%n", statements, period.chargeCount());
+            assertTrue(period.chargeCount() > 250);
+            assertTrue(statements < 30, statements + " SELECT/INSERT statements for " + period.chargeCount() + " charges");
+            assertEquals(period.chargeCount(), repository.listCharges(period.id(), "").size());
+        }
+    }
+
+    private static long billingStatements(Statement query) throws SQLException {
+        try (var rows = query.executeQuery("SHOW GLOBAL STATUS WHERE Variable_name IN ('Com_select', 'Com_insert')")) {
+            long count = 0;
+            while (rows.next()) count += rows.getLong(2);
+            return count;
+        }
+    }
+
+    @Test
     void issuesServiceAndManagementAtTheDocumentedDayRatioAndKeepsSnapshots() throws SQLException {
         long movedInId = addApartment(TEST_APARTMENT);
         String legacyCode = "Q3002";

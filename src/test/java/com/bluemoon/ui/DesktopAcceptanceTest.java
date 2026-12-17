@@ -131,6 +131,59 @@ class DesktopAcceptanceTest {
     }
 
     @Test
+    void accountantCanPreviewAndIssueWithoutLeavingAnUnownedModal() throws Exception {
+        var services = isolatedServices();
+        var repo = new AppRepository(new Database());
+        var staff = repo.findLoginCredential("le.thu.ngan").user();
+        var month = YearMonth.of(2097, 8);
+        assertTrue(repo.listBillingPeriods().stream().noneMatch(p -> p.year() == 2097 && p.month() == 8));
+        showView(() -> new BillingView(services, staff, id -> {}));
+        var theme = fx(() -> new AppTheme(stage.getScene()));
+        try {
+            waitFor(() -> !root().lookup(".table-view").isDisabled());
+            var create = fx(() -> root().lookupAll(".button").stream().filter(n -> n instanceof Button b
+                    && "Phát hành kỳ thu".equals(b.getText())).map(Button.class::cast).findFirst().orElseThrow());
+            Platform.runLater(create::fire);
+            waitFor(() -> dialog() != null);
+            var existing = repo.listBillingPeriods().getFirst();
+            previewMonth(YearMonth.of(existing.year(), existing.month()));
+            waitFor(() -> dialog() != null && dialog().getHeaderText().contains("đã được phát hành")
+                    && !dialog().isDisabled());
+            previewMonth(month);
+            waitFor(() -> dialog() != null && dialog().getHeaderText().contains("08/2097"));
+            fx(() -> {
+                ((Button) dialog().lookupButton(dialog().getButtonTypes().getFirst())).fire();
+                return null;
+            });
+            waitFor(() -> !create.isDisabled() && ((TableView<?>) root().lookup(".table-view")).getItems().stream()
+                    .anyMatch(item -> item instanceof BillingPeriod p && p.year() == 2097 && p.month() == 8));
+            assertTrue(fx(() -> hasMessage("Đã phát hành kỳ 08/2097")));
+            assertTrue(fx(() -> Window.getWindows().stream().noneMatch(w -> w.getScene().getRoot() instanceof DialogPane)),
+                    "A dialog still blocks the ledger");
+        } finally {
+            fx(() -> {
+                theme.close();
+                stage.close();
+                return null;
+            });
+            for (var p : repo.listBillingPeriods()) {
+                if (p.year() == 2097 && p.month() == 8) repo.deleteUnpaidPeriod(p.id(), staff.id(), p.chargeCount());
+            }
+        }
+    }
+
+    private void previewMonth(YearMonth month) throws Exception {
+        fx(() -> {
+            for (var node : dialog().lookupAll(".spinner")) {
+                var values = (SpinnerValueFactory.IntegerSpinnerValueFactory) ((Spinner<?>) node).getValueFactory();
+                values.setValue(values.getMax() == 12 ? month.getMonthValue() : month.getYear());
+            }
+            ((Button) dialog().lookupButton(dialog().getButtonTypes().getFirst())).fire();
+            return null;
+        });
+    }
+
+    @Test
     void onlyStaffCanPrintTheWholePeriod() throws Exception {
         var services = isolatedServices();
         var home = services.apartments().list(new AppUser(1, "qa", "QA", Role.ADMIN)).getFirst();
