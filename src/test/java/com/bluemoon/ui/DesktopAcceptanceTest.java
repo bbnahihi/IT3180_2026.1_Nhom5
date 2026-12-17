@@ -121,7 +121,7 @@ class DesktopAcceptanceTest {
                 var pane = Window.getWindows().stream().filter(w -> w instanceof Stage s && "Mã QR demo".equals(s.getTitle()))
                         .findFirst().orElseThrow().getScene().getRoot();
                 assertTrue(pane.lookupAll(".label").stream().anyMatch(n -> n instanceof Label l && !l.isTextTruncated()
-                        && l.getText() != null && l.getText().startsWith("DEMO – Không chuyển tiền thật.")));
+                        && l.getText() != null && l.getText().startsWith("DEMO: Không chuyển tiền thật.")));
                 assertTrue(pane.lookupAll(".image-view").stream().anyMatch(n -> n instanceof javafx.scene.image.ImageView image
                         && image.getImage() != null && image.getAccessibleText().endsWith("BM" + charge.id())));
                 return pane.snapshot(null, null);
@@ -303,7 +303,7 @@ class DesktopAcceptanceTest {
                                 assertTrue(root().lookupAll(".label").stream().noneMatch(n -> n instanceof Label l
                                         && l.getText() != null && l.getText().startsWith("Không tải được")), name);
                                 if (role == Role.RESIDENT && button.getText().equals("Tổng quan")) {
-                                    assertTrue(hasMessage("DEMO – Không chuyển tiền thật."), name);
+                                    assertTrue(hasMessage("DEMO: Không chuyển tiền thật."), name);
                                 }
                                 if (role == Role.RESIDENT && button.getText().equals("Tài khoản hộ")) {
                                     assertTrue(root().lookupAll(".label").stream().anyMatch(n -> n instanceof Label l

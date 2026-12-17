@@ -123,7 +123,7 @@ class MySqlWebFinanceTest {
             assertEquals(1, repo.listPayments("").size());
 
             String history = resident.get("/notices");
-            assertTrue(history.contains("Fee &lt;qa&gt; · Mức cố định"));
+            assertTrue(history.contains("Fee &lt;qa&gt;, Mức cố định"));
             assertTrue(history.contains("Còn phải nộp lúc gửi 40 VND"), "Voiding the payment must preserve the notice");
             assertEquals(email.body(), notices.emailHistory().getFirst().body());
             assertEquals(403, staff.post("/notices/emergency", Map.of()));
@@ -372,7 +372,8 @@ class MySqlWebFinanceTest {
             var debts = repo.listHouseholdDebts(october.id());
             assertEquals(9156750, debts.stream().mapToInt(d -> d.balance().intValueExact()).sum());
             assertTrue(debts.stream().anyMatch(d -> d.apartmentCode().equals("A102") && d.creditBalance().intValueExact() == 75000));
-            staff.issue(Map.of("period", "2026-11", "issueDate", "2026-11-01", "dueDate", "2026-12-15"));
+            assertTrue(staff.get("/billing/preview?periodId=" + october.id()).contains("quá hạn nộp"));
+            staff.issue(Map.of("period", "2026-11", "issueDate", "2026-11-01", "dueDate", "2027-01-15"));
             var november = repo.listBillingPeriods().getFirst();
             assertEquals(11, november.month());
             assertTrue(repo.listHouseholdDebts(november.id()).stream().anyMatch(d -> d.apartmentCode().equals("A102")

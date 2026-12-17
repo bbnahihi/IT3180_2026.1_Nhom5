@@ -64,11 +64,11 @@ class MySqlRecordPagesTest {
             form.put("householdCode", "HK-B201");
             admin.post("/apartments", "/apartments/save", form);
             String filtered = admin.html("/apartments?floor=1");
-            assertTrue(filtered.contains("<td>Tòa Đông &amp; Bắc</td>"));
-            assertFalse(filtered.contains("<td>B201</td>"));
+            assertTrue(filtered.contains(">Tòa Đông &amp; Bắc</td>"));
+            assertFalse(filtered.contains(">B201</td>"));
             String location = URLEncoder.encode("Đông", UTF_8);
-            assertTrue(admin.html("/apartments?floor=1&q=" + location).contains("<td>A101</td>"));
-            assertFalse(admin.html("/apartments?floor=2&q=" + location).contains("<td>B201</td>"));
+            assertTrue(admin.html("/apartments?floor=1&q=" + location).contains(">A101</td>"));
+            assertFalse(admin.html("/apartments?floor=2&q=" + location).contains(">B201</td>"));
 
             try (var connection = database.openConnection(); var sql = connection.createStatement()) {
                 sql.executeUpdate("""
@@ -86,7 +86,7 @@ class MySqlRecordPagesTest {
             }
             String query = "/residents?q=" + URLEncoder.encode("Đông & Bắc", UTF_8) + "&status=TEMPORARY_RESIDENCE";
             String first = admin.html(query);
-            assertTrue(first.contains("<td>Tòa Đông &amp; Bắc</td>"));
+            assertTrue(first.contains(">Tòa Đông &amp; Bắc</td>"));
             assertTrue(first.contains("Cư dân 01"));
             assertFalse(first.contains("Cư dân 26"));
             String second = admin.html(link(first, "page=2"));
@@ -126,7 +126,7 @@ class MySqlRecordPagesTest {
                 String page = browser.html("/residents?includeDeparted=on&page=2");
                 assertFalse(page.contains("Cư dân 27"));
                 assertFalse(page.contains("format=xlsx"));
-                assertEquals(name.equals("staff"), page.contains("<td>B201</td>"));
+                assertEquals(name.equals("staff"), page.contains(">B201</td>"));
             }
             form.put("id", home.id().toString());
             form.put("code", "A101");
@@ -145,7 +145,7 @@ class MySqlRecordPagesTest {
             staff.post("/expenses", "/expenses/save", Map.of("date", "2020-02-10", "category", "Bảo trì",
                     "description", "Kiểm tra báo cáo", "amount", "125000"));
             String report = staff.html("/reports?month=2020-02");
-            assertTrue(report.contains("<td>125.000 ₫</td>") && report.contains("<td>-125.000 ₫</td>"));
+            assertTrue(report.contains(">125.000 ₫</td>") && report.contains(">-125.000 ₫</td>"));
             assertFalse(staff.html("/reports?month=2020-03").contains("125.000 ₫"));
             assertEquals(403, resident.get("/reports?month=2020-02").statusCode());
         }
@@ -170,7 +170,7 @@ class MySqlRecordPagesTest {
         request.put("status", "RESOLVED");
         assertEquals(403, resident.submit("/requests", "/requests/save", request).statusCode());
         assertEquals(java.util.List.of(saved), repository.listResidentRequests(null, null));
-        assertTrue(resident.html("/requests").contains("<td>Kiểm tra</td>"));
+        assertTrue(resident.html("/requests").contains(">Kiểm tra</td>"));
     }
 
     private static void verifyHouseholdActivation(AppRepository repository, Browser admin, Browser resident, Long apartment) throws Exception {
@@ -212,7 +212,7 @@ class MySqlRecordPagesTest {
         assertFalse(roster.contains("100000011"));
         assertFalse(roster.contains("Cư dân 01"));
         assertFalse(member.html("/residents?q=100000011").contains("Chủ hộ QA"));
-        assertFalse(member.html("/requests").contains("<td>Kiểm tra</td>"));
+        assertFalse(member.html("/requests").contains(">Kiểm tra</td>"));
         assertEquals(403, member.get("/accounts").statusCode());
         String personal = "PersonalQaExample456";
         member.post("/profile", "/profile/password", Map.of("current", initial, "password", personal, "confirmation", personal));

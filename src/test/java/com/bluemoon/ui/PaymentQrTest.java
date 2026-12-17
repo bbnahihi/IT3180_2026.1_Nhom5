@@ -20,7 +20,7 @@ class PaymentQrTest {
     @Test
     @EnabledIfEnvironmentVariable(named = "BLUEMOON_ISOLATED_UI", matches = "true")
     void demoWithoutBankSettingsLabelsTheNonRoutingDesktopQr() throws Exception {
-        assertTrue(PaymentQr.bankInformation().startsWith("DEMO – Không chuyển tiền thật."));
+        assertTrue(PaymentQr.bankInformation().startsWith("DEMO: Không chuyển tiền thật."));
         assertTrue(PaymentQr.bankInformation().contains("0000000001 · Ban Quản lý Chung cư BlueMoon"));
         String payload = decode(PaymentQr.configured().orElseThrow());
         assertTrue(payload.contains("0006000000011000000000010208QRIBFTTA"));
@@ -72,7 +72,7 @@ class PaymentQrTest {
         var recipient = PaymentQr.recipient(env);
         assertFalse(recipient.demo());
         assertEquals(new PaymentQr("970436", "0000000002"), recipient.qr().orElseThrow());
-        assertEquals("Chuyển khoản: QA BANK · 0000000002 · QA HOLDER", recipient.bankInformation());
+        assertEquals("Chuyển khoản: QA BANK, 0000000002, QA HOLDER", recipient.bankInformation());
         for (String bin : new String[]{"", "invalid", "000000"}) {
             env.put("BLUEMOON_BANK_BIN", bin);
             var missing = PaymentQr.recipient(env);

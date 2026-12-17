@@ -241,6 +241,94 @@ class MySqlTransferSubmissionTest {
         }
     }
 
+    @ParameterizedTest
+    @EnumSource(value = CalculationBasis.class, names = {"EXTERNAL_BILL", "FIXED"})
+    void statementBookedAfterConfirmedReportLinksWithoutPostingTwice(CalculationBasis basis) throws Exception {
+        String url = System.getenv("BLUEMOON_IT_DB_URL");
+        assumeTrue("true".equals(System.getenv("BLUEMOON_IT_EXISTING_DB")) && url != null);
+        var database = new Database(url, System.getenv("BLUEMOON_IT_DB_USER"), System.getenv("BLUEMOON_IT_DB_PASSWORD"));
+        new DatabaseBootstrap(database).initialize();
+        var app = new AppRepository(database);
+        var collection = new CollectionService(app);
+        var transfers = new TransferService(new TransferRepository(database));
+        var reconciliation = new com.bluemoon.service.BankReconciliationService(new BankTransactionRepository(database));
+        String tag = UUID.randomUUID().toString().substring(0, 8);
+        String code = "NEAR-" + tag;
+        String username = "near-" + tag;
+        String accountantName = "near-accountant-" + tag;
+        String reference = "TEST-NEAR-" + tag;
+        LocalDate today = LocalDate.now(com.bluemoon.model.Domain.VIETNAM);
+        LocalDate reportedOn = today.minusDays(1);
+        LocalDate statementOn = today;
+        if (reportedOn.getMonth() != statementOn.getMonth()) {
+            reportedOn = today;
+            statementOn = today.plusDays(1);
+        }
+        long apartment = 0;
+        long charge = 0;
+        long period = 0;
+        long fee = 0;
+        try (Connection connection = database.openConnection()) {
+            try {
+                apartment = insert(connection, """
+                        INSERT INTO apartments(code, household_code, area_m2, household_name, contact_phone, move_in_date)
+                        VALUES (?, ?, 48, 'QA near-date household', '0900000000', '2020-01-01')
+                        """, code, code);
+                app.createUser(accountantName, "unused", "Accountant QA", Role.ACCOUNTANT);
+                var accountant = app.findLoginCredential(accountantName).user();
+                app.createUser("near-admin-" + tag, "unused", "Admin QA", Role.ADMIN);
+                var admin = app.findLoginCredential("near-admin-" + tag).user();
+                period = insert(connection, """
+                        INSERT INTO billing_periods(period_year, period_month, issue_date, due_date, created_by)
+                        VALUES (2098, 12, '2098-12-01', '2098-12-31', ?)
+                        """, admin.id());
+                fee = insert(connection, """
+                        INSERT INTO fee_types(code, name, required, calculation_basis, active)
+                        VALUES (?, 'QA near fee', TRUE, ?, FALSE)
+                        """, code, basis.name());
+                charge = insert(connection, """
+                        INSERT INTO charges(billing_period_id, apartment_id, fee_type_id, calculation_basis_snapshot,
+                                            quantity_snapshot, unit_price_snapshot, amount)
+                        VALUES (?, ?, ?, ?, 1, 375000, 375000)
+                        """, period, apartment, fee, basis.name());
+                app.createUser(username, "unused", "Resident QA", Role.RESIDENT, apartment);
+                var resident = app.findLoginCredential(username).user();
+                var amount = new BigDecimal("100000");
+                transfers.submit(resident, charge, amount, "QA", reportedOn, reference);
+                long submission = transfers.list(resident).getFirst().id();
+                long paid = transfers.confirm(accountant, submission);
+                assertEquals(Status.CONFIRMED, transfers.list(resident).getFirst().status());
+                var statement = new Input(reference + "-BANK", statementOn, amount, "QA", "BM" + charge);
+                assertEquals(1, reconciliation.importRows(accountant, java.util.List.of(statement)));
+                var row = reconciliation.list(accountant).stream()
+                        .filter(t -> t.input().equals(statement)).findFirst().orElseThrow();
+                assertTrue(row.pending());
+                assertNotNull(row.transfer());
+                assertEquals(paid, row.transfer().paymentId());
+                assertTrue(row.matchLabel().contains("#" + paid));
+                assertTrue(collection.payments(accountant, statement.reference()).isEmpty());
+                assertEquals(1, collection.payments(accountant, reference).size());
+                assertEquals(new BigDecimal("275000"), collection.charges(accountant, period, code).getFirst().balance());
+                assertEquals(paid, transfers.confirm(accountant, submission, row.id()));
+                assertEquals(paid, transfers.confirm(accountant, submission, row.id()));
+                assertTrue(reconciliation.list(accountant).stream().anyMatch(t -> t.id() == row.id() && t.paymentId() == paid));
+                assertEquals(1, collection.payments(accountant, reference).size());
+                assertEquals(0, reconciliation.importRows(accountant, java.util.List.of(statement)));
+                assertTrue(reconciliation.variance(accountant, java.time.YearMonth.from(statementOn)).exceptions().stream()
+                        .noneMatch(item -> reference.equals(item.reference()) || statement.reference().equals(item.reference())));
+            } finally {
+                execute(connection, "DELETE FROM bank_transactions WHERE reference = ?", reference + "-BANK");
+                execute(connection, "DELETE FROM transfer_submissions WHERE charge_id = ?", charge);
+                execute(connection, "DELETE FROM payments WHERE charge_id = ?", charge);
+                execute(connection, "DELETE FROM charges WHERE id = ?", charge);
+                execute(connection, "DELETE FROM billing_periods WHERE id = ?", period);
+                execute(connection, "DELETE FROM fee_types WHERE id = ?", fee);
+                execute(connection, "DELETE FROM app_users WHERE username IN (?, ?, ?)", username, accountantName, "near-admin-" + tag);
+                execute(connection, "DELETE FROM apartments WHERE id = ? OR code = ?", apartment, code);
+            }
+        }
+    }
+
     private static long insert(Connection connection, String sql, Object... values) throws Exception {
         try (var insert = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             for (int i = 0; i < values.length; i++) insert.setObject(i + 1, values[i]);

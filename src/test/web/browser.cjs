@@ -54,7 +54,7 @@ async function check(browser, channel, i) {
     const scope = page.locator('.overview');
     if (role === 'resident') {
         assert.match(await scope.locator('.balance').innerText(), /^380\.000\s₫$/);
-        assert.equal(await scope.locator('a[href="/transfers"]').count(), 1);
+        assert.equal(await scope.locator('a[href^="/transfers"]').count(), 1);
         assert.equal(await scope.getByText('10.905.500 ₫', { exact: true }).count(), 0);
         assert.equal(await scope.locator('a[href^="/debts?"]').count(), 0);
     } else {

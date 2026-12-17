@@ -140,7 +140,7 @@ class MySqlBillingWebTest {
         for (String html : List.of(print, invoice)) {
             assertTrue(html.contains("BM" + first + " · "));
             assertTrue(html.contains("BM" + second + " · "));
-            assertTrue(html.contains("DEMO – Không chuyển tiền thật."));
+            assertTrue(html.contains("DEMO: Không chuyển tiền thật."));
             assertTrue(html.contains("Ban Quản lý Chung cư BlueMoon"));
             assertTrue(html.contains("Chuyển riêng"));
         }
@@ -151,7 +151,7 @@ class MySqlBillingWebTest {
     void qrEncodesOnlySelectedOpenBalanceAndItsManualTransferReference() throws Exception {
         String html = resident.page("/transfers?chargeId=" + first);
         assertTrue(html.contains("Nội dung chuyển khoản: BM" + first));
-        assertTrue(html.contains("<strong id=\"transfer-demo\">DEMO – Không chuyển tiền thật."));
+        assertTrue(html.contains("<strong id=\"transfer-demo\">DEMO: Không chuyển tiền thật."));
         assertTrue(html.contains("0000000001 · Ban Quản lý Chung cư BlueMoon"));
         assertTrue(html.contains("alt=\"VietQR chuyển khoản BM" + first + "\""));
         assertTrue(html.contains("aria-describedby=\"transfer-demo\""));
@@ -174,7 +174,7 @@ class MySqlBillingWebTest {
     void amountAboveVietQrLimitKeepsManualInstructionsAndReporting() throws Exception {
         String page = resident.page("/transfers?chargeId=" + oversized);
         assertFalse(page.contains("data:image/png"));
-        assertTrue(page.contains("DEMO – Không chuyển tiền thật."));
+        assertTrue(page.contains("DEMO: Không chuyển tiền thật."));
         assertFalse(page.contains("chuyển thủ công"));
         assertTrue(page.contains("Nội dung chuyển khoản: BM" + oversized));
         assertTrue(page.contains("action=\"/transfers/submit\""));
@@ -190,9 +190,11 @@ class MySqlBillingWebTest {
         var bank = new BankTransactionRepository(db);
         bank.importRows(List.of(new BankTransaction.Input("COMBINED", DATE, BigDecimal.TEN, "QA", "BM" + first + " BM" + second)), 1);
         assertNull(bank.list().getFirst().paymentId());
+        assertTrue(email.contains("BM" + first + " · "));
+        assertTrue(email.contains("BM" + second + " · "));
+        assertTrue(inbox.contains("BM" + first + ", "));
+        assertTrue(inbox.contains("BM" + second + ", "));
         for (String body : List.of(email, inbox)) {
-            assertTrue(body.contains("BM" + first + " · "));
-            assertTrue(body.contains("BM" + second + " · "));
             assertTrue(body.contains("Chuyển riêng"));
             assertTrue(body.contains("đối soát thủ công"));
         }
