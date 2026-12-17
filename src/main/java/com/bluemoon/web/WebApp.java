@@ -57,6 +57,7 @@ public final class WebApp implements AutoCloseable {
             "/semibold.ttf", "/fonts/BeVietnamPro-SemiBold.ttf",
             "/bold.ttf", "/fonts/BeVietnamPro-Bold.ttf");
     private final Map<String, byte[]> assets = new HashMap<>();
+    private final String assetTags;
     private final WebOrigin origin;
     private final Database database;
 
@@ -87,6 +88,8 @@ public final class WebApp implements AutoCloseable {
                 assets.put(asset.getKey(), resource.readAllBytes());
             }
         }
+        assetTags = "<script src=\"/bluemoon.js?v=%x\"></script><link rel=\"stylesheet\" href=\"/bluemoon.css?v=%x\">"
+                .formatted(java.util.Arrays.hashCode(assets.get("/bluemoon.js")), java.util.Arrays.hashCode(assets.get("/bluemoon.css")));
         server = HttpServer.create(new InetSocketAddress(bind, port), 32);
         server.setExecutor(requests);
         server.createContext("/", this::handle);
@@ -309,13 +312,13 @@ public final class WebApp implements AutoCloseable {
         return document(title, skip + WebShell.workspace(view, links, path, title, notice + content));
     }
 
-    private static String document(String title, String markup) {
+    private String document(String title, String markup) {
         return "<!doctype html><html lang=\"vi\"><head><meta charset=\"utf-8\">"
                 + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
                 + "<meta name=\"description\" content=\"BlueMoon, phần mềm quản lý chung cư: thu phí, công nợ, cư dân và vận hành tòa nhà.\">"
                 + "<title>"
                 + text(title) + " · BlueMoon</title><link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\">"
-                + "<script src=\"/bluemoon.js\"></script><link rel=\"stylesheet\" href=\"/bluemoon.css\"></head><body>"
+                + assetTags + "</head><body>"
                 + markup + "</body></html>";
     }
 
@@ -329,7 +332,7 @@ public final class WebApp implements AutoCloseable {
                 + "font-src 'self'; script-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     }
 
-    private static void send(HttpExchange exchange, int status, String message) throws IOException {
+    private void send(HttpExchange exchange, int status, String message) throws IOException {
         html(exchange, status, document("BlueMoon", "<main class=\"error-page\"><h1>" + text(message)
                 + "</h1><a href=\"/\">Về trang chính</a></main>"));
     }

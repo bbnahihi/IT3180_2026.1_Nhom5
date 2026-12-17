@@ -34,7 +34,7 @@ final class BillingView extends VBox {
     private final TableView<BillingPeriod> table = Ui.table();
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
     private final Label status = Ui.label("", "muted");
-    private final Label issued = Ui.label("", "bm-field-label");
+    private final Label issued = Ui.inlineStatus();
 
     BillingView(AppServices services, AppUser user, LongConsumer viewCharges) {
         this.services = services;
@@ -49,9 +49,6 @@ final class BillingView extends VBox {
             toolbar.getChildren().add(create);
         }
         toolbar.disableProperty().bind(loading);
-        issued.setWrapText(true);
-        issued.visibleProperty().bind(issued.textProperty().isNotEmpty());
-        issued.managedProperty().bind(issued.visibleProperty());
         getChildren().addAll(issued, Ui.tableCard(table, toolbar));
         configureTable();
         load();

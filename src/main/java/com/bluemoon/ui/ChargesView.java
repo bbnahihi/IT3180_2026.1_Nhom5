@@ -59,6 +59,7 @@ final class ChargesView extends VBox {
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
     private static final int PAGE_SIZE = 6;
     private final Label tableStatus = Ui.label("", "muted");
+    private final Label creditStatus = Ui.inlineStatus();
     private final javafx.collections.ObservableList<ChargeSummary> rows = FXCollections.observableArrayList();
     private final SortedList<ChargeSummary> sortedRows = new SortedList<>(rows);
     private final HBox pager = new HBox();
@@ -123,7 +124,7 @@ final class ChargesView extends VBox {
         card.getStyleClass().add("bm-card");
         table.getStyleClass().add("bm-table-embedded");
         if (!description.isBlank()) getChildren().add(AuthLayout.wrapped(description, "bm-muted"));
-        getChildren().add(card);
+        getChildren().addAll(creditStatus, card);
         table.setPrefHeight(42 + PAGE_SIZE * (user.role() == Role.RESIDENT ? 50 : 44));
         configureTable();
         sortedRows.comparatorProperty().bind(table.comparatorProperty());
@@ -301,6 +302,7 @@ final class ChargesView extends VBox {
     }
 
     private void load() {
+        creditStatus.setText("");
         Long periodId = periodIds.get(periodFilter.getValue());
         String term = search.getText();
         loading.set(true);
@@ -517,8 +519,9 @@ final class ChargesView extends VBox {
                             receiptDate, paymentMethod, paymentReference, paymentNote, charge.balance()),
                     receipt -> {
                         load();
-                        if (receipt.credit().signum() > 0) Ui.info("Đã lưu số dư nộp trước",
-                                Ui.money(receipt.credit()) + " sẽ được trừ vào khoản thu của hộ ở kỳ tiếp theo.");
+                        if (receipt.credit().signum() > 0) creditStatus.setText("Đã lưu số dư nộp trước "
+                                + Ui.money(receipt.credit()) + " cho căn " + charge.apartmentCode()
+                                + ". Số tiền này sẽ được trừ vào kỳ tiếp theo.");
                     }, failure -> {
                         Ui.error("Không ghi nhận được thanh toán", failure);
                         if (failure instanceof IllegalStateException) {
@@ -527,7 +530,7 @@ final class ChargesView extends VBox {
                         }
                     });
         });
-        dialog.showAndWait();
+        dialog.show();
     }
 
     private static boolean confirmOverpayment(Dialog<?> payment, BigDecimal balance, BigDecimal received) {

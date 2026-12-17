@@ -264,6 +264,14 @@ final class Ui {
         showAlert(title, message, "success", "check-circle");
     }
 
+    static Label inlineStatus() {
+        var status = label("", "bm-field-label");
+        status.setWrapText(true);
+        status.visibleProperty().bind(status.textProperty().isNotEmpty());
+        status.managedProperty().bind(status.visibleProperty());
+        return status;
+    }
+
     static HBox alert(String message, String variant, String icon) {
         var text = label(message, "bm-alert-text");
         text.setWrapText(true);
