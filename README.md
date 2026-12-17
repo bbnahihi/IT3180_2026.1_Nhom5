@@ -71,7 +71,7 @@ Web độc lập chạy MySQL riêng trong Docker và khởi tạo dữ liệu t
 
 ## Dữ liệu demo và VietQR
 
-`BLUEMOON_PROFILE` mặc định là `demo`. Ở chế độ này, OTP cố định, email được mô phỏng và VietQR luôn dùng người nhận mẫu **Ban Quản lý Chung cư BlueMoon**: BIN `000000`, số tài khoản `0000000001`, số tiền còn nợ và nội dung `BM` kèm ID khoản thu. Mã QR hiển thị dòng **DEMO – Không chuyển tiền thật.** và BlueMoon tạo ảnh ngay trong ứng dụng.
+`BLUEMOON_PROFILE` mặc định là `demo`. Ở chế độ này, OTP cố định, email được mô phỏng và VietQR luôn dùng người nhận mẫu **Ban Quản lý Chung cư BlueMoon**: BIN `000000`, số tài khoản `0000000001`, số tiền còn nợ và nội dung `BM` kèm ID khoản thu. Mã QR hiển thị dòng **DEMO: Không chuyển tiền thật.** và BlueMoon tạo ảnh ngay trong ứng dụng.
 
 Với `BLUEMOON_PROFILE=production`, ứng dụng dùng người nhận từ `BLUEMOON_BANK_NAME`, `BLUEMOON_BANK_HOLDER`, `BLUEMOON_BANK_ACCOUNT` và `BLUEMOON_BANK_BIN`. Khi cấu hình thiếu, sai định dạng hoặc dùng BIN mẫu, ứng dụng ẩn mã QR và hướng dẫn liên hệ ban quản trị. Chỉ dùng thông tin ngân hàng đã được ban quản trị xác minh.
 

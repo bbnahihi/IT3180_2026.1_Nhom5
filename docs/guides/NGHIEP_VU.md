@@ -86,7 +86,7 @@ Ví dụ, hộ A110 diện tích 50 m² chuyển đến ngày 10/12, ở 22/31 n
 
 Nếu để trống ngày chuyển đến hoặc hộ đã ở từ đầu tháng, hệ thống tính đủ tháng. Hộ có ngày chuyển đến sau tháng thu được loại khỏi kỳ đó. Hệ thống không suy ra ngày chuyển đến từ ngày nhận nhà, đăng ký nhân khẩu hay tạm trú.
 
-Khi phát hành bổ sung, BlueMoon chỉ chọn căn đang hoạt động có ngày chuyển đến trong tháng và chưa có khoản nào trong kỳ. Các khoản đã phát hành cho căn khác giữ nguyên. Kế toán xem số khoản và tổng trước bù trừ rồi xác nhận. Hệ thống yêu cầu xem lại nếu dữ liệu tính phí thay đổi.
+Khi phát hành bổ sung, BlueMoon chỉ chọn căn đang hoạt động có ngày chuyển đến trong tháng và chưa có khoản nào trong kỳ. Các khoản đã phát hành cho căn khác giữ nguyên. Kế toán xem số khoản và tổng trước bù trừ rồi xác nhận. Hệ thống yêu cầu xem lại nếu dữ liệu tính phí thay đổi. Kỳ đã quá hạn nộp không nhận phát hành bổ sung; ngày tính theo giờ Việt Nam.
 
 ### Dữ liệu giữ lại sau phát hành
 
