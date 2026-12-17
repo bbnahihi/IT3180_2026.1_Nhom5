@@ -51,7 +51,7 @@ Trong **Công nợ & thu tiền → Đóng góp**, bấm **Tạo đợt đóng g
 3. Mở **Thu phí → Kỳ thu → Phát hành kỳ thu**, chọn tháng, ngày phát hành và hạn nộp. Bấm **Xem trước** để kiểm tra số căn, số khoản và tổng phải thu trước bù trừ. Xác nhận phát hành để tạo bảng kê. Mỗi tháng chỉ có một kỳ.
 4. Chọn **Bảng kê** để kiểm tra từng khoản trước khi in hoặc gửi thông báo.
 
-Nếu có hộ mới sau khi phát hành, Ban quản trị cập nhật **Ngày hộ thực tế chuyển đến**. Kế toán mở menu **…** của kỳ trên desktop hoặc mở sổ kỳ trên web, chọn **Phát hành bổ sung**, kiểm tra danh sách căn và tổng tiền rồi xác nhận. Chỉ căn đang hoạt động, chuyển đến trong tháng và chưa có khoản thu trong kỳ mới xuất hiện. Phí dịch vụ và phí quản lý theo m² tính từ ngày chuyển đến đến hết tháng. Các khoản khác giữ nguyên cách tính và kỳ giữ nguyên hạn nộp.
+Nếu có hộ mới sau khi phát hành, Ban quản trị cập nhật **Ngày hộ thực tế chuyển đến**. Kế toán mở menu **…** của kỳ trên desktop hoặc mở sổ kỳ trên web, chọn **Phát hành bổ sung**, kiểm tra danh sách căn và tổng tiền rồi xác nhận. Chỉ căn đang hoạt động, chuyển đến trong tháng và chưa có khoản thu trong kỳ mới xuất hiện. Phí dịch vụ và phí quản lý theo m² tính từ ngày chuyển đến đến hết tháng. Các khoản khác giữ nguyên cách tính và kỳ giữ nguyên hạn nộp. Kỳ đã quá hạn nộp không nhận phát hành bổ sung.
 
 Nếu phát hành nhầm, chọn **Xóa kỳ thu** và xác nhận. Chỉ xóa được kỳ đang mở, chưa có thanh toán, bù trừ, báo chuyển khoản, thông báo, quyết định lãi hoặc lịch sử chốt sổ. Sau khi xóa, kế toán có thể sửa dữ liệu và phát hành lại.
 
@@ -89,7 +89,7 @@ BlueMoon giữ phiếu gốc và lưu ngày, lý do, tài khoản ghi sổ cùng
 
 2. Kiểm tra kết quả. BlueMoon dùng lại phiếu đã xác nhận khi trùng mã giao dịch, ngày và số tiền, kể cả khi nội dung thiếu mã `BM`. Nếu có mã `BM`, mã phải đúng với khoản đã thu. Nhập lại cùng dữ liệu giữ nguyên số phiếu thu.
    - Nếu đã thu tiền nhưng mã sao kê khác mã cư dân báo, BlueMoon gợi ý phiếu thu khi mã `BM`, ngày và số tiền khớp duy nhất. Kiểm tra số phiếu và hai mã, rồi chọn **Ghép với phiếu đã thu**. Thao tác này giữ nguyên công nợ và số phiếu thu.
-   - Với báo chuyển khoản đang chờ, BlueMoon ưu tiên mã giao dịch, sau đó đối chiếu theo mã `BM` và số tiền. Giao dịch phải khớp ngày, số tiền và chỉ có một kết quả phù hợp. Khi thấy **Sao kê xác nhận báo chuyển khoản này**, kiểm tra thông tin và xác nhận một lần để ghép cả hai vào cùng phiếu thu.
+   - Với báo chuyển khoản đang chờ, BlueMoon ưu tiên mã giao dịch, sau đó đối chiếu theo mã `BM` và số tiền. Báo cáo đã xác nhận được ghép với sao kê ghi nhận trong vòng 3 ngày trước hoặc sau ngày chuyển; báo cáo đang chờ phải khớp đúng ngày. Giao dịch phải khớp số tiền và chỉ có một kết quả phù hợp. Khi thấy **Sao kê xác nhận báo chuyển khoản này**, kiểm tra thông tin và xác nhận một lần để ghép cả hai vào cùng phiếu thu.
    - Nếu có nhiều báo cáo trùng nhau hoặc dữ liệu mâu thuẫn, kế toán cần kiểm tra lại trước khi duyệt. Giao dịch có một mã `BM` hợp lệ, số tiền trong giới hạn dư nợ và không liên quan đến báo chuyển khoản có thể được ghi tự động.
 3. Với giao dịch chờ xử lý, chọn dòng và bấm **Ghép khoản thu**. Tìm theo căn hộ, kỳ, tên khoản thu hoặc mã `BM`. Kiểm tra dư nợ và số dư nộp trước sẽ phát sinh (nếu có) trước khi xác nhận.
 4. Với đóng góp chuyển khoản, ghi đúng mã giao dịch ngân hàng, ngày và số tiền. Sao kê nhập sau sẽ tự ghép khi khớp; nếu đã nhập sao kê trước thì chọn dòng đang chờ và bấm **Ghép đóng góp** sau khi ghi nhận đóng góp. Không tạo thêm phiếu thu cho khoản này.
@@ -105,7 +105,7 @@ Kế toán mở **Thu phí → Thông báo thu phí**. Ban quản trị mở **T
 
 Chỉ Ban quản trị có thể vào **Cảnh báo khẩn cấp** để gửi đến tất cả tài khoản cư dân đang hoạt động. Cư dân đang mở app sẽ thấy cảnh báo và có thể xác nhận đã đọc. Đây là cảnh báo trong ứng dụng, không phải SMS hay thông báo đẩy khi tắt app.
 
-1. Trong **Gửi thông báo**, chọn kỳ và loại thông báo. Bấm **Tải danh sách**, chọn các căn cần nhận rồi xác nhận gửi. Với **Thông báo kỳ thu**, chọn **Mô phỏng email** để ghi thêm kết quả mô phỏng theo địa chỉ email của tài khoản cư dân đang hoạt động. Kết quả hiển thị số căn thiếu địa chỉ nhận.
+1. Trong **Gửi thông báo**, chọn kỳ và loại thông báo. Trên web, đổi kỳ hoặc loại thông báo sẽ tự tải lại danh sách. Bấm **Tải danh sách**, chọn các căn cần nhận rồi xác nhận gửi. Gửi khi chưa chọn căn nào sẽ được nhắc; trước khi gửi BlueMoon hỏi lại loại thông báo, kỳ và số căn. Với **Thông báo kỳ thu**, chọn **Mô phỏng email** để ghi thêm kết quả mô phỏng theo địa chỉ email của tài khoản cư dân đang hoạt động. Kết quả hiển thị số căn thiếu địa chỉ nhận.
 2. Mở **Lịch sử gửi** để kiểm tra căn hộ, kỳ, số tiền và thời điểm gửi trong ứng dụng. Mỗi căn nhận một thông báo phát hành cho mỗi kỳ và tối đa một nhắc nợ mỗi ngày cho kỳ đó.
 3. Mở **Lịch sử email** và bấm **Làm mới** để xem địa chỉ nhận, thời điểm và kết quả. Trạng thái **Gửi giả lập** cho biết ứng dụng đã ghi lịch sử mà không gửi thư.
 4. Trong **Lịch nhắc nợ**, bật nhắc định kỳ, chọn khoảng cách từ 1 đến 30 ngày rồi bấm **Lưu lịch nhắc**. BlueMoon kiểm tra lịch khi ứng dụng JavaFX hoặc máy chủ web đang chạy. Nếu cả hai đều tắt, hệ thống không gửi nhắc nợ trong thời gian đó.
@@ -119,7 +119,7 @@ Chỉ Ban quản trị có thể vào **Cảnh báo khẩn cấp** để gửi �
 - Trong **Lịch sử nộp tiền → Sao kê phí cả năm**, chọn năm rồi bấm **Lưu PDF chưa ký** để lưu bản đối chiếu. Để tải bản ký số, bấm **Mở trang tải PDF ký số** hoặc mở địa chỉ HTTPS do Ban quản trị cung cấp. Đăng nhập bằng tài khoản cư dân, nhập **Năm sao kê** và bấm **Tải PDF ký số**. Sao kê cộng tiền theo ngày thực nhận, ghi riêng các khoản hoàn hoặc hủy theo ngày hiệu lực và in tổng thực thu. Mở tệp bằng trình đọc PDF để xem chữ ký và chứng thư của đơn vị.
 - Trên web BlueMoon, mở **Sao kê phí hằng năm**, nhập **Năm sao kê** và bấm **Xem sao kê**. Nếu có giao dịch, chọn **Tải sao kê PDF**. Máy chủ ký tệp khi đã cấu hình chứng thư. Nếu chưa có chứng thư, tên tệp có đuôi `-chua-ky.pdf`.
 - Bấm biểu tượng chuông để mở **Thông báo thu phí**, nơi hiển thị thông báo kỳ thu, nhắc nợ và xác nhận đã nhận tiền của căn hộ. Bấm **Làm mới** để cập nhật. Dùng mã `PT-…` trong xác nhận để tìm và xuất biên lai tại **Lịch sử nộp tiền**.
-- Mở **Phí & công nợ → Thanh toán**. Ở dòng còn nợ, mở **Thao tác → Chuyển khoản**. Bấm **Xem mã QR demo** để xem số tiền và mã đối chiếu. Khi thấy **DEMO – Không chuyển tiền thật**, chỉ dùng dữ liệu giả để thử gửi đối chiếu. Với tài khoản nhận đã cấu hình, nút **Xem mã QR** mở mã của khoản đang xem. Kiểm tra người nhận, số tài khoản và số tiền trước khi chuyển.
+- Mở **Phí & công nợ → Thanh toán**. Ở dòng còn nợ, mở **Thao tác → Chuyển khoản**. Bấm **Xem mã QR demo** để xem số tiền và mã đối chiếu. Khi thấy **DEMO: Không chuyển tiền thật**, chỉ dùng dữ liệu giả để thử gửi đối chiếu. Với tài khoản nhận đã cấu hình, nút **Xem mã QR** mở mã của khoản đang xem. Kiểm tra người nhận, số tài khoản và số tiền trước khi chuyển.
 - Sau khi chuyển tiền, nhập tên người chuyển, ngày, số tiền và mã giao dịch do ngân hàng cấp rồi bấm **Gửi đối chiếu**. Mở **Phí & công nợ → Chuyển khoản** để theo dõi kết quả. Công nợ giảm sau khi kế toán xác nhận. Nếu giao dịch bị từ chối, xem lý do trước khi gửi lại.
 - Mở **Yêu cầu của tôi** để gửi nội dung cần hỗ trợ và theo dõi trạng thái. Từ **Tổng quan**, bấm **Gửi yêu cầu mới** để mở biểu mẫu ngay.
 
@@ -138,7 +138,7 @@ Chỉ Ban quản trị có thể vào **Cảnh báo khẩn cấp** để gửi �
 ## In, xuất và xem số liệu
 
 - Lọc đúng kỳ và căn hộ trước khi in thông báo hoặc xuất CSV. Trên web chọn **Xem sổ → In thông báo cả kỳ**, dùng Ctrl+P để lưu PDF. Trong **Lịch sử thu**, đánh dấu từ 1 đến 128 phiếu rồi chọn **Tải biên lai đã chọn (PDF)**.
-- Trên web, cư dân mở **Xác nhận chuyển khoản**, chọn khoản còn nợ rồi bấm **Xem hướng dẫn chuyển khoản**. Mỗi khoản có một mã `BM` riêng. Mã mẫu có cảnh báo **DEMO – Không chuyển tiền thật**. Giao dịch gộp nhiều mã cần kế toán đối chiếu thủ công.
+- Trên web, cư dân mở **Xác nhận chuyển khoản**, chọn khoản còn nợ rồi bấm **Xem hướng dẫn chuyển khoản**. Mỗi khoản có một mã `BM` riêng. Mã mẫu có cảnh báo **DEMO: Không chuyển tiền thật**. Giao dịch gộp nhiều mã cần kế toán đối chiếu thủ công.
 - Kế toán mở **Chi phí → Lịch sử sửa** để xem nội dung trước và sau mỗi lần sửa, người sửa và thời điểm. Lịch sử bắt đầu từ khi nâng cấp.
 - Để tra cứu tháng cũ trong JavaFX, nhập tháng theo dạng `2026-10` rồi chọn **Xem báo cáo**. Trang **Công nợ theo căn** trong Excel tháng ghi số phải thu, đã thu hồi và còn nợ của kỳ theo mã căn.
 - Trong **Báo cáo thu-chi**, chọn tháng rồi bấm **Xuất Excel tháng** để lưu `.xlsx` hoặc **Xuất PDF tháng** để lưu `.pdf`. Mục **Xuất PDF năm** lấy cả 12 tháng của năm đang chọn. Nếu máy đã cấu hình chứng thư ký báo cáo, mở mục chữ ký trong trình đọc PDF để kiểm tra chứng thư và tính toàn vẹn. Khi chưa cấu hình, PDF ghi rõ trạng thái chưa ký.
