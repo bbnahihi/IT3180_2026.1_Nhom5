@@ -69,6 +69,16 @@ Mở `https://localhost:8443`. Caddy cấp chứng chỉ cục bộ cho `localho
 
 Web độc lập chạy MySQL riêng trong Docker và khởi tạo dữ liệu trống, không sao chép dữ liệu hay tài khoản mẫu của desktop. Chạy lại script để khởi động lại toàn bộ stack.
 
+## Link cố định qua Cloudflare Tunnel
+
+Dùng [Docker Compose và Cloudflare Named Tunnel](docs/operations/NAMED_TUNNEL.md) cho bản demo riêng. Tạo quản trị viên ở máy cục bộ trước, sau đó cấu hình hostname thuộc tên miền của bạn trên Cloudflare, trỏ tới `http://proxy:80` và cấp `TUNNEL_TOKEN` cho phiên PowerShell. Thay `demo.example.org` bằng hostname đó.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\start-web.ps1 -NamedTunnel -Domain demo.example.org
+```
+
+Docker chạy cả `cloudflared`, Caddy, Java và MySQL. Chế độ này giữ nguyên volume web, không công bố cổng trên máy chủ. URL giữ nguyên khi khởi động lại. Máy chủ cần chạy và có mạng để phục vụ người dùng.
+
 ## Dữ liệu demo và VietQR
 
 `BLUEMOON_PROFILE` mặc định là `demo`. Ở chế độ này, OTP cố định, email được mô phỏng và VietQR luôn dùng người nhận mẫu **Ban Quản lý Chung cư BlueMoon**: BIN `000000`, số tài khoản `0000000001`, số tiền còn nợ và nội dung `BM` kèm ID khoản thu. Mã QR hiển thị dòng **DEMO: Không chuyển tiền thật.** và BlueMoon tạo ảnh ngay trong ứng dụng.

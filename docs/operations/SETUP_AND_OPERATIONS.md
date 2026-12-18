@@ -75,7 +75,7 @@ Thông tin trong `compose.yaml` chỉ dùng cho local/demo, không dùng với d
 
 ## Triển khai web
 
-Ba lựa chọn, **không cần chạy đồng thời**. Desktop vẫn dùng `compose.yaml` và `javafx:run`. Muốn dùng chung dữ liệu ngay trên máy, làm theo [README](../../README.md#chạy-web-và-triển-khai-cloudflare). Không mở cổng MySQL, cổng Java 8090 hoặc giao diện quản trị Docker ra Internet. Các cấu hình triển khai dưới đây dành cho **demo kín**, có lớp xác thực `preview` trước đăng nhập ứng dụng. Chỉ dùng dữ liệu giả vì OTP cố định và email mô phỏng. Không gửi khóa qua Git, ảnh chụp hay log.
+**Phương án chính cho link cố định** là [Docker Compose và Cloudflare Named Tunnel](NAMED_TUNNEL.md). Các lựa chọn bên dưới chạy độc lập. Desktop vẫn dùng `compose.yaml` và `javafx:run`. Muốn dùng chung dữ liệu ngay trên máy, làm theo [README](../../README.md#chạy-web-dùng-chung-dữ-liệu-desktop). Không mở cổng MySQL, cổng Java 8090 hoặc giao diện quản trị Docker ra Internet. Các cấu hình triển khai dưới đây dành cho **demo kín**, có lớp xác thực `preview` trước đăng nhập ứng dụng. Chỉ dùng dữ liệu giả vì OTP cố định và email mô phỏng. Không gửi khóa qua Git, ảnh chụp hay log.
 
 ### 1. Cloudflare Containers — không phải bật máy cá nhân
 
@@ -118,7 +118,7 @@ Chạy `powershell -ExecutionPolicy Bypass -File .\start-web.ps1`. Docker Compos
 powershell -ExecutionPolicy Bypass -File .\start-web.ps1 -Tunnel -Domain ten-ngau-nhien.trycloudflare.com -SkipBuild
 ```
 
-**Tên miền cố định**: tạo Cloudflare Tunnel với public hostname trỏ tới `http://127.0.0.1:18091`, giữ nguyên Host, bắt buộc HTTPS tại Cloudflare và không cache nội dung. Chạy `powershell -ExecutionPolicy Bypass -File .\start-web.ps1 -Tunnel -Domain demo.example.org` với hostname của mình. Nếu đã chạy connector dạng service thì không cần token trong shell. Nếu chưa, đưa `TUNNEL_TOKEN` vào môi trường từ kho bí mật trước khi chạy, script sẽ chạy `cloudflared` ở foreground. Không ghi token vào lệnh hoặc source.
+**Nếu đã cài connector trực tiếp trên máy chủ**, tạo Cloudflare Tunnel với public hostname trỏ tới `http://127.0.0.1:18091`, giữ nguyên Host, bắt buộc HTTPS tại Cloudflare và không cache nội dung. Khi dùng `-NamedTunnel` trong Docker, địa chỉ tương ứng là `http://proxy:80`. Chạy `powershell -ExecutionPolicy Bypass -File .\start-web.ps1 -Tunnel -Domain demo.example.org` với hostname của mình. Nếu đã chạy connector dạng service thì không cần token trong shell. Nếu chưa, đưa `TUNNEL_TOKEN` vào môi trường từ kho bí mật trước khi chạy, script sẽ chạy `cloudflared` ở foreground. Không ghi token vào lệnh hoặc source.
 
 Chỉ chia sẻ URL HTTPS sau khi tạo quản trị viên. Tunnel cần máy chủ đang bật. Dừng connector để ngừng chia sẻ rồi chạy lại script không có `-Tunnel -Domain` để trở về localhost. Mỗi lần đổi origin đều làm mất phiên web cũ. Để dừng mà không xóa dữ liệu, chọn **Stop** cho nhóm `bluemoon-web` trong Docker Desktop. Không xóa volume.
 

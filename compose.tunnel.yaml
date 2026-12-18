@@ -1,0 +1,16 @@
+# Use with compose.web.yaml. Cloudflare's published route must point to http://proxy:80.
+services:
+  proxy:
+    ports: !reset []
+  cloudflared:
+    image: cloudflare/cloudflared:2026.10.0
+    command: ["tunnel", "run"]
+    restart: unless-stopped
+    depends_on:
+      proxy:
+        condition: service_healthy
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Supply the named tunnel token to the connector}
+    networks: [public]
+    read_only: true
+    security_opt: [no-new-privileges:true]

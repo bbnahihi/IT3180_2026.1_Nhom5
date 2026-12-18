@@ -19,6 +19,8 @@ services:
     networks: [database]
   app:
     build: .
+    # Size the Java heap against the app budget instead of the entire Docker VM.
+    mem_limit: ${WEB_APP_MEMORY:-1g}
     restart: unless-stopped
     depends_on:
       db:

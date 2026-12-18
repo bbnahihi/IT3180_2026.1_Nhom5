@@ -1,11 +1,17 @@
 param(
     [string]$Domain = '',
     [switch]$Tunnel,
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    [switch]$NamedTunnel
 )
 $ErrorActionPreference = 'Stop'
 if ($Domain -and ($Domain.Length -gt 253 -or $Domain -notmatch '^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$')) {
     throw 'Supply only a DNS hostname, without scheme, path or port.'
+}
+if ($NamedTunnel) {
+    if ($Tunnel) { throw 'Choose either -NamedTunnel (Docker) or -Tunnel (host).' }
+    if (!$Domain -or $Domain -like '*.trycloudflare.com') { throw 'Supply a fixed DNS hostname with -Domain.' }
+    if ([string]::IsNullOrWhiteSpace($env:TUNNEL_TOKEN)) { throw 'Set TUNNEL_TOKEN in the current environment first.' }
 }
 if ($Tunnel -and !$Domain) { throw 'Supply the public Cloudflare hostname with -Domain.' }
 if ($Domain -like '*.trycloudflare.com' -and !$Tunnel) { throw 'Quick Tunnel requires -Tunnel.' }
@@ -33,8 +39,8 @@ $env:WEB_HTTP_LISTEN = '127.0.0.1:18091'
 $env:WEB_HTTPS_LISTEN = '127.0.0.1:8443'
 if ($Domain) {
     $env:WEB_ORIGIN = "https://$Domain"
-    if ($Tunnel) {
-        # The tunnel terminates TLS. Only the local tunnel client can reach this listener.
+    if ($Tunnel -or $NamedTunnel) {
+        # Cloudflare terminates TLS. Caddy must still match the public Host.
         $env:WEB_SITE = "http://$Domain"
     } else {
         $env:WEB_SITE = $env:WEB_ORIGIN
@@ -43,12 +49,16 @@ if ($Domain) {
     }
 }
 $compose = @('compose', '--env-file', $envFile, '-f', (Join-Path $PSScriptRoot 'compose.web.yaml'))
+if ($NamedTunnel) { $compose += @('-f', (Join-Path $PSScriptRoot 'compose.tunnel.yaml')) }
 $options = @('up', '-d', '--wait', '--wait-timeout', '180')
 if (!$SkipBuild) { $options += '--build' }
 docker @compose @options
 if ($LASTEXITCODE) { throw 'Web deployment failed. Check Docker Compose logs.' }
 Write-Output "Web address: $env:WEB_ORIGIN"
 Write-Output "Access gate: preview (password in $keyFile). Use only synthetic data with demo OTP."
+if ($NamedTunnel) {
+    Write-Output 'Docker tunnel origin: http://proxy:80. Preserve Host and verify connector health in Cloudflare.'
+}
 if ($Tunnel) {
     Write-Output 'Cloudflare Tunnel origin: http://127.0.0.1:18091 (preserve the public Host header).'
     if ($env:TUNNEL_TOKEN) {
