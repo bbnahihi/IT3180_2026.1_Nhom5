@@ -1,6 +1,17 @@
 # BlueMoon
 
-BlueMoon là ứng dụng quản lý chung cư cho ban quản trị, kế toán và cư dân. Ứng dụng chạy trên máy bằng JavaFX và chạy trên trình duyệt bằng máy chủ web tích hợp; hai giao diện dùng chung một cơ sở dữ liệu MySQL.
+BlueMoon giúp ban quản trị quản lý hồ sơ chung cư, kế toán lập kỳ thu và đối soát tiền vào, cư dân tra cứu công nợ và gửi yêu cầu. Ứng dụng có giao diện JavaFX và giao diện web.
+
+[Hướng dẫn theo vai trò](docs/user-guide/USER_GUIDE.md) · [Đối soát ngân hàng](docs/user-guide/USER_GUIDE.md#nhập-và-đối-chiếu-sao-kê) · [Triển khai với tên miền cố định](docs/operations/NAMED_TUNNEL.md) · [Mục lục tài liệu](docs/README.md)
+
+## Chọn cách chạy
+
+| Nhu cầu | Cách mở ứng dụng | Dữ liệu |
+|---|---|---|
+| Thử các nghiệp vụ trên Windows | [Ứng dụng desktop](#chạy-ứng-dụng-desktop) | MySQL của desktop với dữ liệu mẫu khi khởi tạo lần đầu |
+| Dùng trình duyệt trên cùng máy | [Web cục bộ](#chạy-web-dùng-chung-dữ-liệu-desktop) tại `http://127.0.0.1:8090` | Chung tài khoản và sổ thu với desktop |
+| Tạo hệ thống riêng cho buổi demo | [Web HTTPS độc lập](#chạy-web-https-độc-lập) tại `https://localhost:8443` | MySQL riêng, tạo quản trị viên ở `/setup` khi chạy lần đầu |
+| Chia sẻ một URL cố định | [Docker và Cloudflare Named Tunnel](#link-cố-định-qua-cloudflare-tunnel) | Giữ nguyên dữ liệu của web HTTPS độc lập |
 
 ![Bảng điều khiển Ban quản trị BlueMoon với dữ liệu minh họa](docs/images/tong-quan.png)
 
@@ -15,15 +26,19 @@ BlueMoon là ứng dụng quản lý chung cư cho ban quản trị, kế toán 
 
 ## Yêu cầu
 
-JDK 25, Git và Docker Desktop đang chạy. Dự án dùng Maven Wrapper nên không cần cài Maven riêng; lần chạy đầu cần mạng để tải thư viện.
+Cài Git và mở Docker Desktop. Desktop và web dùng chung dữ liệu desktop cần JDK 25 trên máy. Web HTTPS độc lập và Named Tunnel dùng Java trong Docker. Để chạy Named Tunnel, dùng Docker Compose từ v2.24.4 và một tên miền quản lý DNS trên Cloudflare.
+
+Mở PowerShell và tải dự án. Lần chạy đầu cần kết nối mạng để tải thư viện và image Docker.
 
 ```powershell
 git clone https://github.com/tmd64/IT3180_2026.1_Nhom5.git
 Set-Location IT3180_2026.1_Nhom5
-.\mvnw.cmd -version
+docker compose version
 ```
 
-Lệnh trên hiển thị phiên bản Java mà Maven đang dùng. Khi máy có nhiều bản JDK, trỏ `JAVA_HOME` tới JDK 25 trước khi chạy:
+Chạy các lệnh tiếp theo từ thư mục chứa `README.md`. `git clone` mặc định lấy nhánh `main`. Nếu đang đọc hướng dẫn trên nhánh khác, chuyển sang đúng nhánh bằng `git switch <tên-nhánh>` trước khi chạy. Với Named Tunnel, kiểm tra thư mục có cả `compose.web.yaml` và `compose.tunnel.yaml`.
+
+Nếu dùng Maven Wrapper, kiểm tra phiên bản Java bằng `.\mvnw.cmd -version`. Khi máy có nhiều bản JDK, đặt `JAVA_HOME` trỏ tới JDK 25.
 
 ```powershell
 $env:JAVA_HOME = 'C:\duong-dan\to\jdk-25'
@@ -85,7 +100,13 @@ Docker chạy cả `cloudflared`, Caddy, Java và MySQL. Chế độ này giữ 
 
 Với `BLUEMOON_PROFILE=production`, ứng dụng dùng người nhận từ `BLUEMOON_BANK_NAME`, `BLUEMOON_BANK_HOLDER`, `BLUEMOON_BANK_ACCOUNT` và `BLUEMOON_BANK_BIN`. Khi cấu hình thiếu, sai định dạng hoặc dùng BIN mẫu, ứng dụng ẩn mã QR và hướng dẫn liên hệ ban quản trị. Chỉ dùng thông tin ngân hàng đã được ban quản trị xác minh.
 
-Kế toán nhập giao dịch tiền vào và xử lý giao dịch chưa tự khớp tại **Công nợ & thu tiền → Sao kê ngân hàng**. Định dạng CSV và cách kiểm tra kết quả nằm trong [hướng dẫn sử dụng](docs/user-guide/USER_GUIDE.md#nhập-và-đối-chiếu-sao-kê).
+## Quy trình thu phí và đối soát
+
+1. **Ban quản trị** cập nhật căn hộ, ngày chuyển đến và đơn giá.
+2. **Kế toán** nhập hóa đơn tiện ích, [xem trước và phát hành kỳ thu](docs/user-guide/USER_GUIDE.md#chuẩn-bị-và-phát-hành-kỳ-thu), rồi kiểm tra số phải thu trên bảng kê sau khi cấn trừ tiền nộp trước.
+3. **Cư dân** xem công nợ và gửi thông tin chuyển khoản. **Kế toán** kiểm tra tiền vào trước khi xác nhận.
+4. **Kế toán** [nhập sao kê CSV và kiểm tra chênh lệch](docs/user-guide/USER_GUIDE.md#nhập-và-đối-chiếu-sao-kê). Nếu đã xác nhận chuyển khoản trước khi nhập CSV, đối chiếu với số phiếu cũ để tránh thu hai lần.
+5. Kiểm tra các giao dịch còn chờ và [chốt sổ](docs/user-guide/USER_GUIDE.md#chốt-sổ-và-mở-lại) sau khi đối chiếu xong.
 
 ## Khôi phục mật khẩu bằng OTP
 
@@ -112,7 +133,7 @@ Trong **Thu phí → Thông báo thu phí**, quản trị viên và kế toán c
 
 ## Báo cáo thu - chi trên điện thoại
 
-Quản trị viên và kế toán mở trang báo cáo BlueMoon trên trình duyệt điện thoại, chọn tháng và xem biểu đồ thu - chi cùng tỷ lệ thu hồi công nợ. Cư dân dùng cùng địa chỉ để tải sao kê phí cả năm của hộ mình. Trang dùng chung dữ liệu và tài khoản với BlueMoon desktop. Xem [cấu hình HTTPS](docs/operations/SETUP_AND_OPERATIONS.md#báo-cáo-thu--chi-trên-điện-thoại) và [cấu hình ký số PDF](docs/operations/SETUP_AND_OPERATIONS.md#ký-số-báo-cáo-pdf-năm).
+Quản trị viên và kế toán mở trang báo cáo BlueMoon trên trình duyệt điện thoại, chọn tháng và xem biểu đồ thu - chi cùng tỷ lệ thu hồi công nợ. Cư dân dùng cùng địa chỉ để tải sao kê phí cả năm của hộ mình. Trang dùng chung dữ liệu và tài khoản với BlueMoon desktop. Xem [cấu hình HTTPS](docs/operations/SETUP_AND_OPERATIONS.md#báo-cáo-thu-chi-trên-điện-thoại) và [cấu hình ký số PDF](docs/operations/SETUP_AND_OPERATIONS.md#ký-số-báo-cáo-pdf-năm).
 
 ## Cấu hình kết nối
 
@@ -151,17 +172,12 @@ npm.cmd install --prefix .tools/web-qa --no-save playwright@1.65.2
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\test-web.ps1
 ```
 
-Script dùng database riêng trên RAM và không cần chạy `start-web.ps1`. Ảnh giao diện JavaFX nằm ở `target/ui-review`, ảnh web và cây trợ năng ở `target/web-review`.
+Script dùng MySQL tạm trong RAM và tự khởi động dịch vụ kiểm thử. Ảnh giao diện JavaFX nằm ở `target/ui-review`, ảnh web và cây trợ năng ở `target/web-review`.
 
-Các tài liệu hay dùng:
+Để kiểm tra đường đi từ mạng Docker của `cloudflared` đến Caddy, Java và MySQL, chạy lệnh sau. Bài thử dùng hostname giả, kiểm tra cổng, xác thực và trang đăng nhập. Không cần token hay kết nối Cloudflare.
 
-- [PM: quyết định merge và điều kiện nghiệm thu](docs/guides/PM.md)
-- [QA: cách kiểm tra và căn cứ đạt](docs/qa/QA.md)
-- [Dev: cấu trúc, nghiệp vụ và cách sửa](docs/guides/DEV.md)
-- [Quy tắc nghiệp vụ chi tiết](docs/guides/NGHIEP_VU.md)
-- [Đặc tả yêu cầu](docs/srs/REQUIREMENTS.md)
-- [Hướng dẫn sử dụng](docs/user-guide/USER_GUIDE.md)
-- [Cài đặt và vận hành](docs/operations/SETUP_AND_OPERATIONS.md)
-- [Từ điển dữ liệu](docs/data/DATA_DICTIONARY.md)
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\test-web.ps1 -TunnelOrigin
+```
 
-Chi tiết từng file nằm trong [mục lục tài liệu](docs/README.md).
+Xem [mục lục tài liệu](docs/README.md) để tra cứu đặc tả, quy tắc nghiệp vụ, sơ đồ, dữ liệu và hướng dẫn kiểm thử.

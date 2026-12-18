@@ -45,7 +45,10 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 
 - Kế toán ghi nhận tiền mặt hoặc chuyển khoản cho từng khoản phải thu.
 - Tiền nhận cấn vào khoản đang chọn; phần dư giữ lại cho căn hộ và có thể cấn vào kỳ phát hành sau.
-- Mã giao dịch dùng để từ chối ghi nhận trùng mã. Kế toán có thể ghép dòng sao kê với đóng góp chuyển khoản đã ghi nhận khi khớp mã, ngày và số tiền. Việc ghép không tạo thêm phiếu.
+- Khi kế toán nhập lại các dòng sao kê giống hệt, số phiếu và tổng tiền thu giữ nguyên. Nếu một mã đã nhập có dữ liệu khác, hệ thống từ chối lần nhập đó.
+- Khi kế toán đã xác nhận chuyển khoản, dòng sao kê khớp mã, ngày và số tiền được gắn với phiếu hợp lệ chưa ghép trong kỳ mở. Thiếu mã `BM` trong nội dung vẫn cho phép ghép. Mã `BM` mâu thuẫn với phiếu ngăn tự động ghép.
+- Nếu mã sao kê khác mã đã xác nhận, kế toán có thể ghép với phiếu cũ khi mã `BM` và số tiền xác định duy nhất giao dịch, ngày hạch toán cách ngày báo và ngày thu tối đa 3 ngày. Báo chuyển khoản đang chờ cần khớp đúng ngày. [Quy tắc đối soát](../guides/NGHIEP_VU.md#đối-soát-sao-kê-ngân-hàng) mô tả từng trường hợp.
+- Kế toán có thể ghép dòng sao kê với đóng góp chuyển khoản đã ghi nhận khi khớp mã, ngày và số tiền. Ghép với phiếu hoặc đóng góp đã có phải giữ nguyên số tiền đã thu, số dư và công nợ.
 - Mỗi thông báo thu phí mới lưu các dòng chi tiết tại thời điểm gửi để hiển thị trong hộp thư và email. Thông báo cũ thiếu chi tiết chỉ hiển thị nội dung đã lưu.
 - Người dùng tra cứu bảng kê, công nợ, lịch sử thu, in thông báo và xuất CSV. Quản trị viên và kế toán in thông báo cả kỳ. Tải PDF nhiều biên lai chỉ thành công nếu người dùng được xem tất cả phiếu đã chọn.
 - Mã `BM` của từng khoản dùng chung cho thông báo, VietQR và đối soát. VietQR chỉ dùng cho khoản còn nợ. Bản demo luôn dùng người nhận mô phỏng và hiển thị cảnh báo. Bản production cần cấu hình đầy đủ người nhận. Giao dịch có nhiều mã cần đối soát thủ công.

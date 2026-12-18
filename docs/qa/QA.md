@@ -27,7 +27,7 @@ Với UI-27, bài kiểm thử xác minh số điện thoại của tài khoản
 | F-01, F-05. Chốt sổ, phát hành phí tiện ích | `MySqlPeriodCloseTest`, `MySqlSprint2BillingTest` | Thao tác theo UI-29 trên bản sao dữ liệu |
 | F-02, F-04, F-14. Căn hộ, tài khoản và phạm vi theo hộ | `MySqlBillingFlowTest`, `MySqlAccountLifecycleTest`, `MySqlHouseholdTest`, `DesktopAcceptanceTest` | Đối chiếu quyền xem phiếu thu chung trong hộ và quy trình bàn giao với ban quản trị |
 | F-03. Danh sách nhân khẩu | `ResidentRosterExporterTest`, `ResidentRosterInlineTemplateTest`, `MySqlRecordPagesTest` | Đối chiếu bản xuất với mẫu XLSX được đơn vị tiếp nhận duyệt |
-| F-06, F-07. Mã giao dịch và đối soát | `MySqlPaymentCorrectionTest`, `MySqlBankVarianceTest`, `MySqlBillingFlowTest` | Kiểm tra dữ liệu trùng giữa hai sổ trước khi nâng cấp |
+| F-06, F-07. Mã giao dịch và đối soát | `BankStatementTest`, `MySqlTransferSubmissionTest`, `MySqlWebFinanceTest`, `MySqlPaymentCorrectionTest`, `MySqlBankVarianceTest`, `MySqlBillingFlowTest` | [Đối chiếu phiếu và số dư trước và sau khi nhập CSV](#kiểm-tra-đối-soát-ngân-hàng) |
 | F-08, F-13. Thông báo, email và cảnh báo khẩn | `MySqlResidentNoticeTest`, `ResidentNoticeServiceTest` | Chỉ dùng email mô phỏng khi demo. Chạy UI-28 bằng dữ liệu thử |
 | F-09. Xuất và ký báo cáo | `MonthlyReportExportTest` | Chưa kiểm tra chứng thư được đơn vị phê duyệt |
 | F-11. Phân trang và giới hạn xuất | `MySqlPagingTest`, `ResidentDirectoryTest` | Tải đồng thời và độ trễ khi mất kết nối |
@@ -41,9 +41,31 @@ Với UI-27, bài kiểm thử xác minh số điện thoại của tài khoản
 | RAW-018. Phát hành đồng thời với thu tiền | `MySqlLateFeeTest` dùng hai kết nối trên `race_qa`. Kiểm tra cả nâng cấp, chính sách duyệt tay và hủy kỳ khi mã khoản lãi bị trùng | Nợ 1.000.000 đồng, thu 250.000 đồng trước khi phát hành. Lãi 3,65% trong 10 ngày là 750 đồng. Chỉ có một quyết định |
 | Khách, đánh giá bảo trì, bỏ phiếu, thẻ, nhà thầu và lãi | `MySqlCommunityTest`, `MySqlFacilitiesTest`, `MySqlLateFeeTest`, `MySqlWebFinanceTest` | Chỉ dùng quy định giả lập. Không ghi nhận khoản thật hoặc điều khiển cửa |
 
+### Kiểm tra đối soát ngân hàng
+
+Chạy nhóm kiểm thử trên MySQL tạm từ thư mục gốc dự án.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\test-isolated.ps1 -Tests 'BankStatementTest,MySqlTransferSubmissionTest,MySqlBankVarianceTest,MySqlWebFinanceTest'
+```
+
+Khi kiểm tra thủ công, dùng dữ liệu giả trong môi trường riêng. Chuẩn bị một khoản còn nợ 400.000 đồng và một báo chuyển khoản 125.000 đồng. Dùng [mẫu CSV](../user-guide/USER_GUIDE.md#chuẩn-bị-csv) với mã khoản thu của môi trường thử. Tạo dữ liệu độc lập cho mỗi tình huống.
+
+| Tình huống | Kết quả cần kiểm tra |
+|---|---|
+| Xác nhận trước, nhập CSV trùng mã, ngày và số tiền, nội dung thiếu `BM` | Dòng sao kê gắn với phiếu cũ. Bỏ lọc giao dịch chờ để kiểm tra mã phiếu. Còn nợ 275.000 đồng. |
+| Nhập lại CSV vừa ghép | Vẫn một phiếu, còn nợ 275.000 đồng. |
+| Đã xác nhận, mã ngân hàng khác, đúng `BM` và số tiền, lệch một ngày, chỉ khớp một phiếu | Chọn **Ghép với phiếu đã thu**. Kiểm tra mã phiếu cũ và số dư trước, sau thao tác. |
+| Báo chuyển khoản đang chờ, nhập sao kê cùng ngày, khớp mã và số tiền | Chưa có phiếu trước khi duyệt. Sau khi xác nhận, cả hai bản ghi trỏ đến một phiếu. |
+| Nhiều báo chuyển khoản cùng khớp hoặc mã `BM` mâu thuẫn với phiếu | Không tự ghi thêm tiền. Kiểm tra dòng chờ và các ngoại lệ của tháng. |
+
 ### Xác minh trình duyệt và triển khai
 
-Chạy [kiểm tra web trong README](../../README.md#kiểm-tra-và-tài-liệu) trên máy có Chrome, Edge và Docker. Kịch bản khởi động stack QA riêng trên `localhost:18443`, yêu cầu 401 nếu thiếu khóa, sau đó đăng nhập ba vai trò, kiểm tra `Origin`, cookie, logo, phông chữ, nhóm chức năng theo vai trò, giao diện sáng/tối sau khi tải lại, menu ở 390 px, tên bảng, tràn ngang, cảnh báo QR demo và tải PDF/XLSX quản trị. Với tài khoản kế toán, mỗi trình duyệt ghi 350 đồng vào một ngày riêng, lọc đúng ngày đó, kiểm tra số dòng, tổng chi và mở lịch sử sửa. Xem ảnh và cây trợ năng tại `target/web-review`. Chỉ ngoại lệ chứng chỉ localhost trong trình duyệt thử. Không suy diễn kết quả thành nghiệm thu mobile, trình đọc màn hình hay mọi luồng nhập liệu.
+Chạy [kiểm tra web trong README](../../README.md#kiểm-thử) trên máy có Chrome, Edge và Docker. Kịch bản khởi động stack QA riêng trên `localhost:18443`, yêu cầu 401 nếu thiếu khóa, sau đó đăng nhập ba vai trò, kiểm tra `Origin`, cookie, logo, phông chữ, nhóm chức năng theo vai trò, giao diện sáng/tối sau khi tải lại, menu ở 390 px, tên bảng, tràn ngang, cảnh báo QR demo và tải PDF/XLSX quản trị. Với tài khoản kế toán, mỗi trình duyệt ghi 350 đồng vào một ngày riêng, lọc đúng ngày đó, kiểm tra số dòng, tổng chi và mở lịch sử sửa. Xem ảnh và cây trợ năng tại `target/web-review`. Chỉ ngoại lệ chứng chỉ localhost trong trình duyệt thử. Không suy diễn kết quả thành nghiệm thu mobile, trình đọc màn hình hay mọi luồng nhập liệu.
+
+Khi phát hành kỳ thu trên Chrome và Edge, `test-web.ps1` thử gửi hai lần liên tiếp và kiểm tra chỉ một lần gửi được chấp nhận. Trên desktop, `DesktopAcceptanceTest` kiểm tra cả thao tác sửa tháng bị trùng và ghi nhận nộp dư. Sau khi lưu, người dùng phải thao tác được ngay trên màn hình chính.
+
+Với [Docker và Named Tunnel](../operations/NAMED_TUNNEL.md), chạy `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\test-web.ps1 -TunnelOrigin`. Bài thử kiểm tra cấu hình mạng kín và cổng host, yêu cầu HTTP 401 khi thiếu xác thực, sau đó kiểm tra `/healthz` và `/login` từ mạng Docker. DNS, HTTPS công khai và trạng thái connector cần kiểm tra riêng trên hostname triển khai.
 
 Lệnh `npm.cmd --prefix cloudflare run check` chỉ dựng image và kiểm tra gói Worker, không phát hành. Sau khi triển khai thật cần thử lại `/healthz`, tạo quản trị viên trên database mới, đăng nhập/đăng xuất và kiểm tra dữ liệu sau khi khởi động lại. Không dùng tài khoản demo trên database thật.
 

@@ -75,9 +75,18 @@ Thông tin trong `compose.yaml` chỉ dùng cho local/demo, không dùng với d
 
 ## Triển khai web
 
-**Phương án chính cho link cố định** là [Docker Compose và Cloudflare Named Tunnel](NAMED_TUNNEL.md). Các lựa chọn bên dưới chạy độc lập. Desktop vẫn dùng `compose.yaml` và `javafx:run`. Muốn dùng chung dữ liệu ngay trên máy, làm theo [README](../../README.md#chạy-web-dùng-chung-dữ-liệu-desktop). Không mở cổng MySQL, cổng Java 8090 hoặc giao diện quản trị Docker ra Internet. Các cấu hình triển khai dưới đây dành cho **demo kín**, có lớp xác thực `preview` trước đăng nhập ứng dụng. Chỉ dùng dữ liệu giả vì OTP cố định và email mô phỏng. Không gửi khóa qua Git, ảnh chụp hay log.
+### Tên miền cố định với Docker và Cloudflare Named Tunnel
 
-### 1. Cloudflare Containers — không phải bật máy cá nhân
+1. Kiểm tra Docker Compose từ v2.24.4 và hai tệp `compose.web.yaml`, `compose.tunnel.yaml` trong bản mã đang chạy.
+2. Chạy `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\start-web.ps1`. Mở `https://localhost:8443`, đăng nhập lớp ngoài bằng `preview` với mật khẩu trong `.tools/web/access.txt`, rồi tạo quản trị viên đầu tiên nếu cơ sở dữ liệu trống.
+3. Làm theo [hướng dẫn Named Tunnel](NAMED_TUNNEL.md) để tạo hostname, cấp token qua môi trường và chạy `-NamedTunnel`. Trên Cloudflare, đặt dịch vụ là `http://proxy:80`. Docker giữ nguyên volume web và đóng các cổng host khi chuyển chế độ.
+4. Xác nhận connector báo **Healthy**, thử đăng nhập từ mạng khác và kiểm tra lại sau khi khởi động lại Docker. Tên miền giữ nguyên khi IP thay đổi. Dịch vụ cần máy chạy Docker luôn có mạng.
+
+Web độc lập có MySQL riêng. Để cùng xem dữ liệu desktop trên máy cục bộ, dùng [web cục bộ ở cổng 8090](../../README.md#chạy-web-dùng-chung-dữ-liệu-desktop). Không công bố cổng MySQL, Java hoặc giao diện quản trị Docker ra Internet. Các cấu hình sau dành cho demo kín với OTP cố định và email mô phỏng. Chỉ dùng dữ liệu giả và giữ khóa ngoài Git, ảnh chụp và nhật ký.
+
+### Các cách triển khai khác
+
+#### 1. Cloudflare Containers
 
 Dùng khi có Cloudflare Workers hỗ trợ Containers (có thể tính phí), Docker đang chạy lúc build, Node.js 24 và một database MySQL 8.4 riêng, bền vững, truy cập được từ container qua TLS. Cấp tài khoản riêng trên đúng schema, gồm quyền tạo, sửa bảng và chỉ mục khi nâng cấp. Không dùng root. Chứng chỉ máy chủ MySQL phải hợp lệ với hostname và được JVM tin cậy. Không lưu MySQL trong filesystem tạm của container. Vercel hoặc Pages tĩnh không chạy trực tiếp HTTP server Java 25 này.
 
@@ -108,7 +117,7 @@ Lần đầu Worker trả **503** cho đến khi đủ cấu hình. Tại **Work
 
 Mở URL, đăng nhập bằng `preview` và `WEB_ACCESS_KEY`, xác nhận `/healthz` trả `ok`. Trên database trống, **tự tạo quản trị viên đầu tiên tại `/setup` trước khi chia sẻ khóa**. Chưa xác thực phải nhận 401; 403 thường do sai tên miền. Nếu thay cấu hình kết nối, khởi động lại container để nhận biến mới. Chỉ dùng một instance vì phiên ở RAM. Sau 35 phút không có request, container có thể ngủ; lần mở đầu chậm hơn, phải đăng nhập lại khi khởi động lại và nhắc nợ chỉ chạy khi JVM hoạt động. Tắt hoặc xóa deployment trong Cloudflare khi kết thúc demo để dừng phát sinh chi phí; sao lưu database riêng.
 
-### 2. Docker cục bộ hoặc Cloudflare Tunnel
+#### 2. Docker cục bộ hoặc connector cài trên máy chủ
 
 Chạy `powershell -ExecutionPolicy Bypass -File .\start-web.ps1`. Docker Compose khởi tạo MySQL riêng, ứng dụng và Caddy; không nạp lại dữ liệu mẫu. Cổng mặc định chỉ nghe loopback. Giữ kín và sao lưu `.tools/web/.env` cùng `.tools/web/access.txt` ngoài Git; nếu mất phải khôi phục đúng cặp khóa của volume. Mở `https://localhost:8443`, dùng tên `preview` và mật khẩu trong `access.txt`, sau đó tạo quản trị viên. Chứng chỉ phát hành bởi CA nội bộ của Caddy, không phải chứng chỉ công cộng.
 
@@ -122,7 +131,7 @@ powershell -ExecutionPolicy Bypass -File .\start-web.ps1 -Tunnel -Domain ten-nga
 
 Chỉ chia sẻ URL HTTPS sau khi tạo quản trị viên. Tunnel cần máy chủ đang bật. Dừng connector để ngừng chia sẻ rồi chạy lại script không có `-Tunnel -Domain` để trở về localhost. Mỗi lần đổi origin đều làm mất phiên web cũ. Để dừng mà không xóa dữ liệu, chọn **Stop** cho nhóm `bluemoon-web` trong Docker Desktop. Không xóa volume.
 
-### 3. Máy chủ Docker có DNS và IP công khai
+#### 3. Máy chủ Docker có DNS và IP công khai
 
 Chỉ khi muốn mở trực tiếp cổng 80/443, trỏ DNS tới máy chủ và chạy `powershell -ExecutionPolicy Bypass -File .\start-web.ps1 -Domain demo.example.org` **không** có `-Tunnel`. Caddy tự xin chứng chỉ. Cả hai cổng sẽ nghe trên mọi interface; bảo vệ bằng tường lửa và giới hạn người truy cập. Cần sao lưu MySQL trước các lần nâng cấp.
 
@@ -150,7 +159,7 @@ Chạy dịch vụ bằng JDK 25 rồi giữ tiến trình hoạt động.
 
 Dịch vụ yêu cầu STARTTLS và xác minh chứng thư của nhà cung cấp. Email chờ trong MySQL khi tiến trình dừng. **Lịch sử email** hiển thị kết quả máy chủ SMTP trả về. Nếu tiến trình dừng giữa lần gửi hoặc mất kết nối trước khi có phản hồi cuối, kiểm tra kết quả với nhà cung cấp trước khi gửi lại. Khi kiểm thử, dùng MySQL riêng, SMTP nội bộ và địa chỉ giả lập.
 
-## Báo cáo thu - chi trên điện thoại
+## Báo cáo thu chi trên điện thoại
 
 1. Dùng cùng database đã được BlueMoon desktop khởi tạo và cập nhật schema. Đặt `BLUEMOON_DB_URL`, `BLUEMOON_DB_USER` và `BLUEMOON_DB_PASSWORD` trong môi trường của dịch vụ trên máy chủ.
 2. Đặt `BLUEMOON_REPORT_ORIGIN` bằng địa chỉ HTTPS dành riêng cho báo cáo, ví dụ `https://baocao.example.org`. Dùng địa chỉ gốc, không thêm đường dẫn, dấu `/` cuối hoặc cổng mặc định `443`. Nếu dùng cổng HTTPS khác, ghi cổng trong địa chỉ. Đặt `BLUEMOON_REPORT_PORT` nếu cần đổi cổng nội bộ `8092`.

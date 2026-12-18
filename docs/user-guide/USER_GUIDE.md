@@ -2,8 +2,10 @@
 
 ## Bắt đầu
 
-1. Mở ứng dụng và đăng nhập bằng tên đăng nhập, email hoặc số điện thoại đã đăng ký.
-2. Khi thiết lập BlueMoon lần đầu, tạo tài khoản Ban quản trị theo hướng dẫn trên màn hình.
+Chọn phần hướng dẫn dành cho [Ban quản trị](#ban-quản-trị), [Kế toán](#kế-toán) hoặc [Cư dân](#cư-dân). Kế toán có thể mở thẳng [quy trình đối soát sao kê](#nhập-và-đối-chiếu-sao-kê).
+
+1. Với hệ thống trống, người phụ trách tạo tài khoản Ban quản trị đầu tiên theo hướng dẫn trên màn hình. Trên web độc lập, hoàn tất bước này tại `/setup` trước khi chia sẻ đường dẫn.
+2. Đăng nhập bằng tên đăng nhập, email hoặc số điện thoại đã đăng ký. Nếu dùng [bản demo trên desktop hoặc web cục bộ](../../README.md#chạy-ứng-dụng-desktop), chọn tài khoản mẫu theo vai trò.
 3. Thanh bên nhóm các chức năng theo vai trò. Thanh trên hiển thị nhóm và trang đang mở. Xong việc thì chọn **Đăng xuất**. Muốn đổi mật khẩu thì chọn **Đổi mật khẩu**.
 4. Dùng công tắc ở góc trên bên phải để đổi giao diện. Biểu tượng mặt trời là chế độ sáng, biểu tượng mặt trăng là chế độ tối. BlueMoon ghi nhớ lựa chọn cho lần mở sau trên cùng tài khoản hệ điều hành.
 
@@ -49,7 +51,8 @@ Trong **Công nợ & thu tiền → Đóng góp**, bấm **Tạo đợt đóng g
 1. Kiểm tra danh mục và đơn giá ở **Thu phí → Khoản thu**.
 2. Mở **Thu phí → Hóa đơn dịch vụ** để nhập, sửa hoặc xóa hóa đơn của tháng trước khi phát hành.
 3. Mở **Thu phí → Kỳ thu → Phát hành kỳ thu**, chọn tháng, ngày phát hành và hạn nộp. Bấm **Xem trước** để kiểm tra số căn, số khoản và tổng phải thu trước bù trừ. Xác nhận phát hành để tạo bảng kê. Mỗi tháng chỉ có một kỳ.
-4. Chọn **Bảng kê** để kiểm tra từng khoản trước khi in hoặc gửi thông báo.
+4. Trên desktop, kết quả phát hành hiện ngay trong danh sách kỳ thu. Nếu tháng đã tồn tại, sửa tháng trong hộp thoại hoặc mở kỳ đã có để kiểm tra. Nếu mất kết nối khi xác nhận, tải lại danh sách để kiểm tra kỳ vừa tạo trước khi thử lại.
+5. Chọn **Bảng kê** để kiểm tra từng khoản trước khi in hoặc gửi thông báo. Đối chiếu cả số phải thu, số đã cấn trừ và số còn nợ. Hộ có tiền nộp trước từ kỳ cũ có thể còn nợ ít hơn tổng tiền ở bước xem trước.
 
 Nếu có hộ mới sau khi phát hành, Ban quản trị cập nhật **Ngày hộ thực tế chuyển đến**. Kế toán mở menu **…** của kỳ trên desktop hoặc mở sổ kỳ trên web, chọn **Phát hành bổ sung**, kiểm tra danh sách căn và tổng tiền rồi xác nhận. Chỉ căn đang hoạt động, chuyển đến trong tháng và chưa có khoản thu trong kỳ mới xuất hiện. Phí dịch vụ và phí quản lý theo m² tính từ ngày chuyển đến đến hết tháng. Các khoản khác giữ nguyên cách tính và kỳ giữ nguyên hạn nộp. Kỳ đã quá hạn nộp không nhận phát hành bổ sung.
 
@@ -63,7 +66,7 @@ Trong **Kỳ thu**, kế toán kiểm tra các khoản nợ, sao kê và giao d�
 
 1. Mở **Công nợ & thu tiền → Thu nợ** để tìm các khoản còn nợ theo căn hộ hoặc kỳ thu. Nút **Ghi nhận thanh toán** trên bảng điều khiển mở cùng trang với kỳ đang xem.
 2. Ở dòng cần thu, mở **Thao tác → Ghi nhận thanh toán**, rồi nhập người nộp, ngày thu, số tiền, hình thức thanh toán và mã đối chiếu.
-3. Kiểm tra lại rồi lưu. Tiền nhận nhiều hơn số còn nợ thì phần chênh được giữ làm số dư của căn hộ.
+3. Kiểm tra lại rồi lưu. Nếu số tiền lớn hơn dư nợ, kiểm tra phần chênh trước khi xác nhận. Trên desktop, chọn **Lưu và ghi số dư**. Màn hình thu nợ hiển thị số tiền nộp trước và mã căn. Ví dụ, khoản còn nợ 525.000 đồng và hộ nộp 600.000 đồng thì khoản đó được thanh toán đủ, 75.000 đồng còn lại được giữ cho kỳ sau của hộ.
 4. Mở **Lịch sử thu** để đối chiếu phiếu đã ghi và xuất CSV. Chọn một phiếu rồi bấm **Xuất PDF biên lai**. Để in nhiều phiếu trong cùng một lệnh, giữ Ctrl hoặc Shift khi chọn rồi bấm **In biên lai đã chọn**.
 
 Khi ghi nhận chuyển khoản trực tiếp, nhập mã giao dịch ngân hàng để tránh ghi trùng. Với giao dịch do cư dân gửi, mở **Đối chiếu chuyển khoản** và so mã, ngày, người chuyển và số tiền với sao kê. Chọn **Đã đối chiếu và xác nhận** để ghi phiếu thu, hoặc **Từ chối** và nhập lý do để cư dân có thể sửa và gửi lại.
@@ -80,20 +83,40 @@ BlueMoon giữ phiếu gốc và lưu ngày, lý do, tài khoản ghi sổ cùng
 
 ### Nhập và đối chiếu sao kê
 
-1. Mở **Công nợ & thu tiền → Sao kê ngân hàng → Nhập sao kê CSV**. Dùng tệp UTF-8, tối đa 5 MB và 2.000 giao dịch tiền vào trong mỗi lần nhập. Mã giao dịch lấy từ ngân hàng, ngày theo `YYYY-MM-DD`, số tiền là số nguyên VND. Giữ nguyên dòng tiêu đề dưới đây.
+**Nếu đã xác nhận chuyển khoản của cư dân**, mở **Lịch sử thu** và ghi lại số phiếu trước khi nhập sao kê. Sau khi ghép, kiểm tra dòng sao kê trỏ đến đúng phiếu đó và công nợ chỉ giảm một lần.
 
-   ```csv
-   reference,date,amount,payer,description
-   DEMO-TRANSFER-01,2026-11-30,125000,Lê Hoài An,"BM123, phí điện"
-   ```
+#### Chuẩn bị CSV
 
-2. Kiểm tra kết quả. BlueMoon dùng lại phiếu đã xác nhận khi trùng mã giao dịch, ngày và số tiền, kể cả khi nội dung thiếu mã `BM`. Nếu có mã `BM`, mã phải đúng với khoản đã thu. Nhập lại cùng dữ liệu giữ nguyên số phiếu thu.
-   - Nếu đã thu tiền nhưng mã sao kê khác mã cư dân báo, BlueMoon gợi ý phiếu thu khi mã `BM`, ngày và số tiền khớp duy nhất. Kiểm tra số phiếu và hai mã, rồi chọn **Ghép với phiếu đã thu**. Thao tác này giữ nguyên công nợ và số phiếu thu.
-   - Với báo chuyển khoản đang chờ, BlueMoon ưu tiên mã giao dịch, sau đó đối chiếu theo mã `BM` và số tiền. Báo cáo đã xác nhận được ghép với sao kê ghi nhận trong vòng 3 ngày trước hoặc sau ngày chuyển; báo cáo đang chờ phải khớp đúng ngày. Giao dịch phải khớp số tiền và chỉ có một kết quả phù hợp. Khi thấy **Sao kê xác nhận báo chuyển khoản này**, kiểm tra thông tin và xác nhận một lần để ghép cả hai vào cùng phiếu thu.
-   - Nếu có nhiều báo cáo trùng nhau hoặc dữ liệu mâu thuẫn, kế toán cần kiểm tra lại trước khi duyệt. Giao dịch có một mã `BM` hợp lệ, số tiền trong giới hạn dư nợ và không liên quan đến báo chuyển khoản có thể được ghi tự động.
-3. Với giao dịch chờ xử lý, chọn dòng và bấm **Ghép khoản thu**. Tìm theo căn hộ, kỳ, tên khoản thu hoặc mã `BM`. Kiểm tra dư nợ và số dư nộp trước sẽ phát sinh (nếu có) trước khi xác nhận.
-4. Với đóng góp chuyển khoản, ghi đúng mã giao dịch ngân hàng, ngày và số tiền. Sao kê nhập sau sẽ tự ghép khi khớp; nếu đã nhập sao kê trước thì chọn dòng đang chờ và bấm **Ghép đóng góp** sau khi ghi nhận đóng góp. Không tạo thêm phiếu thu cho khoản này.
-5. Bỏ chọn **Chỉ hiện giao dịch chờ xử lý** để xem các dòng đã ghép cùng mã phiếu thu hoặc đóng góp.
+Chỉ nhập các khoản tiền vào đã được ngân hàng xác nhận. Mỗi lần nhập tối đa 2.000 giao dịch. Giữ dòng tiêu đề, dùng ngày hạch toán theo `YYYY-MM-DD` và số tiền nguyên đồng. `reference` là mã giao dịch ngân hàng. `BM123` trong ví dụ là mã khoản thu trên bảng kê. Thay các giá trị minh họa bằng thông tin của giao dịch cần đối chiếu.
+
+```csv
+reference,date,amount,payer,description
+DEMO-TRANSFER-01,2026-11-30,125000,Lê Hoài An,"BM123, phí điện"
+```
+
+| Giao diện | Cách nhập |
+|---|---|
+| Desktop | Mở **Công nợ & thu tiền → Sao kê ngân hàng → Nhập sao kê CSV**. Chọn tệp UTF-8 tối đa 5 MiB và xác nhận. |
+| Web | Mở **Đối chiếu ngân hàng** (`/bank`), dán CSV vào **Nội dung CSV** và chọn **Nhập và đối chiếu**. Biểu mẫu sau khi mã hóa tối đa 1 MiB. Khi chia nhỏ, giữ dòng tiêu đề ở mỗi phần. |
+
+#### Xử lý kết quả
+
+| Tình huống | Kết quả và thao tác của kế toán |
+|---|---|
+| Đã có phiếu chuyển khoản, khớp mã giao dịch, ngày và số tiền | BlueMoon tự ghép với phiếu hợp lệ chưa ghép trong kỳ mở. Nội dung có thể thiếu mã `BM`. Nếu có, mã phải đúng khoản đã thu. |
+| Cư dân đã được xác nhận, mã ngân hàng khác mã cư dân báo | Khi mã `BM` và số tiền khớp duy nhất, ngày hạch toán có thể lệch tối đa 3 ngày so với cả ngày cư dân báo và ngày trên phiếu. Kiểm tra hai mã và số phiếu rồi chọn **Ghép với phiếu đã thu**. |
+| Cư dân đã báo, kế toán chưa xác nhận | Cần đúng ngày và số tiền. Hệ thống ưu tiên mã giao dịch, sau đó xét mã `BM`. Nếu có một kết quả duy nhất, kiểm tra gợi ý rồi chọn **Xác nhận đã nhận tiền** để tạo một phiếu chung cho báo chuyển khoản và dòng sao kê. |
+| Chưa có phiếu hoặc báo chuyển khoản liên quan | Một mã `BM` hợp lệ và số tiền không vượt dư nợ có thể dẫn đến ghi thu tự động. Nếu còn chờ, chọn **Ghép khoản thu** trên desktop hoặc **Ghép khoản thu hoặc đóng góp** trên web. Tìm đúng căn, kỳ và khoản thu rồi kiểm tra số tiền trước khi xác nhận. |
+| Đóng góp chuyển khoản | Nếu đã ghi đóng góp, sao kê nhập sau tự ghép khi trùng mã, ngày và số tiền. Nếu nhập sao kê trước, ghi nhận đóng góp rồi chọn **Ghép đóng góp**. |
+| Nhập lại CSV | Dòng giống hệt được bỏ qua hoặc ghép với phiếu phù hợp nếu còn chờ. Nếu cùng mã nhưng ngày, số tiền, người chuyển hoặc nội dung khác lần nhập trước, kiểm tra lại bản gốc của ngân hàng. |
+
+**Khi dòng vẫn hiện “Chờ xử lý”**, so lại mã giao dịch, mã `BM`, ngày hạch toán, số tiền, trạng thái kỳ và phiếu đã ghi. Đặc biệt, cùng mã giao dịch nhưng khác ngày có thể vẫn chờ. Quy tắc lệch 3 ngày ở trên chỉ dùng cho gợi ý ghép với phiếu đã xác nhận có mã khác. Nếu có nhiều kết quả hoặc thông tin mâu thuẫn, giữ nguyên dòng để xác minh. Không đổi mã hay tạo thêm phiếu để làm mất trạng thái chờ.
+
+#### Kiểm tra trước khi chốt sổ
+
+Bỏ bộ lọc giao dịch chờ để xem số phiếu hoặc số đóng góp đã ghép. Mở **Kiểm tra chênh lệch** trên desktop hoặc **Chênh lệch theo tháng** trên web, chọn tháng rồi kiểm tra cả danh sách ngoại lệ. Ví dụ, một dòng sao kê 125.000 đồng và một phiếu 125.000 đồng chưa ghép có thể cho chênh lệch bằng 0 dù vẫn cần đối chiếu.
+
+### Sổ chi phí và báo cáo
 
 Mở **Sổ chi phí** để ghi ngày chi, loại chi phí, nội dung và số tiền. Chọn **Từ ngày** và **Đến ngày** để xem các khoản chi và tổng tiền trong khoảng đó, tính cả hai ngày. Có thể bỏ trống một hoặc cả hai mốc. Nếu có người đã sửa khoản chi kể từ khi mở biểu mẫu, hãy mở lại khoản chi và đối chiếu **Lịch sử sửa** trước khi lưu.
 
@@ -112,7 +135,7 @@ Chỉ Ban quản trị có thể vào **Cảnh báo khẩn cấp** để gửi �
 
 ## Cư dân
 
-- Khi quên mật khẩu, chọn **Lấy lại mật khẩu** ở màn hình đăng nhập. Nhập CCCD/CMND và số điện thoại đã được Ban quản trị xác minh, sau đó nhập mã OTP và xác nhận mật khẩu mới. Nếu đang dùng [chế độ demo](../../README.md#khôi-phục-mật-khẩu-trong-bản-demo), nhập mã hiển thị trên biểu mẫu.
+- Khi quên mật khẩu, chọn **Lấy lại mật khẩu** ở màn hình đăng nhập. Nhập CCCD/CMND và số điện thoại đã được Ban quản trị xác minh, sau đó nhập mã OTP và xác nhận mật khẩu mới. Nếu đang dùng [chế độ demo](../../README.md#khôi-phục-mật-khẩu-bằng-otp), nhập mã hiển thị trên biểu mẫu.
 - **Thông tin hộ** có hai tab **Căn hộ** và **Nhân khẩu**. Tài khoản thành viên gắn với nhân khẩu chỉ thấy hồ sơ cá nhân của mình.
 - Mở **Đóng góp** để xem lịch sử, tổng số tiền hộ đã đóng và xuất CSV. Các khoản đóng góp trước lần bàn giao gần nhất được giữ riêng cho hộ cũ.
 - Trong **Phí & công nợ**, mở tab **Bảng kê phải thu** hoặc **Công nợ** để xem khoản cần nộp. Trong **Lịch sử nộp tiền**, chọn một phiếu để xem **Lịch sử xử lý**, xuất PDF hoặc in biên lai của căn mình.

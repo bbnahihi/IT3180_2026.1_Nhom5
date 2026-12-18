@@ -107,6 +107,18 @@ Ví dụ A102 có phí dịch vụ 525.000 đồng, kế toán nhận 600.000 đ
 
 **Chống ghi trùng (R-02)**. Mỗi phiếu thu phí cần mã giao dịch. Với chuyển khoản, kế toán dùng mã ngân hàng để đối chiếu. Khi thử lại, giữ nguyên mã. MySQL có khóa duy nhất riêng cho phiếu thu, đóng góp chuyển khoản và giao dịch sao kê sau khi chuẩn hóa mã. Ứng dụng còn kiểm tra trùng giữa phiếu thu và đóng góp. Hai mã khác nhau vẫn có thể được ghi thành hai giao dịch.
 
+### Đối soát sao kê ngân hàng
+
+Mã giao dịch ngân hàng nhận diện một lần chuyển tiền. Mã `BM` nhận diện khoản phải thu. Một khoản có thể được thanh toán nhiều lần, nên chỉ trùng `BM` chưa đủ để kết luận hai giao dịch là một.
+
+1. **Dòng đã nhập.** Hệ thống so ngày, số tiền, người chuyển và nội dung với dữ liệu lưu theo mã giao dịch. Nếu có khác biệt, toàn bộ lần nhập bị hủy. Nếu giống nhau, dòng đang chờ có thể được ghép lại với phiếu hiện có.
+2. **Đã có phiếu cùng mã.** Tự ghép khi phiếu chuyển khoản chưa hủy, chưa liên kết với dòng khác, khớp số tiền và ngày hạch toán, kỳ còn mở. Nếu có báo chuyển khoản liên quan, ngày báo cũng phải khớp. Mã `BM` có thể vắng mặt nhưng không được mâu thuẫn. Cùng mã nhưng khác ngày không thuộc quy tắc gợi ý lệch ngày ở bước 3.
+3. **Đã xác nhận bằng mã khác.** Dùng mã `BM` và số tiền để tìm phiếu. Ngày hạch toán phải nằm trong khoảng ±3 ngày của cả ngày báo và ngày thu. Hệ thống chỉ gợi ý khi một dòng khớp duy nhất một báo chuyển khoản và ngược lại. Kế toán duyệt liên kết, giữ nguyên số phiếu và dư nợ.
+4. **Báo chuyển khoản đang chờ.** Ưu tiên mã giao dịch, sau đó xét mã `BM`. Ngày và số tiền phải trùng. Khi kế toán xác nhận gợi ý duy nhất, hệ thống ghi một phiếu và liên kết cả hai bản ghi.
+5. **Chưa có chứng từ liên quan.** Dòng có một mã `BM` hợp lệ và số tiền không vượt dư nợ có thể được ghi thu tự động. Đóng góp có sổ riêng và được ghép theo mã, ngày, số tiền.
+
+Chênh lệch tháng bằng tổng tiền vào trên sao kê đã nhập trừ tổng chuyển khoản đã ghi nhận. Kiểm tra thêm từng ngoại lệ vì hai khoản chưa ghép có thể bù nhau về số tiền. Xem [thao tác trên desktop và web](../user-guide/USER_GUIDE.md#nhập-và-đối-chiếu-sao-kê).
+
 ### Lãi chậm nộp phí dịch vụ
 
 Mặc định không tính lãi. Ban quản trị phải nhập văn bản phê duyệt, ngày áp dụng, số ngày ân hạn và lãi suất năm cho phí `SERVICE` tính theo m². Số ngày tính lãi bắt đầu từ ngày sau hạn nộp cộng thời gian ân hạn, sớm nhất là ngày áp dụng. Lãi đơn bằng `dư nợ gốc × lãi suất năm (%) × số ngày / 36.500`, làm tròn đến đồng. Ví dụ dư nợ 750.000 đồng, lãi suất 3,65% và 10 ngày tính lãi cho kết quả 750 đồng.
