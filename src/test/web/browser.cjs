@@ -119,7 +119,15 @@ async function check(browser, channel, i) {
                 const body = await page.locator('body').innerText();
                 assert.match(body, /Sẽ tạo 44 khoản/);
                 assert.match(body, /Tổng phải thu trước bù trừ 16\.042\.500/);
-                await page.locator('form[action="/billing/issue"] button').click();
+                const submission = await page.locator('form[action="/billing/issue"]').evaluate(form => {
+                    const button = form.querySelector('button');
+                    let accepted = 0;
+                    window.addEventListener('submit', event => { if (!event.defaultPrevented) accepted++; });
+                    button.click();
+                    form.requestSubmit();
+                    return [accepted, button.disabled, form.getAttribute('aria-busy')];
+                });
+                assert.deepEqual(submission, [1, true, 'true']);
                 await page.waitForURL(url => url.pathname === '/billing' && url.searchParams.has('periodId'));
                 const issued = new URL(page.url()).searchParams.get('periodId');
                 assert.match(issued, /^\d+$/);

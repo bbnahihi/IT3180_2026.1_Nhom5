@@ -40,9 +40,13 @@ class MySqlRecordPagesTest {
         new DatabaseBootstrap(database).initialize();
         var repository = new AppRepository(database);
         String hash = BCrypt.hashpw(PASSWORD, BCrypt.gensalt(4));
-        repository.createUser("qa-admin", hash, "Quản trị", Role.ADMIN, null, "admin@example.test", null);
         try (var app = new WebApp(database, 0, false)) {
             int port = app.start();
+            var guest = new Browser(URI.create("http://127.0.0.1:" + port), HttpClient.newBuilder().cookieHandler(new CookieManager()).build());
+            assertEquals("/setup", guest.get("/login").headers().firstValue("Location").orElseThrow());
+            guest.post("/setup", "/setup", Map.of("username", "qa-admin", "displayName", "Quản trị",
+                    "email", "admin@example.test", "phone", "0900000001", "password", PASSWORD, "confirmation", PASSWORD));
+            assertEquals("/login", guest.get("/setup").headers().firstValue("Location").orElseThrow());
             var admin = new Browser(port, "admin");
             var form = new HashMap<>(Map.of("code", "A101", "householdCode", "HK-A101", "areaM2", "55,5",
                     "householdName", "Hộ An", "contactPhone", "0901234567", "moveInDate", "2020-01-01",
@@ -139,8 +143,6 @@ class MySqlRecordPagesTest {
             assertTrue(edit.contains("khóa tài khoản cư dân") && edit.contains("thu hồi xác minh"));
             var resident = new Browser(port, "resident");
             verifyPersonalRequest(repository, admin, resident, home.id());
-            verifyHouseholdActivation(repository, admin, resident, home.id());
-
             var staff = new Browser(port, "staff");
             staff.post("/expenses", "/expenses/save", Map.of("date", "2020-02-10", "category", "Bảo trì",
                     "description", "Kiểm tra báo cáo", "amount", "125000"));
@@ -148,6 +150,37 @@ class MySqlRecordPagesTest {
             assertTrue(report.contains(">125.000 ₫</td>") && report.contains(">-125.000 ₫</td>"));
             assertFalse(staff.html("/reports?month=2020-03").contains("125.000 ₫"));
             assertEquals(403, resident.get("/reports?month=2020-02").statusCode());
+            verifyContractorLink(admin, staff);
+            verifyHouseholdActivation(repository, admin, resident, home.id());
+        }
+    }
+
+    private static void verifyContractorLink(Browser admin, Browser staff) throws Exception {
+        String month = "/facilities?month=2020-02";
+        admin.post(month, "/facilities/add", Map.of("month", "2020-02", "name", "Nhà thầu QA", "service", "Bảo trì"));
+        String edit = month + "&expense=1";
+        var link = new HashMap<>(Map.of("month", "2020-02", "expense", "1", "contractor", "1"));
+        assertEquals(403, admin.submit(month, "/facilities/link", link).statusCode());
+        staff.post(edit, "/facilities/link", link);
+        assertFalse(staff.html(month).contains("Chưa liên kết"));
+        assertTrue(staff.html(edit).contains("Gỡ liên kết"));
+        link.put("original", "1");
+        link.put("contractor", "unlink");
+        staff.post(edit, "/facilities/link", link);
+        assertTrue(staff.html(month).contains("Chưa liên kết"));
+    }
+
+    private static void verifyHandover(AppRepository repository, Browser admin, Browser resident, Browser member,
+                                       Long apartment, long memberId) throws Exception {
+        var handover = new HashMap<>(Map.of("apartment", apartment.toString(), "resident", Long.toString(memberId), "current", PASSWORD));
+        admin.post("/household", "/household/handover", handover);
+        assertTrue(admin.html("/household").contains("Cần xác nhận thu hồi"));
+        handover.put("confirm", "on");
+        admin.post("/household", "/household/handover", handover);
+        assertEquals(java.util.List.of(memberId), repository.listResidents(apartment).stream()
+                .filter(r -> r.relationship() == HouseholdRelationship.HEAD).map(Resident::id).toList());
+        for (var browser : java.util.List.of(resident, member)) {
+            assertEquals("/login", browser.get("/profile").headers().firstValue("Location").orElseThrow());
         }
     }
 
@@ -218,6 +251,7 @@ class MySqlRecordPagesTest {
         member.post("/profile", "/profile/password", Map.of("current", initial, "password", personal, "confirmation", personal));
         member.post("/login", "/login", Map.of("identifier", "0900000012", "password", personal));
         assertTrue(member.html("/profile").contains("Thành viên QA"));
+        verifyHandover(repository, admin, resident, member, apartment, memberId);
     }
 
     private static String link(String html, String parameter) {

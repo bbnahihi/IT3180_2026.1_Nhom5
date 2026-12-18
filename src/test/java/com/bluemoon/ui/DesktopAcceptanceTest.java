@@ -184,6 +184,55 @@ class DesktopAcceptanceTest {
     }
 
     @Test
+    void overpaymentReturnsToLedgerWithoutAnotherModal() throws Exception {
+        var services = isolatedServices();
+        var db = new Database();
+        var repo = new AppRepository(db);
+        var staff = repo.findLoginCredential("le.thu.ngan").user();
+        var reference = "QA-UI-" + java.util.UUID.randomUUID();
+        showView(() -> new ChargesView(services, staff, true));
+        try {
+            waitFor(() -> !root().lookup(".table-view").isDisabled() && !root().lookupAll(".bm-row-menu").isEmpty());
+            Platform.runLater(() -> root().lookupAll(".bm-row-menu").stream().map(MenuButton.class::cast)
+                    .flatMap(menu -> menu.getItems().stream()).filter(item -> item.getText().equals("Ghi nhận thanh toán"))
+                    .findFirst().orElseThrow().fire());
+            waitFor(() -> dialog() != null);
+            Platform.runLater(() -> {
+                var pane = dialog();
+                for (var node : ((javafx.scene.layout.GridPane) pane.getContent()).getChildren()) {
+                    if (!(node instanceof TextField field)) continue;
+                    switch (javafx.scene.layout.GridPane.getRowIndex(field)) {
+                        case 1 -> field.setText(Long.toString(Long.parseLong(field.getText()) + 1));
+                        case 2 -> field.setText("QA");
+                        case 5 -> field.setText(reference);
+                    }
+                }
+                ((Button) pane.lookupButton(pane.getButtonTypes().getFirst())).fire();
+            });
+            waitFor(() -> Window.getWindows().stream().anyMatch(w -> w instanceof Stage s && "Xác nhận nộp dư".equals(s.getTitle())));
+            fx(() -> {
+                var warning = Window.getWindows().stream().filter(w -> w instanceof Stage s && "Xác nhận nộp dư".equals(s.getTitle()))
+                        .map(w -> (DialogPane) w.getScene().getRoot()).findFirst().orElseThrow();
+                ((Button) warning.lookupButton(warning.getButtonTypes().getFirst())).fire();
+                return null;
+            });
+            waitFor(() -> dialog() == null && !root().lookup(".table-view").isDisabled());
+            assertTrue(fx(() -> hasMessage("Đã lưu số dư nộp trước")));
+            assertEquals(1, repo.listPayments(reference).size());
+        } finally {
+            fx(() -> { stage.close(); return null; });
+            try (var connection = db.openConnection();
+                 var credit = connection.prepareStatement("DELETE ac FROM apartment_credits ac JOIN payments p ON ac.source_payment_id=p.id WHERE p.reference=?");
+                 var payment = connection.prepareStatement("DELETE FROM payments WHERE reference=?")) {
+                credit.setString(1, reference);
+                credit.executeUpdate();
+                payment.setString(1, reference);
+                payment.executeUpdate();
+            }
+        }
+    }
+
+    @Test
     void onlyStaffCanPrintTheWholePeriod() throws Exception {
         var services = isolatedServices();
         var home = services.apartments().list(new AppUser(1, "qa", "QA", Role.ADMIN)).getFirst();

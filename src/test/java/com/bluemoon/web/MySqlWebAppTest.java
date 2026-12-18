@@ -66,6 +66,13 @@ class MySqlWebAppTest {
             assertTrue(health.headers().firstValue("Set-Cookie").isEmpty());
             var loginPage = guest.get("/login");
             assertTrue(loginPage.body().contains("Tên đăng nhập, email hoặc số điện thoại"));
+            assertEquals("no-store", loginPage.headers().firstValue("Cache-Control").orElseThrow());
+            for (String path : java.util.List.of("/bluemoon.js", "/bluemoon.css")) {
+                var script = guest.get(path);
+                String version = Integer.toHexString(java.util.Arrays.hashCode(script.body().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                assertTrue(loginPage.body().contains(path + "?v=" + version));
+                assertEquals(script.body(), guest.get(path + "?v=" + version).body());
+            }
             assertEquals("same-origin", loginPage.headers().firstValue("Referrer-Policy").orElseThrow());
             assertEquals(200, guest.get("/favicon.svg").statusCode());
             assertRedirect("/login", guest.get("/accounts"));
@@ -114,6 +121,10 @@ class MySqlWebAppTest {
 
             assertRedirect("/account?id=" + residentId, admin.post("/accounts/verify", "/account?id=" + residentId,
                     Map.of("id", Long.toString(residentId), "nationalId", nationalId, "phone", phone, "current", INITIAL_PASSWORD)));
+            assertRedirect("/forgot", guest.post("/forgot/request", "/forgot", Map.of("nationalId", "invalid", "phone", phone)));
+            assertTrue(guest.get("/forgot").body().contains("action=\"/forgot/restart\""));
+            assertRedirect("/forgot", guest.post("/forgot/restart", "/forgot", Map.of()));
+            assertTrue(guest.get("/forgot").body().contains("action=\"/forgot/request\""));
             assertRedirect("/forgot", guest.post("/forgot/request", "/forgot", Map.of("nationalId", nationalId, "phone", phone)));
             assertTrue(guest.get("/forgot").body().contains("<strong>111111</strong>"));
             assertRedirect("/forgot", guest.post("/forgot/complete", "/forgot", Map.of("otp", "000000",
