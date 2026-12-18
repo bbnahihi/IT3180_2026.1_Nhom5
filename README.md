@@ -1,34 +1,42 @@
-# BlueMoon
+<h1 align="center">
+  <img src="src/main/resources/ui/brand/bluemoon-mark-tile.png" width="84" alt="">
+  <br>
+  BlueMoon
+</h1>
 
-BlueMoon giúp ban quản trị quản lý hồ sơ chung cư, kế toán lập kỳ thu và đối soát tiền vào, cư dân tra cứu công nợ và gửi yêu cầu. Ứng dụng có giao diện JavaFX và giao diện web.
+<p align="center">Quản lý chung cư trên máy tính và web</p>
 
-[Hướng dẫn theo vai trò](docs/user-guide/USER_GUIDE.md) · [Đối soát ngân hàng](docs/user-guide/USER_GUIDE.md#nhập-và-đối-chiếu-sao-kê) · [Triển khai với tên miền cố định](docs/operations/NAMED_TUNNEL.md) · [Mục lục tài liệu](docs/README.md)
+<p align="center">
+  <a href="#chọn-cách-chạy"><strong>Cài đặt</strong></a> ·
+  <a href="#tài-khoản-mẫu">Tài khoản mẫu</a> ·
+  <a href="#quy-trình-thu-phí-và-đối-soát">Đối soát</a> ·
+  <a href="docs/README.md">Tài liệu</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/tong-quan.png" width="920" alt="Bảng điều khiển của Ban quản trị hiển thị số tiền đã thu, các căn còn nợ và giao dịch gần đây">
+</p>
+
+## Chức năng theo vai trò
+
+| Vai trò | Công việc trên BlueMoon |
+| :--- | :--- |
+| **[Ban quản trị](docs/user-guide/USER_GUIDE.md#ban-quản-trị)** | Quản lý căn hộ, nhân khẩu, phương tiện, thẻ ra vào và nhà thầu. Phân quyền, bàn giao tài khoản hộ, duyệt khách, xử lý phản ánh và gửi cảnh báo khẩn cấp. |
+| **[Kế toán](docs/user-guide/USER_GUIDE.md#kế-toán)** | Lập kỳ thu, in thông báo, đối soát sao kê và theo dõi công nợ từng căn. Ghi nhận đóng góp, kiểm tra lịch sử sửa khoản chi và lập báo cáo thu chi. |
+| **[Cư dân](docs/user-guide/USER_GUIDE.md#cư-dân)** | Xem bảng kê, báo chuyển khoản và tải sao kê phí cả năm. Đăng ký khách qua đêm, gửi phản ánh, đánh giá bảo trì và bỏ phiếu theo căn hộ. |
 
 ## Chọn cách chạy
 
-| Nhu cầu | Cách mở ứng dụng | Dữ liệu |
-|---|---|---|
-| Thử các nghiệp vụ trên Windows | [Ứng dụng desktop](#chạy-ứng-dụng-desktop) | MySQL của desktop với dữ liệu mẫu khi khởi tạo lần đầu |
-| Dùng trình duyệt trên cùng máy | [Web cục bộ](#chạy-web-dùng-chung-dữ-liệu-desktop) tại `http://127.0.0.1:8090` | Chung tài khoản và sổ thu với desktop |
-| Tạo hệ thống riêng cho buổi demo | [Web HTTPS độc lập](#chạy-web-https-độc-lập) tại `https://localhost:8443` | MySQL riêng, tạo quản trị viên ở `/setup` khi chạy lần đầu |
-| Chia sẻ một URL cố định | [Docker và Cloudflare Named Tunnel](#link-cố-định-qua-cloudflare-tunnel) | Giữ nguyên dữ liệu của web HTTPS độc lập |
+| Phiên bản | Dữ liệu và tài khoản |
+| :--- | :--- |
+| [Desktop trên Windows](#chạy-ứng-dụng-desktop) | Có sẵn căn hộ, kỳ thu và ba tài khoản mẫu khi khởi tạo MySQL lần đầu. |
+| [Web cục bộ](#chạy-web-dùng-chung-dữ-liệu-desktop) | Dùng chung tài khoản, bảng kê và phiếu thu với desktop. |
+| [Web HTTPS độc lập](#chạy-web-https-độc-lập) | Dùng MySQL riêng. Bạn tạo quản trị viên đầu tiên tại `/setup`. |
+| [Tên miền cố định](#tên-miền-cố-định-qua-cloudflare-tunnel) | Chia sẻ bản web độc lập qua Cloudflare Tunnel, giữ nguyên dữ liệu và tài khoản. |
 
-![Bảng điều khiển Ban quản trị BlueMoon với dữ liệu minh họa](docs/images/tong-quan.png)
+### Chuẩn bị
 
-## Chức năng
-
-- Tra cứu căn hộ theo tầng, quản lý nhân khẩu, biến động cư trú, phương tiện và thẻ ra vào.
-- Thiết lập đơn giá, nhập hóa đơn tiện ích, xem trước và phát hành kỳ thu, bổ sung căn mới rồi chốt sổ. Phí quản lý và dịch vụ theo m² tính theo số ngày thực ở trong tháng chuyển đến. Chính sách lãi chậm nộp mặc định tắt.
-- In thông báo theo căn hoặc cả kỳ, tạo VietQR cho từng khoản, đối soát sao kê, theo dõi công nợ và số dư nộp trước.
-- Quản lý đợt đóng góp, nhà thầu và lịch sử sửa khoản chi. Xuất CSV, biên lai PDF và báo cáo thu chi theo tháng hoặc năm.
-- Gửi cảnh báo, tiếp nhận phản ánh, đánh giá bảo trì, duyệt khách qua đêm và tổ chức bỏ phiếu theo căn.
-- Quản lý tài khoản, phân quyền, xác minh cư dân, khôi phục mật khẩu và bàn giao tài khoản hộ.
-
-## Yêu cầu
-
-Cài Git và mở Docker Desktop. Desktop và web dùng chung dữ liệu desktop cần JDK 25 trên máy. Web HTTPS độc lập và Named Tunnel dùng Java trong Docker. Để chạy Named Tunnel, dùng Docker Compose từ v2.24.4 và một tên miền quản lý DNS trên Cloudflare.
-
-Mở PowerShell và tải dự án. Lần chạy đầu cần kết nối mạng để tải thư viện và image Docker.
+Cài **Git**, mở **Docker Desktop** rồi chạy các lệnh sau trong PowerShell. Lần đầu khởi động, máy cần kết nối mạng để tải thư viện và các image Docker.
 
 ```powershell
 git clone https://github.com/tmd64/IT3180_2026.1_Nhom5.git
@@ -36,148 +44,215 @@ Set-Location IT3180_2026.1_Nhom5
 docker compose version
 ```
 
-Chạy các lệnh tiếp theo từ thư mục chứa `README.md`. `git clone` mặc định lấy nhánh `main`. Nếu đang đọc hướng dẫn trên nhánh khác, chuyển sang đúng nhánh bằng `git switch <tên-nhánh>` trước khi chạy. Với Named Tunnel, kiểm tra thư mục có cả `compose.web.yaml` và `compose.tunnel.yaml`.
+Chạy các lệnh tiếp theo từ thư mục dự án. **Desktop và web cục bộ** dùng JDK 25 trên máy. Kiểm tra phiên bản bằng `.\mvnw.cmd -version`. Nếu máy có nhiều bản Java, đặt `JAVA_HOME` trỏ tới thư mục JDK 25 trong cửa sổ PowerShell đang dùng. **Web HTTPS độc lập và Cloudflare Tunnel** chạy Java trong Docker.
 
-Nếu dùng Maven Wrapper, kiểm tra phiên bản Java bằng `.\mvnw.cmd -version`. Khi máy có nhiều bản JDK, đặt `JAVA_HOME` trỏ tới JDK 25.
-
-```powershell
-$env:JAVA_HOME = 'C:\duong-dan\to\jdk-25'
-```
-
-## Chạy ứng dụng desktop
+### Chạy ứng dụng desktop
 
 ```powershell
 docker compose up -d --wait
 .\mvnw.cmd javafx:run
 ```
 
-`docker compose up -d --wait` khởi động MySQL trên `127.0.0.1:3307` và chờ container chuyển sang trạng thái healthy. Với volume mới, Docker nạp cấu trúc bảng từ `src/main/resources/db/schema.sql` rồi dữ liệu khởi tạo từ `database/demo-data.sql`.
+Lệnh đầu khởi động MySQL tại `127.0.0.1:3307` và chờ cơ sở dữ liệu sẵn sàng. Lệnh thứ hai mở màn hình đăng nhập JavaFX.
 
-Ứng dụng mở màn hình đăng nhập với các tài khoản dưới đây. Đổi mật khẩu sau lần đăng nhập đầu.
+### Tài khoản mẫu
+
+Khi tạo volume mới, Docker nạp [cấu trúc bảng](src/main/resources/db/schema.sql) và [dữ liệu mẫu](database/demo-data.sql). Dùng các tài khoản sau trên desktop hoặc web cục bộ. Đổi mật khẩu sau lần đăng nhập đầu tiên.
 
 | Vai trò | Email | Số điện thoại | Mật khẩu ban đầu |
-|---|---|---|---|
+| :--- | :--- | :---: | :---: |
 | Ban quản trị | `admin@bluemoon.vn` | `0901000001` | `admin123` |
 | Kế toán | `ngan@bluemoon.vn` | `0901000002` | `accountant123` |
 | Cư dân | `minhan@gmail.com` | `0901000003` | `resident123` |
 
-Màn hình đăng nhập nhận tên đăng nhập, email hoặc số điện thoại. Tên tài khoản nội bộ `admin` thuộc về Ban quản trị. Cư dân đã xác minh số điện thoại chọn **Lấy lại mật khẩu**, nhập CCCD/CMND và số điện thoại, rồi nhập mã OTP để đặt lại mật khẩu. Khi cần hỗ trợ trực tiếp, quản trị viên mở **Tài khoản & phân quyền → Thao tác → Cấp lại mật khẩu**, xác minh danh tính và nhập lại mật khẩu quản trị.
+Đăng nhập bằng email, số điện thoại hoặc tên tài khoản. Ban quản trị dùng tên `admin`. Cư dân quên mật khẩu chọn [Lấy lại mật khẩu](#khôi-phục-mật-khẩu-bằng-otp).
 
-## Chạy web dùng chung dữ liệu desktop
+### Chạy web dùng chung dữ liệu desktop
 
-Giữ MySQL trong Docker đang chạy, mở cửa sổ PowerShell thứ hai trong thư mục dự án và chạy:
+Khởi động MySQL bằng `docker compose up -d --wait`. Nếu desktop đang chạy, mở thêm một cửa sổ PowerShell trong thư mục dự án và chạy ngay hai lệnh dưới đây.
 
 ```powershell
 $env:BLUEMOON_WEB_DEMO_OTP = 'true'
 .\mvnw.cmd '-Dbluemoon.mainClass=com.bluemoon.web.WebApp' javafx:run
 ```
 
-Mở `http://127.0.0.1:8090` và đăng nhập bằng tài khoản ở bảng trên. Web và desktop đọc cùng cơ sở dữ liệu, nên thao tác trên một bên hiển thị ngay ở bên kia. Máy chủ web này chỉ lắng nghe trên máy cục bộ.
+Mở **[http://127.0.0.1:8090](http://127.0.0.1:8090)** trên cùng máy và đăng nhập bằng [tài khoản mẫu](#tài-khoản-mẫu). Khi kế toán ghi phiếu thu trên desktop, cư dân xem số tiền còn nợ trên web sau khi tải lại trang.
 
-## Chạy web HTTPS độc lập
+### Chạy web HTTPS độc lập
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\start-web.ps1
 ```
 
-Mở `https://localhost:8443`. Caddy cấp chứng chỉ cục bộ cho `localhost` và đặt cổng HTTPS tại `127.0.0.1:8443`. Lớp ngoài dùng tài khoản `preview`; mật khẩu nằm trong `.tools/web/access.txt`, file `.tools/web/.env` giữ cấu hình máy chủ. Lần đầu mở web, tạo quản trị viên tại `/setup`.
+1. Mở **[https://localhost:8443](https://localhost:8443)**. Caddy dùng chứng chỉ cục bộ cho `localhost` và chỉ mở cổng trên `127.0.0.1`.
+2. Khi Caddy yêu cầu đăng nhập, nhập tên `preview` và mật khẩu trong `.tools/web/access.txt`.
+3. Tạo quản trị viên đầu tiên tại [`/setup`](https://localhost:8443/setup). Bản web này bắt đầu với cơ sở dữ liệu trống.
 
-Web độc lập chạy MySQL riêng trong Docker và khởi tạo dữ liệu trống, không sao chép dữ liệu hay tài khoản mẫu của desktop. Chạy lại script để khởi động lại toàn bộ stack.
+Cấu hình máy chủ nằm trong `.tools/web/.env`. Chạy lại `start-web.ps1` để khởi động các dịch vụ với dữ liệu đã lưu.
 
-## Link cố định qua Cloudflare Tunnel
+### Tên miền cố định qua Cloudflare Tunnel
 
-Dùng [Docker Compose và Cloudflare Named Tunnel](docs/operations/NAMED_TUNNEL.md) cho bản demo riêng. Tạo quản trị viên ở máy cục bộ trước, sau đó cấu hình hostname thuộc tên miền của bạn trên Cloudflare, trỏ tới `http://proxy:80` và cấp `TUNNEL_TOKEN` cho phiên PowerShell. Thay `demo.example.org` bằng hostname đó.
+Sau khi tạo quản trị viên trên bản web độc lập, dùng **Docker Compose từ v2.24.4** và một tên miền do Cloudflare quản lý DNS.
+
+1. [Tạo Named Tunnel](docs/operations/NAMED_TUNNEL.md) và trỏ tên miền của bản demo tới `http://proxy:80`.
+2. Đặt `TUNNEL_TOKEN` trong phiên PowerShell trên máy chủ theo hướng dẫn trên.
+3. Thay `demo.example.org` bằng tên miền đã cấu hình rồi chạy lệnh sau.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\start-web.ps1 -NamedTunnel -Domain demo.example.org
 ```
 
-Docker chạy cả `cloudflared`, Caddy, Java và MySQL. Chế độ này giữ nguyên volume web, không công bố cổng trên máy chủ. URL giữ nguyên khi khởi động lại. Máy chủ cần chạy và có mạng để phục vụ người dùng.
-
-## Dữ liệu demo và VietQR
-
-`BLUEMOON_PROFILE` mặc định là `demo`. Ở chế độ này, OTP cố định, email được mô phỏng và VietQR luôn dùng người nhận mẫu **Ban Quản lý Chung cư BlueMoon**: BIN `000000`, số tài khoản `0000000001`, số tiền còn nợ và nội dung `BM` kèm ID khoản thu. Mã QR hiển thị dòng **DEMO: Không chuyển tiền thật.** và BlueMoon tạo ảnh ngay trong ứng dụng.
-
-Với `BLUEMOON_PROFILE=production`, ứng dụng dùng người nhận từ `BLUEMOON_BANK_NAME`, `BLUEMOON_BANK_HOLDER`, `BLUEMOON_BANK_ACCOUNT` và `BLUEMOON_BANK_BIN`. Khi cấu hình thiếu, sai định dạng hoặc dùng BIN mẫu, ứng dụng ẩn mã QR và hướng dẫn liên hệ ban quản trị. Chỉ dùng thông tin ngân hàng đã được ban quản trị xác minh.
+Docker chạy `cloudflared`, Caddy, Java và MySQL. Lưu lượng đi qua tunnel, các cổng dịch vụ chỉ mở trong mạng Docker. Địa chỉ truy cập giữ nguyên sau mỗi lần khởi động lại. Duy trì nguồn điện và kết nối mạng cho máy chủ trong suốt buổi demo.
 
 ## Quy trình thu phí và đối soát
 
-1. **Ban quản trị** cập nhật căn hộ, ngày chuyển đến và đơn giá.
-2. **Kế toán** nhập hóa đơn tiện ích, [xem trước và phát hành kỳ thu](docs/user-guide/USER_GUIDE.md#chuẩn-bị-và-phát-hành-kỳ-thu), rồi kiểm tra số phải thu trên bảng kê sau khi cấn trừ tiền nộp trước.
-3. **Cư dân** xem công nợ và gửi thông tin chuyển khoản. **Kế toán** kiểm tra tiền vào trước khi xác nhận.
-4. **Kế toán** [nhập sao kê CSV và kiểm tra chênh lệch](docs/user-guide/USER_GUIDE.md#nhập-và-đối-chiếu-sao-kê). Nếu đã xác nhận chuyển khoản trước khi nhập CSV, đối chiếu với số phiếu cũ để tránh thu hai lần.
-5. Kiểm tra các giao dịch còn chờ và [chốt sổ](docs/user-guide/USER_GUIDE.md#chốt-sổ-và-mở-lại) sau khi đối chiếu xong.
+1. **Lập kỳ thu.** Ban quản trị cập nhật ngày chuyển đến và đơn giá. Kế toán nhập hóa đơn tiện ích rồi [xem trước và phát hành kỳ thu](docs/user-guide/USER_GUIDE.md#chuẩn-bị-và-phát-hành-kỳ-thu). Trong tháng chuyển đến, BlueMoon tính phí quản lý và dịch vụ theo m² dựa trên số ngày thực ở.
+2. **Gửi bảng kê.** Kế toán kiểm tra số tiền còn phải thu sau khi trừ tiền nộp trước, bổ sung căn mới và in thông báo cho từng căn hoặc cả kỳ.
+3. **[Ghi nhận thanh toán](docs/user-guide/USER_GUIDE.md#ghi-nhận-thanh-toán).** Cư dân kiểm tra công nợ và báo chuyển khoản. Kế toán kiểm tra tiền vào rồi xác nhận. Trong **Lịch sử thu**, kế toán xuất biên lai PDF hoặc tải danh sách phiếu thu dạng CSV.
+4. **[Đối soát sao kê](docs/user-guide/USER_GUIDE.md#nhập-và-đối-chiếu-sao-kê).** Kế toán nhập CSV và kiểm tra chênh lệch. Với giao dịch đã có phiếu thu, đối chiếu số phiếu và chọn **Ghép với phiếu đã thu** khi BlueMoon đưa ra gợi ý. Mỗi khoản tiền chỉ ghi nhận một lần.
+5. **[Chốt sổ](docs/user-guide/USER_GUIDE.md#chốt-sổ-và-mở-lại).** Kế toán xử lý các giao dịch còn chờ, đối chiếu số liệu rồi chốt tháng hoặc năm.
+
+> **Tiền nộp trước** · Một căn còn nợ 525.000 đồng và nộp 600.000 đồng. Khi kế toán chọn **Lưu và ghi số dư**, BlueMoon ghi nhận khoản nợ đã thanh toán đủ và giữ 75.000 đồng để trừ vào kỳ sau.
+
+Chính sách [lãi chậm nộp](docs/user-guide/USER_GUIDE.md#thẻ-nhà-thầu-và-lãi-chậm-nộp) mặc định tắt. Khi có văn bản phê duyệt, Ban quản trị chọn khoản phí, thời gian ân hạn, lãi suất năm và ngày hiệu lực.
+
+### Dữ liệu demo và VietQR
+
+> **Chỉ dùng VietQR mẫu để minh họa. Không chuyển tiền thật.**
+
+BlueMoon mặc định chạy với `BLUEMOON_PROFILE=demo`. Ứng dụng tạo mã QR ngay trên máy, điền số tiền còn nợ và nội dung `BM` kèm mã khoản thu. Người nhận mẫu là **Ban Quản lý Chung cư BlueMoon**, BIN `000000`, số tài khoản `0000000001`.
+
+Để thử gửi thông báo kỳ thu, mở **Thu phí** rồi chọn **Thông báo thu phí** (Kế toán) hoặc **Thông báo & cảnh báo** (Ban quản trị). Chọn **Mô phỏng email**. Cư dân nhận thông báo trong ứng dụng. **Lịch sử email** lưu địa chỉ người nhận và trạng thái **Gửi giả lập**. Thao tác này độc lập với SMTP.
+
+### Báo cáo thu chi trên điện thoại
+
+Ban quản trị và kế toán chọn tháng để xem biểu đồ thu chi và tỷ lệ thu hồi công nợ. Cư dân đăng nhập cùng địa chỉ để tải sao kê phí cả năm của hộ mình. Trang báo cáo dùng chung dữ liệu và tài khoản với desktop.
+
+[Thiết lập HTTPS](docs/operations/SETUP_AND_OPERATIONS.md#báo-cáo-thu-chi-trên-điện-thoại) · [Ký số báo cáo PDF năm](docs/operations/SETUP_AND_OPERATIONS.md#ký-số-báo-cáo-pdf-năm)
 
 ## Khôi phục mật khẩu bằng OTP
 
-Chạy JavaFX với chế độ OTP demo trên cơ sở dữ liệu thử nghiệm:
+Cư dân chọn **Lấy lại mật khẩu**, nhập số CCCD/CMND và số điện thoại đã xác minh, sau đó nhập OTP để đặt mật khẩu mới. Mỗi mã dùng một lần, có hiệu lực 5 phút và bị khóa sau 5 lần nhập sai. Chọn **Yêu cầu mã mới** để nhận mã khác.
+
+Khi hỗ trợ trực tiếp, quản trị viên xác minh danh tính cư dân, mở **Tài khoản & phân quyền → Thao tác → Cấp lại mật khẩu** rồi nhập lại mật khẩu quản trị.
+
+<details>
+<summary><strong>Thử khôi phục mật khẩu trên desktop</strong></summary>
+
+Bật OTP mô phỏng khi chạy JavaFX với dữ liệu thử nghiệm.
 
 ```powershell
 $env:BLUEMOON_DESKTOP_DEMO_OTP = 'true'
 .\mvnw.cmd javafx:run
 ```
 
-Quản trị viên dùng **Tài khoản & phân quyền → Thao tác → Xác minh số nhận OTP** để đối chiếu hồ sơ và số điện thoại của tài khoản cư dân. Sau đó cư dân tự đặt lại mật khẩu bằng mã `111111`. Mã có hiệu lực 5 phút và dùng một lần; toàn bộ luồng chạy trong ứng dụng và không gửi SMS. Bật biến này với dữ liệu thử nghiệm.
+Quản trị viên đối chiếu số điện thoại với hồ sơ cư dân rồi chọn **Tài khoản & phân quyền → Thao tác → Xác minh số nhận OTP**. Cư dân nhập mã cố định `111111` để đặt lại mật khẩu. Ở chế độ này, ứng dụng xác thực mã ngay trên máy và bỏ qua bước gửi SMS.
 
-Trên máy chủ, dịch vụ `RecoveryServer` gửi OTP qua Twilio. Đặt `BLUEMOON_DB_URL`, `BLUEMOON_DB_USER`, `BLUEMOON_DB_PASSWORD`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` và `BLUEMOON_RECOVERY_HMAC_KEY` (khóa ngẫu nhiên tối thiểu 32 byte, mã hóa Base64), rồi chạy:
+</details>
+
+<details>
+<summary><strong>Cấu hình dịch vụ gửi OTP qua Twilio</strong></summary>
+
+Đặt các biến môi trường sau trên máy chủ rồi khởi động `RecoveryServer`.
+
+- **MySQL** dùng `BLUEMOON_DB_URL`, `BLUEMOON_DB_USER` và `BLUEMOON_DB_PASSWORD`.
+- **Twilio** dùng `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` và `TWILIO_MESSAGING_SERVICE_SID`.
+- **Khóa xác thực** `BLUEMOON_RECOVERY_HMAC_KEY` chứa ít nhất 32 byte ngẫu nhiên, mã hóa Base64.
 
 ```powershell
 .\mvnw.cmd '-Dbluemoon.mainClass=com.bluemoon.recovery.RecoveryServer' javafx:run
 ```
 
-Dịch vụ lắng nghe trên `127.0.0.1:8091`; đổi cổng qua `BLUEMOON_RECOVERY_PORT`. Khi cư dân kết nối từ xa, reverse proxy HTTPS chuyển `POST /request` và `POST /complete` tới dịch vụ, giới hạn body ở 4 KB và đặt timeout đọc yêu cầu. Máy cư dân nhận địa chỉ qua `BLUEMOON_RECOVERY_URL`. OTP hết hạn sau 5 phút, dùng một lần và khóa sau 5 lần nhập sai; người dùng chọn **Yêu cầu mã mới** để lấy mã khác. Ứng dụng không ghi body chứa CCCD, OTP và mật khẩu vào log.
+Dịch vụ lắng nghe tại `127.0.0.1:8091`. Đổi cổng bằng `BLUEMOON_RECOVERY_PORT`. Để cư dân truy cập từ xa, cấu hình reverse proxy HTTPS chuyển `POST /request` và `POST /complete` tới dịch vụ. Giới hạn nội dung yêu cầu ở 4 KB và đặt thời gian tối đa để đọc yêu cầu.
 
-## Mô phỏng email thông báo kỳ thu
+Trên máy cư dân, đặt `BLUEMOON_RECOVERY_URL` trỏ tới địa chỉ HTTPS của dịch vụ. Ứng dụng loại nội dung chứa CCCD, OTP và mật khẩu khỏi nhật ký.
 
-Trong **Thu phí → Thông báo thu phí**, quản trị viên và kế toán chọn **Mô phỏng email** khi gửi thông báo kỳ thu. BlueMoon gửi thông báo trong ứng dụng và ghi địa chỉ người nhận cùng trạng thái **Gửi giả lập** vào **Lịch sử email**. Luồng này chạy độc lập, không cần SMTP.
+</details>
 
-## Báo cáo thu - chi trên điện thoại
+## Cấu hình và vận hành
 
-Quản trị viên và kế toán mở trang báo cáo BlueMoon trên trình duyệt điện thoại, chọn tháng và xem biểu đồ thu - chi cùng tỷ lệ thu hồi công nợ. Cư dân dùng cùng địa chỉ để tải sao kê phí cả năm của hộ mình. Trang dùng chung dữ liệu và tài khoản với BlueMoon desktop. Xem [cấu hình HTTPS](docs/operations/SETUP_AND_OPERATIONS.md#báo-cáo-thu-chi-trên-điện-thoại) và [cấu hình ký số PDF](docs/operations/SETUP_AND_OPERATIONS.md#ký-số-báo-cáo-pdf-năm).
+<details>
+<summary><strong>Kết nối MySQL</strong></summary>
 
-## Cấu hình kết nối
-
-Ứng dụng đọc cấu hình từ biến môi trường và mặc định trỏ tới MySQL trong Docker tại `localhost:3307`. BlueMoon đặt múi giờ cho từng kết nối MySQL theo giờ Việt Nam (UTC+7).
+Mặc định, BlueMoon kết nối tới MySQL trong Docker tại `localhost:3307` theo giờ Việt Nam (UTC+7). Để dùng MySQL riêng, tạo cơ sở dữ liệu, cấp quyền cho tài khoản ứng dụng rồi đặt ba biến sau trong phiên PowerShell chạy BlueMoon.
 
 ```powershell
 $env:BLUEMOON_DB_URL = 'jdbc:mysql://localhost:3307/bluemoon'
 $env:BLUEMOON_DB_USER = 'bluemoon_app'
-$env:BLUEMOON_DB_PASSWORD = 'mat-khau-cua-ban'
+$env:BLUEMOON_DB_PASSWORD = (Get-Credential -UserName $env:BLUEMOON_DB_USER -Message 'MySQL').GetNetworkCredential().Password
 ```
 
-Với MySQL riêng, tạo database và cấp quyền cho user trước, sau đó đặt ba biến trên trong cùng cửa sổ PowerShell chạy ứng dụng. Thay biến kết nối không đổi mật khẩu của MySQL trong Docker.
+Các biến trên chỉ thay đổi cách BlueMoon kết nối. Mật khẩu trong MySQL vẫn giữ nguyên.
 
-Với `BLUEMOON_PROFILE=production`, ứng dụng bắt buộc đặt cả ba biến kết nối và từ chối tài khoản root, mật khẩu mẫu của dự án cùng cờ OTP demo. Cấu hình Docker Compose trong repo dành cho demo.
+</details>
 
-## Nâng cấp dữ liệu
+<details>
+<summary><strong>Tài khoản máy chủ và thông tin nhận tiền</strong></summary>
 
-Sao lưu dữ liệu trước khi mở bản mới. Ứng dụng tự bổ sung bảng, cột và ràng buộc còn thiếu, không yêu cầu xóa volume hay nạp lại dữ liệu mẫu. Khi dữ liệu cũ có mã giao dịch trùng sau khi bỏ khoảng trắng đầu/cuối và chuẩn hóa chữ hoa, hoặc tài khoản liên kết sai căn hộ, cần đối soát trước khi nâng cấp; ứng dụng không tự xóa phiếu thu hay gán lại căn hộ.
+Docker Compose trong dự án dùng cho bản demo. Với `BLUEMOON_PROFILE=production`, đặt đủ ba biến kết nối MySQL trên máy chủ, dùng tài khoản ứng dụng riêng và tắt các cờ OTP demo. BlueMoon từ chối tài khoản `root` và mật khẩu mẫu.
+
+Để hiện VietQR, dùng thông tin đã được Ban quản trị xác minh. Đặt tên ngân hàng trong `BLUEMOON_BANK_NAME`, chủ tài khoản trong `BLUEMOON_BANK_HOLDER`, số tài khoản trong `BLUEMOON_BANK_ACCOUNT` và mã BIN trong `BLUEMOON_BANK_BIN`. Khi thiếu thông tin, sai định dạng hoặc dùng BIN mẫu, BlueMoon ẩn mã QR và hướng dẫn cư dân liên hệ Ban quản trị.
+
+</details>
+
+<details>
+<summary><strong>Nâng cấp dữ liệu</strong></summary>
+
+1. Sao lưu cơ sở dữ liệu trước khi mở phiên bản mới.
+2. Kiểm tra tài khoản gắn sai căn hộ và mã giao dịch trùng nhau sau khi bỏ khoảng trắng ở hai đầu và chuyển sang chữ hoa. Đối chiếu với chứng từ gốc để xử lý từng trường hợp.
+3. Giữ nguyên volume và mở BlueMoon. Ứng dụng tự bổ sung bảng, cột và ràng buộc cần thiết, giữ nguyên phiếu thu và liên kết tài khoản với căn hộ.
+
+</details>
 
 ## Kiểm thử
 
-Xem [mục lục tài liệu](docs/README.md) để tìm hướng dẫn, kiểm thử và sơ đồ hệ thống.
+Chạy toàn bộ kiểm thử Java trong phiên Windows có giao diện đồ họa, với JDK 25 và Docker Desktop. Script tạo MySQL tạm trên một cổng cục bộ ngẫu nhiên, tách riêng khỏi dữ liệu demo. Ảnh giao diện JavaFX nằm trong `target/ui-review`.
 
-Chạy các test không cần MySQL:
+```powershell
+powershell.exe -NoProfile -File .\test-isolated.ps1
+```
+
+<details>
+<summary><strong>Kiểm tra nhanh bằng Maven</strong></summary>
+
+Nhóm kiểm thử này chạy độc lập với MySQL.
 
 ```powershell
 .\mvnw.cmd "-Dtest=AuthorizationTest,BillingRulesTest,ResidenceChangeServiceTest,CsvExporterTest,FeeNoticePrinterTest,DemoDataSqlTest" test
 ```
 
-Chạy toàn bộ test bằng `powershell.exe -NoProfile -File .\test-isolated.ps1` với JDK 25, Docker Desktop và phiên Windows có giao diện. Script tạo MySQL tạm trên cổng localhost ngẫu nhiên và không ghi vào volume demo. Xem [hướng dẫn QA](docs/qa/QA.md).
+</details>
 
-Kiểm tra đăng nhập HTTPS, phân quyền menu, bàn phím và xuất PDF/XLSX trên Chrome và Edge đã cài sẵn (Node.js 24, Docker Compose ≥ 2.24.4, cổng 18443 trống):
+<details>
+<summary><strong>Kiểm tra web trên Chrome và Edge</strong></summary>
+
+Cài Chrome, Edge, Node.js 24 và Docker Compose từ v2.24.4. Giữ cổng `18443` trống. Playwright kiểm tra đăng nhập HTTPS, phân quyền menu, điều hướng bằng bàn phím và xuất tệp PDF, XLSX.
 
 ```powershell
 npm.cmd install --prefix .tools/web-qa --no-save playwright@1.65.2
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\test-web.ps1
 ```
 
-Script dùng MySQL tạm trong RAM và tự khởi động dịch vụ kiểm thử. Ảnh giao diện JavaFX nằm ở `target/ui-review`, ảnh web và cây trợ năng ở `target/web-review`.
+Script tự khởi động các dịch vụ kiểm thử và dùng MySQL tạm trong RAM. Ảnh web và cây trợ năng nằm trong `target/web-review`.
 
-Để kiểm tra đường đi từ mạng Docker của `cloudflared` đến Caddy, Java và MySQL, chạy lệnh sau. Bài thử dùng hostname giả, kiểm tra cổng, xác thực và trang đăng nhập. Không cần token hay kết nối Cloudflare.
+</details>
+
+<details>
+<summary><strong>Kiểm tra kết nối nội bộ của Cloudflare Tunnel</strong></summary>
+
+Bài kiểm thử dùng tên miền giả để kiểm tra cổng, xác thực và trang đăng nhập từ mạng Docker của `cloudflared` qua Caddy, Java và MySQL. Toàn bộ quá trình chạy cục bộ, độc lập với tài khoản Cloudflare.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\test-web.ps1 -TunnelOrigin
 ```
 
-Xem [mục lục tài liệu](docs/README.md) để tra cứu đặc tả, quy tắc nghiệp vụ, sơ đồ, dữ liệu và hướng dẫn kiểm thử.
+</details>
+
+---
+
+<p align="center">
+  <a href="docs/user-guide/USER_GUIDE.md">Hướng dẫn sử dụng</a> ·
+  <a href="docs/operations/SETUP_AND_OPERATIONS.md">Vận hành</a> ·
+  <a href="docs/qa/QA.md">Kiểm thử</a> ·
+  <a href="docs/README.md">Mục lục tài liệu</a>
+</p>
