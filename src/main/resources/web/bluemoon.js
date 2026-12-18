@@ -10,6 +10,31 @@ function updateTheme() {
 }
 updateTheme();
 systemTheme.addEventListener('change', updateTheme);
+// Run after form-specific validation and leave GET filters and downloads alone.
+const pending = new Map();
+document.addEventListener('submit', event => {
+    const form = event.target;
+    if (event.defaultPrevented || form.method !== 'post') return;
+    if (pending.has(form)) {
+        event.preventDefault();
+        return;
+    }
+    const button = event.submitter || form.querySelector('button[type="submit"]');
+    if (!button || button.name) return;
+    const label = button.textContent;
+    pending.set(form, () => {
+        form.removeAttribute('aria-busy');
+        button.disabled = false;
+        button.textContent = label;
+    });
+    form.setAttribute('aria-busy', 'true');
+    button.disabled = true;
+    button.textContent = 'Đang xử lý…';
+});
+window.addEventListener('pageshow', () => {
+    for (const restore of pending.values()) restore();
+    pending.clear();
+});
 document.addEventListener('DOMContentLoaded', () => {
     const theme = document.querySelector('.theme');
     if (!theme) return;
