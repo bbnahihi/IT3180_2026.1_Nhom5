@@ -73,6 +73,10 @@ class MySqlRecordPagesTest {
             String location = URLEncoder.encode("Đông", UTF_8);
             assertTrue(admin.html("/apartments?floor=1&q=" + location).contains(">A101</td>"));
             assertFalse(admin.html("/apartments?floor=2&q=" + location).contains(">B201</td>"));
+            assertTrue(filtered.contains("href=\"/apartments\">Xóa lọc"));
+            String empty = admin.html(link(admin.html("/residents?q=B201"), "household="));
+            assertTrue(empty.contains("Chưa đăng ký chủ hộ"));
+            assertTrue(empty.contains("Chưa có kỳ thu"));
 
             try (var connection = database.openConnection(); var sql = connection.createStatement()) {
                 sql.executeUpdate("""
@@ -98,6 +102,12 @@ class MySqlRecordPagesTest {
             assertFalse(second.contains("Cư dân 28"));
             assertFalse(second.contains("Cư dân 01"));
             assertTrue(admin.html(link(second, "edit=")).contains("value=\"Cư dân 26\""));
+            String household = admin.html(link(second, "household="));
+            assertTrue(household.contains("Cư dân 01") && household.contains("Cư dân 28"));
+            assertFalse(household.contains("Cư dân 27"));
+            assertTrue(household.contains("Trang 2/2"));
+            String last = admin.html(link(admin.html("/residents?q=B201"), "depart="));
+            assertTrue(last.contains("khóa các tài khoản cư dân"));
             assertTrue(admin.html("/residents?includeDeparted=on&page=2").contains("Cư dân 27"));
             var file = admin.get(link(second, "format=xlsx"));
             assertEquals(200, file.statusCode());
@@ -142,6 +152,10 @@ class MySqlRecordPagesTest {
             String edit = admin.html("/apartments?edit=" + home.id());
             assertTrue(edit.contains("khóa tài khoản cư dân") && edit.contains("thu hồi xác minh"));
             var resident = new Browser(port, "resident");
+            assertFalse(resident.html("/apartments").contains("name=\"floor\""));
+            assertTrue(admin.html("/residence").contains("value=\"TEMPORARY_RESIDENCE\" selected"));
+            assertTrue(admin.html("/vehicles").contains("value=\"MOTORCYCLE\" selected"));
+            assertTrue(admin.html("/household").contains("Chưa có thành viên đủ điều kiện nhận bàn giao"));
             verifyPersonalRequest(repository, admin, resident, home.id());
             var staff = new Browser(port, "staff");
             staff.post("/expenses", "/expenses/save", Map.of("date", "2020-02-10", "category", "Bảo trì",
@@ -151,8 +165,72 @@ class MySqlRecordPagesTest {
             assertFalse(staff.html("/reports?month=2020-03").contains("125.000 ₫"));
             assertEquals(403, resident.get("/reports?month=2020-02").statusCode());
             verifyContractorLink(admin, staff);
+            verifyCommunityPoll(admin, resident, staff);
+            verifyGuestReview(admin, resident);
+            verifyHouseholdBalance(repository, admin, resident, staff);
             verifyHouseholdActivation(repository, admin, resident, home.id());
         }
+    }
+
+    private static void verifyHouseholdBalance(AppRepository repository, Browser admin, Browser resident, Browser staff) throws Exception {
+        admin.post("/fees", "/fees/create", Map.of("code", "SERVICE", "name", "Phí dịch vụ", "basis", "PER_M2",
+                "price", "20000", "effectiveFrom", "2020-01-01"));
+        long accountant = repository.listUserAccounts().stream().filter(u -> u.role() == Role.ACCOUNTANT).findFirst().orElseThrow().id();
+        var start = java.time.LocalDate.of(2025, 1, 1);
+        repository.issuePeriod(2025, 1, start, start.plusDays(20), accountant);
+        for (var browser : java.util.List.of(resident, staff)) {
+            String details = browser.html(link(browser.html("/residents?q=A101"), "household="));
+            assertTrue(details.contains("Công nợ kỳ 01/2025") && details.contains("1.110.000 ₫"));
+        }
+        String foreign = link(staff.html("/residents?q=B201"), "household=");
+        assertEquals(400, resident.get(foreign).statusCode());
+        long fee = repository.listFeeTypes().stream().filter(f -> f.code().equals("SERVICE")).findFirst().orElseThrow().id();
+        admin.post("/late-fees", "/late-fees/enable", Map.of("fee", Long.toString(fee), "grace", "2", "rate", "3.65",
+                "start", "2025-01-01", "reference", "QA policy"));
+        assertTrue(admin.html("/late-fees").contains("Xác nhận tắt chính sách"));
+        assertFalse(staff.html("/late-fees").contains("/late-fees/disable"));
+        assertEquals(403, staff.submit("/late-fees", "/late-fees/disable", Map.of()).statusCode());
+    }
+
+    private static void verifyGuestReview(Browser admin, Browser resident) throws Exception {
+        String guests = "/community?tab=guests";
+        var arrival = com.bluemoon.service.CommunityService.today().plusDays(1);
+        resident.post(guests, "/community/guest", Map.of("name", "Khách <QA>", "arrival", arrival.toString(),
+                "departure", arrival.plusDays(1).toString()));
+        String review = admin.html(guests);
+        assertTrue(review.contains("A101 · Khách &lt;QA&gt;"));
+        assertTrue(review.contains("value=\"approve\">Duyệt</option><option value=\"reject\">Từ chối</option>"));
+        var guest = Pattern.compile("name=\"guest\" value=\"(\\d+)\"").matcher(review);
+        assertTrue(guest.find());
+        var decision = Map.of("guest", guest.group(1), "decision", "reject");
+        assertEquals(403, resident.submit(guests, "/community/review", decision).statusCode());
+        admin.post(guests, "/community/review", decision);
+        assertTrue(resident.html(guests).contains(">Từ chối</td>"));
+        assertFalse(admin.html(guests).contains("/community/review"));
+    }
+
+    private static void verifyCommunityPoll(Browser admin, Browser resident, Browser staff) throws Exception {
+        var poll = Map.of("question", "Chọn giờ họp", "options", "Sáng <QA>\r\nChiều & tối");
+        assertEquals(403, resident.submit("/community", "/community/poll", poll).statusCode());
+        assertEquals(403, staff.submit("/profile", "/community/poll", poll).statusCode());
+        admin.post("/community", "/community/poll", poll);
+        String ballot = resident.html("/community");
+        assertTrue(ballot.contains("Sáng &lt;QA&gt; — 0 phiếu"));
+        assertTrue(ballot.contains("Chiều &amp; tối — 0 phiếu"));
+        assertFalse(ballot.contains("/community/close"));
+        var id = Pattern.compile("name=\"poll\" value=\"(\\d+)\"").matcher(ballot);
+        var choices = Pattern.compile("type=\"radio\" name=\"option\" value=\"(\\d+)\" required").matcher(ballot);
+        assertTrue(id.find());
+        assertTrue(choices.find());
+        assertTrue(choices.find());
+        var vote = Map.of("poll", id.group(1), "option", choices.group(1));
+        assertEquals(403, admin.submit("/community", "/community/vote", vote).statusCode());
+        resident.post("/community", "/community/vote", vote);
+        String results = resident.html("/community");
+        assertTrue(results.contains("Chiều &amp; tối — 1 phiếu"));
+        assertFalse(results.contains("/community/vote"));
+        admin.post("/community", "/community/close", Map.of("poll", id.group(1)));
+        assertTrue(resident.html("/community").contains("Đã đóng"));
     }
 
     private static void verifyContractorLink(Browser admin, Browser staff) throws Exception {
@@ -185,7 +263,9 @@ class MySqlRecordPagesTest {
     }
 
     private static void verifyPersonalRequest(AppRepository repository, Browser admin, Browser resident, Long apartment) throws Exception {
-        String requests = resident.html("/requests");
+        String requests = resident.html("/requests?new=1");
+        assertTrue(requests.contains("id=\"request-editor\" open"));
+        assertTrue(requests.contains("value=\"MAINTENANCE\" selected"));
         assertFalse(requests.contains("name=\"reporterName\""));
         assertTrue(requests.contains("<dt>Người báo</dt><dd>Cư dân</dd>"));
         assertTrue(admin.html("/requests").contains("name=\"reporterName\""));
@@ -203,7 +283,22 @@ class MySqlRecordPagesTest {
         request.put("status", "RESOLVED");
         assertEquals(403, resident.submit("/requests", "/requests/save", request).statusCode());
         assertEquals(java.util.List.of(saved), repository.listResidentRequests(null, null));
-        assertTrue(resident.html("/requests").contains(">Kiểm tra</td>"));
+        String match = resident.html("/requests?q=qa&status=RECEIVED");
+        assertTrue(match.contains(">Kiểm tra</td>"));
+        assertFalse(match.contains("Tài khoản tạo"));
+        assertFalse(resident.html("/requests?q=qa&status=RESOLVED").contains(">Kiểm tra</td>"));
+        String edit = "/requests?edit=" + saved.id();
+        assertTrue(admin.html(edit).contains("qa-resident"));
+        request.put("category", "MAINTENANCE");
+        request.put("reporterName", saved.reporterName());
+        admin.post(edit, "/requests/save", request);
+        String ratings = "/community?tab=ratings";
+        assertTrue(resident.html(ratings).contains("/community/rate"));
+        assertFalse(admin.html(ratings).contains("/community/rate"));
+        resident.post(ratings, "/community/rate", Map.of("request", Long.toString(saved.id()), "stars", "4", "comment", "<Tốt>"));
+        String reviewed = resident.html(ratings);
+        assertTrue(reviewed.contains("Chi tiết") && reviewed.contains("4/5") && reviewed.contains("&lt;Tốt&gt;"));
+        assertFalse(reviewed.contains("/community/rate"));
     }
 
     private static void verifyHouseholdActivation(AppRepository repository, Browser admin, Browser resident, Long apartment) throws Exception {
@@ -244,6 +339,10 @@ class MySqlRecordPagesTest {
         assertTrue(roster.contains("100000012"));
         assertFalse(roster.contains("100000011"));
         assertFalse(roster.contains("Cư dân 01"));
+        String details = member.html(link(roster, "household="));
+        assertTrue(details.contains("100000012"));
+        assertFalse(details.contains("100000011") || details.contains("Cư dân 01"));
+        assertFalse(member.html("/community?tab=ratings").contains("&lt;Tốt&gt;"));
         assertFalse(member.html("/residents?q=100000011").contains("Chủ hộ QA"));
         assertFalse(member.html("/requests").contains(">Kiểm tra</td>"));
         assertEquals(403, member.get("/accounts").statusCode());

@@ -61,7 +61,7 @@ class MySqlWebFinanceTest {
             String charge = String.valueOf(repo.listCharges(null, "A101").getFirst().id());
             String ledger = "/billing?periodId=" + period;
             assertFalse(staff.get(ledger).contains(">A126<"));
-            assertTrue(staff.get(ledger + "&page=2").contains(">A126<"));
+            assertTrue(staff.get(ledger + "&page=5").contains(">A126<"));
             assertTrue(staff.get("/debts?overdue=3&page=2").contains(">A126<"));
             assertEquals(28, staff.get("/debts?overdue=3&format=csv").lines().count());
             assertFalse(resident.get(ledger).contains(">A102<"));
@@ -96,6 +96,12 @@ class MySqlWebFinanceTest {
             var email = notices.emailHistory().getFirst();
             assertEquals(ResidentNotice.EmailStatus.SIMULATED, email.status());
             assertTrue(email.body().contains("Còn phải nộp lúc gửi 40 VND"));
+            verifyNoticeTabs(staff, admin, resident, period);
+            String report = staff.get("/reports?month=2025-01");
+            assertTrue(report.contains("<progress") && report.contains("2,31%"));
+            assertTrue(report.contains("/reports?month=2025-01&amp;format=xlsx"));
+            assertTrue(report.contains("/reports?month=2025-01&amp;format=annual"));
+            assertTrue(resident.get("/statement?year=2025&format=pdf").startsWith("%PDF-"));
             String receipt = String.valueOf(repo.listPayments("").getFirst().id());
             String path = "/payments/receipt?paymentId=" + receipt;
             var correction = Map.of("paymentId", receipt, "kind", "VOID", "reason", "Wrong account",
@@ -108,7 +114,15 @@ class MySqlWebFinanceTest {
             assertTrue(admin.get("/reports?month=2025-01&format=annual").startsWith("%PDF-"));
             assertTrue(staff.get("/utilities?format=csv").contains("sep=,"));
 
-            staff.save("/bank/import", Map.of("csv", "reference,date,amount,payer,description\nGIFT-1,2025-01-03,10,QA,Gift"));
+            String csv = "reference,date,amount,payer,description\nGIFT-1,2025-01-03,10,QA,Gift";
+            assertEquals(403, resident.upload(csv, resident.csrf));
+            assertEquals(403, staff.upload(csv, "invalid"));
+            assertEquals(422, staff.upload("invalid", staff.csrf));
+            assertEquals(413, staff.upload("x".repeat(5 * 1024 * 1024 + 1), staff.csrf));
+            assertEquals(403, admin.status("/notices/pending"));
+            assertEquals(403, resident.status("/dashboard/today"));
+            assertTrue(new BankTransactionRepository(db).list().isEmpty());
+            staff.save("/bank/import", Map.of("csv", csv));
             var bank = new BankTransactionRepository(db);
             String transaction = String.valueOf(bank.list().getFirst().id());
             String candidates = staff.get("/bank?transaction=" + transaction + "&q=A126");
@@ -121,6 +135,7 @@ class MySqlWebFinanceTest {
             staff.save("/bank/contribution", Map.of("transaction", transaction));
             assertNotNull(bank.list().getFirst().contributionId());
             assertEquals(1, repo.listPayments("").size());
+            verifyBankTabs(staff);
 
             String history = resident.get("/notices");
             assertTrue(history.contains("Fee &lt;qa&gt;, Mức cố định"));
@@ -143,6 +158,41 @@ class MySqlWebFinanceTest {
                         assertTrue(resident.get("/contributions").contains("80 đ"));
                     });
         }
+    }
+
+    private void verifyNoticeTabs(Browser staff, Browser admin, Browser resident, String period) throws Exception {
+        String composer = staff.get("/notices");
+        assertTrue(composer.contains("/notices?tab=email") && composer.contains("name=\"email\""));
+        assertFalse(staff.get("/notices?period=" + period + "&kind=DEBT_REMINDER").contains("name=\"email\""));
+        String emails = admin.get("/notices?tab=email");
+        assertTrue(emails.contains("resident@example.test") && emails.contains("Gửi giả lập"));
+        assertTrue(emails.contains("Còn phải nộp lúc gửi 40 VND") && emails.contains("Fee &lt;qa&gt;"));
+        assertFalse(emails.contains("action=\"/notices/send\""));
+        String sent = staff.get("/notices?tab=history");
+        assertTrue(sent.contains("Còn phải nộp lúc gửi 40 VND"));
+        assertFalse(sent.contains("resident@example.test"));
+        assertFalse(resident.get("/notices").contains("/notices?tab=email"));
+        assertEquals(403, resident.status("/notices?tab=email"));
+        assertEquals(403, staff.status("/notices?tab=emergency"));
+        assertTrue(admin.get("/notices?tab=emergency").contains("action=\"/notices/emergency\""));
+    }
+
+    private void verifyBankTabs(Browser staff) throws Exception {
+        String pending = staff.get("/bank");
+        var file = Pattern.compile("<input [^>]*id=\"bank-csv-file\"[^>]*>").matcher(pending);
+        assertTrue(file.find());
+        assertTrue(file.group().contains("type=\"file\"") && file.group().contains("accept=\".csv\""));
+        assertFalse(file.group().contains("name="));
+        assertTrue(pending.contains("id=\"bank-csv-status\"") && pending.contains("<textarea name=\"csv\""));
+        assertTrue(pending.contains("/bank?tab=variance") && pending.contains("name=\"pending\" checked"));
+        assertFalse(pending.contains("GIFT-1"));
+        assertTrue(staff.get("/bank?filtered=on").contains("GIFT-1"));
+        String check = staff.get("/bank?tab=variance");
+        assertTrue(check.contains("name=\"month\""));
+        assertFalse(check.contains("action=\"/bank/import\""));
+        String compared = staff.get("/bank?tab=variance&month=2025-01");
+        assertTrue(compared.contains("Hai tổng bằng nhau") && compared.contains("1 giao dịch · 10 ₫"));
+        assertTrue(staff.get("/bank?month=2024-12").contains("Chưa có sao kê để so sánh"));
     }
 
     private void verifyCardLock(Browser staff, Browser admin, Browser resident) throws Exception {
@@ -226,8 +276,22 @@ class MySqlWebFinanceTest {
         String changes = staff.get("/expenses?history=1");
         assertTrue(changes.contains("400 ₫") && changes.contains("350 ₫"));
         assertFalse(changes.contains("500 ₫"));
+        String range = "from=2025-02-03&amp;to=2025-02-03";
+        assertTrue(oneDay.contains("/expenses?edit=1&amp;" + range));
+        assertTrue(staff.get("/expenses?history=1&from=2025-02-03&to=2025-02-03").contains("/expenses?" + range));
+        staff.save("/expenses/save", Map.of("date", "2025-02-04", "category", "Cleaning", "description", "QA stairs", "amount", "1.200.000"));
+        staff.save("/expenses/save", Map.of("date", "2025-02-04", "category", "Cleaning", "description", "Invalid grouping", "amount", "1.20.000"));
+        String grouped = staff.get("/expenses?from=2025-02-04");
+        assertTrue(grouped.contains("QA stairs") && grouped.contains("1.200.000 ₫"));
+        assertFalse(grouped.contains("Invalid grouping"));
+        String deficit = staff.get("/reports?month=2025-02");
+        assertTrue(deficit.contains("-1.200.280 ₫") && !deficit.contains("<progress"));
+        assertTrue(Pattern.compile("<rect x=\"-1200280(?:\\.0+)?\"[^>]*width=\"1200280(?:\\.0+)?\"").matcher(deficit).find(),
+                "A net loss must extend to the left of the zero baseline");
         staff.save("/notices/schedule", Map.of("days", "14", "enabled", "on"));
         assertTrue(notices.schedule().enabled());
+        assertNotNull(notices.schedule().lastRun(), "Saving an enabled schedule must check for due reminders immediately");
+        assertTrue(staff.get("/notices?tab=schedule").contains("name=\"enabled\" checked"));
         assertEquals(14, notices.schedule().intervalDays());
         staff.save("/notices/schedule", Map.of("days", "7"));
         assertFalse(notices.schedule().enabled());
@@ -271,6 +335,11 @@ class MySqlWebFinanceTest {
         staff.save("/transfers/confirm", Map.of("submissionId", field(pending, "submissionId"), "transaction", field(pending, "transaction")));
         assertTrue(bank.list().stream().anyMatch(t -> t.input().reference().equals("QA-bank") && t.paymentId() == receipt));
         assertTrue(repo.listPayments("QA-bank").isEmpty());
+        staff.save("/bank/import", Map.of("csv", "reference,date,amount,payer,description\nEXCESS,2025-01-07,150,QA,Manual"));
+        long excess = bank.list().stream().filter(t -> t.input().reference().equals("EXCESS")).findFirst().orElseThrow().id();
+        assertTrue(staff.get("/bank?transaction=" + excess + "&q=A102").contains("50 ₫ nộp trước"));
+        assertTrue(staff.get("/bank?transaction=" + excess + "&q=A101").contains("chỉ ghép với phiếu đã ghi"));
+        assertTrue(staff.get("/bank?month=2025-01").contains("Tiền vào trên sao kê cao hơn 150 ₫"));
     }
 
     @Test
@@ -315,7 +384,10 @@ class MySqlWebFinanceTest {
             assertEquals(3, issued.chargeCount());
             assertEquals(2001000, issued.totalAmount().intValueExact());
             assertEquals(3, repo.listCharges(issued.id(), "").size());
-            String history = staff.get("/late-fees");
+            String projections = staff.get("/late-fees");
+            assertTrue(projections.contains("href=\"/late-fees?tab=history\""));
+            assertFalse(projections.contains("QA waiver"));
+            String history = staff.get("/late-fees?tab=history");
             assertTrue(history.contains("QA waiver"));
             assertTrue(history.contains("Tự ghi khi phát hành BM"));
             assertFalse(staff.get("/fees").contains("BM_LATE_SERVICE_"), "Generated interest is not a recurring fee");
@@ -478,6 +550,11 @@ class MySqlWebFinanceTest {
             csrf = field(get("/billing"), "csrf");
         }
 
+        int status(String path) throws Exception {
+            return client.send(HttpRequest.newBuilder(origin.resolve(path)).timeout(Duration.ofSeconds(20)).GET().build(),
+                    HttpResponse.BodyHandlers.discarding()).statusCode();
+        }
+
         String get(String path) throws Exception {
             var response = client.send(HttpRequest.newBuilder(origin.resolve(path)).timeout(Duration.ofSeconds(20)).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
@@ -500,6 +577,12 @@ class MySqlWebFinanceTest {
 
         void save(String path, Map<String, String> fields) throws Exception {
             assertEquals(303, post(path, fields), path);
+        }
+
+        int upload(String csv, String token) throws Exception {
+            return client.send(HttpRequest.newBuilder(origin.resolve("/bank/import")).timeout(Duration.ofSeconds(20))
+                    .header("Content-Type", "text/csv").header("X-CSRF-Token", token)
+                    .POST(HttpRequest.BodyPublishers.ofString(csv)).build(), HttpResponse.BodyHandlers.discarding()).statusCode();
         }
 
         int post(String path, Map<String, String> fields) throws Exception {

@@ -45,9 +45,9 @@ class MySqlBillingWebTest {
     private static final LocalDate DATE = LocalDate.of(2025, 1, 2);
     private Database db;
     private WebApp app;
-    private Browser resident, staff;
+    private Browser resident, staff, manager;
     private int appPort;
-    private long period, first, second, other, paid, oversized;
+    private long period, februaryPeriod, first, second, other, paid, oversized;
 
     @BeforeAll
     void setUp() throws Exception {
@@ -86,14 +86,17 @@ class MySqlBillingWebTest {
         repo.recordPayment(second, BigDecimal.TEN, "QA", DATE, PaymentMethod.CASH, "OWN-B", "", 1, null);
         repo.recordPayment(other, BigDecimal.TEN, "QA", DATE, PaymentMethod.CASH, "OUTSIDE", "", 1, null);
         var feb = repo.issuePeriod(2025, 2, DATE.plusMonths(1), DATE.plusMonths(1).plusDays(10), 1);
-        var february = repo.listCharges(feb.id(), "", 1L);
+        februaryPeriod = feb.id();
+        var february = repo.listCharges(februaryPeriod, "", 1L);
         paid = february.getFirst().id();
         oversized = february.getLast().id();
         repo.recordPayment(paid, BigDecimal.valueOf(100), "QA", DATE.plusMonths(1), PaymentMethod.CASH, "PAID", "", 1, null);
+        repo.createUser("manager", hash, "QA Manager", Role.ADMIN, null, "manager@example.test", null);
         app = new WebApp(db, 0, true);
         appPort = app.start();
         staff = new Browser(appPort, "staff");
         resident = new Browser(appPort, "resident");
+        manager = new Browser(appPort, "manager");
     }
 
     @AfterAll
@@ -104,8 +107,6 @@ class MySqlBillingWebTest {
     @Test
     void dashboardSeparatesDailyReceiptsFromPeriodDebtAndIncludesCreditForAdmin() throws Exception {
         var repo = new AppRepository(db);
-        repo.createUser("manager", BCrypt.hashpw(PASSWORD, BCrypt.gensalt(4)), "QA Manager", Role.ADMIN, null, "manager@example.test", null);
-        var manager = new Browser(appPort, "manager");
         var charges = repo.listCharges(period, "", 3L);
         var today = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
         for (int i = 0; i < 5; i++) {
@@ -123,6 +124,100 @@ class MySqlBillingWebTest {
         String admin = manager.page(dashboard);
         assertTrue(admin.contains("A103") && admin.contains("Nộp thừa"));
         assertFalse(admin.contains("Thu hôm nay"));
+    }
+
+    @Test
+    void staffCanOpenAllChargesOrFollowAPeriodWithoutMixingInLedgerActions() throws Exception {
+        assertEquals(403, resident.get("/charges?format=csv").statusCode());
+        String path = "/charges?periodId=" + period;
+        for (Browser user : List.of(manager, staff)) {
+            String periods = user.page("/billing");
+            assertTrue(periods.contains("href=\"" + path + "\""));
+            assertTrue(periods.contains("href=\"/billing?periodId=" + period + "\""));
+            String all = user.page("/charges");
+            assertTrue(all.contains("BM" + paid + " · "));
+            assertFalse(all.contains("/billing/print?"));
+            assertFalse(all.contains("/billing/preview"));
+            String charges = user.page(path + "&q=A101");
+            assertTrue(charges.contains("action=\"/charges\""));
+            assertTrue(charges.contains("href=\"/billing/print?periodId=" + period + "\""));
+            assertTrue(charges.contains("/billing/invoice?periodId=" + period + "&amp;apartmentId=1\""));
+            assertTrue(charges.contains("Tổng trên trang") && charges.contains("180 đ"));
+            assertFalse(charges.contains("BM" + paid + " · "));
+            assertEquals(user == staff, charges.contains("/payments?chargeId=" + first + "\""));
+        }
+        var due = LocalDate.now(com.bluemoon.model.Domain.VIETNAM).plusMonths(1).withDayOfMonth(15);
+        assertTrue(staff.page("/billing").contains("name=\"dueDate\" type=\"date\" value=\"" + due + "\""));
+        assertEquals(58, staff.page("/charges?format=csv").lines().count());
+        String csv = staff.page(path + "&q=A101&page=2&format=csv");
+        assertEquals(4, csv.lines().count());
+        assertTrue(csv.contains("\"BM" + first + "\"") && csv.contains("\"BM" + second + "\""));
+    }
+
+    @Test
+    void collectionFiltersOpenBalancesBeforePagingAndKeepsThePaymentTarget() throws Exception {
+        assertEquals(403, manager.get("/collection").statusCode());
+        String path = "/collection?periodId=" + februaryPeriod + "&q=A1";
+        String page = staff.page(path);
+        assertTrue(page.contains("<h1>Thu nợ</h1>"));
+        assertTrue(page.contains("27 kết quả"));
+        assertTrue(page.contains("name=\"periodId\" value=\"" + februaryPeriod + "\""));
+        assertTrue(page.contains("name=\"q\" value=\"A1\""));
+        assertFalse(page.contains("BM" + paid + " · "));
+        assertTrue(page.contains("/payments?chargeId=" + oversized + "\""));
+        assertFalse(page.contains("/transfers?chargeId="));
+        assertTrue(page.contains("Hiển thị 1–6") && page.contains("Trang sau"));
+        assertFalse(page.contains(">A105<"));
+        String last = staff.page(path + "&page=5");
+        assertTrue(last.contains(">A114<") && last.contains(">A113<"));
+        assertTrue(last.contains("Hiển thị 25–27") && last.contains("Trang trước"));
+        assertFalse(last.contains(">A112<"));
+        String descending = staff.page(path + "&sort=apartment&desc=on");
+        assertTrue(descending.indexOf(">A114<") >= 0 && descending.indexOf(">A114<") < descending.indexOf(">A113<"));
+        assertTrue(descending.contains("name=\"sort\" value=\"apartment\""));
+        assertTrue(descending.contains("name=\"desc\" value=\"on\""));
+        String end = staff.page(path + "&sort=apartment&desc=on&page=5");
+        assertTrue(end.contains(">A101<") && !end.contains(">A114<"));
+        assertEquals(400, staff.get(path + "&sort=unknown").statusCode());
+        String payment = staff.page("/payments?chargeId=" + first);
+        assertTrue(payment.contains("action=\"/payments/record\""));
+        assertTrue(payment.contains("name=\"chargeId\" value=\"" + first + "\""));
+        assertTrue(payment.contains("name=\"reference\" type=\"text\" value=\"BM-"));
+    }
+
+    @Test
+    void residentCanReportOnlyOwnOutstandingChargesAndStillSeePaidStatements() throws Exception {
+        String page = resident.page("/collection");
+        assertTrue(page.contains("<h1>Phí &amp; công nợ</h1>"));
+        assertTrue(page.contains("href=\"/collection\" aria-current=\"page\">Thanh toán</a>"));
+        assertTrue(page.contains("action=\"/collection\""));
+        assertTrue(page.contains("/transfers?chargeId=" + first + "\""));
+        assertTrue(page.contains("/transfers?chargeId=" + oversized + "\""));
+        assertFalse(page.contains("BM" + paid + " · "));
+        assertFalse(page.contains(">A102<"));
+        assertFalse(page.contains("/payments?chargeId="));
+        assertFalse(page.contains("/billing/print?"));
+        assertFalse(resident.page("/collection?q=BM" + other).contains("/transfers?chargeId="));
+        assertTrue(resident.page("/collection?periodId=" + period).contains("Tổng còn nợ trên trang 180 đ"));
+        String statement = resident.page("/billing");
+        assertTrue(statement.contains("/payments?chargeId=" + paid + "\""));
+        assertFalse(statement.contains("/transfers?chargeId=" + paid + "\""));
+    }
+
+    @Test
+    void receiptHistoryRetainsFilteredSelectionAndSingleReceiptActions() throws Exception {
+        String page = resident.page("/payments?q=OWN-A");
+        assertTrue(page.contains("name=\"receipt_1\""));
+        assertFalse(page.contains("name=\"receipt_2\""));
+        assertTrue(page.contains("/payments/receipt?paymentId=1&amp;format=pdf"));
+        assertTrue(page.contains("Lịch sử xử lý PT-1"));
+        assertTrue(staff.page("/payments?q=OWN-A").contains("Xử lý phiếu thu PT-1"));
+        assertFalse(resident.page("/payments/receipt?paymentId=1").contains("action=\"/payments/correct\""));
+        assertTrue(page.contains(">Nộp dư</th>") && page.contains(">Người ghi nhận</th>"));
+        String csv = resident.page("/payments?q=OWN-A&format=csv");
+        assertEquals(3, csv.lines().count());
+        assertTrue(csv.contains("OWN-A"));
+        assertFalse(csv.contains("OWN-B"));
     }
 
     @Test
@@ -151,6 +246,7 @@ class MySqlBillingWebTest {
     void qrEncodesOnlySelectedOpenBalanceAndItsManualTransferReference() throws Exception {
         String html = resident.page("/transfers?chargeId=" + first);
         assertTrue(html.contains("Nội dung chuyển khoản: BM" + first));
+        assertTrue(html.contains("name=\"amount\" type=\"text\" value=\"90\""));
         assertTrue(html.contains("<strong id=\"transfer-demo\">DEMO: Không chuyển tiền thật."));
         assertTrue(html.contains("0000000001 · Ban Quản lý Chung cư BlueMoon"));
         assertTrue(html.contains("alt=\"VietQR chuyển khoản BM" + first + "\""));

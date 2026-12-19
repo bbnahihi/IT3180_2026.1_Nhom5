@@ -13,6 +13,36 @@ const accounts = [...fs.readFileSync(path.join(root, 'README.md'), 'utf8')
 assert.equal(accounts.length, 3);
 assert.equal(process.env.WEB_ORIGIN, origin);
 
+async function checkAlertDuringDraft(browser, page, channel) {
+    await page.goto(origin + '/requests?new=1#request-editor');
+    const draft = page.locator('#request-editor input[name=subject]');
+    await draft.fill('Yêu cầu đang soạn');
+    const admin = await browser.newContext({ httpCredentials, ignoreHTTPSErrors: true });
+    try {
+        const sender = await admin.newPage();
+        await sender.goto(origin + '/login');
+        await sender.fill('[name=identifier]', accounts[0][1]);
+        await sender.fill('[name=password]', accounts[0][2]);
+        await sender.click('button[type=submit]');
+        await sender.waitForURL(origin + '/dashboard');
+        await sender.goto(origin + '/notices?tab=emergency');
+        const form = sender.locator('form[action="/notices/emergency"]');
+        await form.locator('xpath=ancestor::details/summary').click();
+        await form.locator('[name=message]').fill('Diễn tập <QA>');
+        sender.once('dialog', dialog => dialog.accept());
+        await form.locator('button[type=submit]').click();
+        const alert = page.locator('#emergency');
+        await alert.waitFor({ state: 'visible', timeout: 15000 });
+        assert.match(await alert.innerText(), /Diễn tập <QA>/);
+        await page.screenshot({ path: path.join(output, `${channel}-emergency.png`) });
+        await alert.getByRole('button', { name: 'Xác nhận đã đọc' }).click();
+        await alert.waitFor({ state: 'hidden' });
+        assert.equal(new URL(page.url()).pathname, '/requests');
+        assert.equal(await draft.inputValue(), 'Yêu cầu đang soạn');
+        assert.equal(await (await page.request.get(origin + '/notices/pending')).text(), '');
+    } finally { await admin.close(); }
+}
+
 async function check(browser, channel, i) {
     const [, identifier, password] = accounts[i];
     const role = ['admin', 'accountant', 'resident'][i];
@@ -24,14 +54,33 @@ async function check(browser, channel, i) {
     page.on('console', m => { if (m.type() === 'error' && !m.text().includes('401')) errors.push(m.type()); });
     assert.equal((await context.request.get(origin + '/healthz')).status(), 200, 'authenticated proxy readiness');
     assert.equal((await page.goto(origin + '/login')).status(), 200);
-    for (let n = 0; n < 3; n++) await page.keyboard.press('Tab');
+    await page.locator('[name=identifier]').evaluate(input => input.matches(':focus') || input.focus());
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.name), 'password');
+    await page.keyboard.press('Shift+Tab');
     assert.equal(await page.evaluate(() => document.activeElement.name), 'identifier');
     assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement).outlineWidth), '2px');
     await page.evaluate(() => document.fonts.ready);
     assert.ok(await page.locator('.brand img').evaluateAll(images => images.some(i => i.naturalWidth > 0)), 'BlueMoon logo loaded');
     assert.ok(await page.evaluate(() => [...document.fonts].some(f => f.family.includes('Be Vietnam Pro') && f.status === 'loaded')));
-    if (i === 0) await page.screenshot({ path: path.join(output, `${channel}-login.png`) });
+    if (i === 0) {
+        await page.screenshot({ path: path.join(output, `${channel}-login.png`) });
+        const toggle = page.locator('.password-toggle').first();
+        await toggle.click();
+        assert.equal(await page.locator('[name=password]').getAttribute('type'), 'text');
+        await toggle.click();
+        assert.equal(await page.locator('[name=password]').getAttribute('type'), 'password');
+        await page.locator('a[href="/forgot"]').click();
+        await page.locator('form[action="/forgot/request"]').waitFor();
+        await page.screenshot({ path: path.join(output, `${channel}-forgot.png`) });
+        await page.locator('[name=nationalId]').press('Enter');
+        assert.equal(await page.evaluate(() => document.activeElement.name), 'phone');
+        await page.getByRole('link', { name: 'Quay lại đăng nhập' }).click();
+        await page.waitForURL(origin + '/login');
+    }
     await page.fill('[name=identifier]', identifier);
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.name), 'password');
     await page.fill('[name=password]', password);
     const [login] = await Promise.all([page.waitForResponse(r => r.request().method() === 'POST'),
         page.click('button[type=submit]')]);
@@ -39,8 +88,15 @@ async function check(browser, channel, i) {
     assert.equal(login.status(), 303);
     await page.waitForURL(origin + '/dashboard');
     assert.ok((await context.cookies()).some(c => c.name === 'BlueMoonWeb' && c.secure && c.httpOnly && c.sameSite === 'Strict'));
-    const routes = await page.locator('nav a').evaluateAll(links => links.map(a => a.pathname));
-    assert.equal(routes.length, [20, 18, 14][i]);
+    const routes = await page.locator('#menu a').evaluateAll(links => links.map(a => a.pathname));
+    assert.equal(routes.length, [20, 20, 11][i]);
+    assert.equal(routes.includes('/charges'), role !== 'resident');
+    assert.equal(routes.includes('/collection'), role !== 'admin');
+    await page.locator('.nav-toggle').click();
+    await page.reload();
+    assert.equal(await page.locator('.nav-toggle').getAttribute('aria-expanded'), 'false');
+    assert.ok(await page.locator('#menu a[href="/dashboard"]').isVisible());
+    await page.locator('.nav-toggle').click();
     assert.equal(await page.locator('nav h2').first().innerText().then(t => t.toLowerCase()), role === 'resident' ? 'căn hộ của tôi' : 'tổng quan');
     const feed = page.locator('.overview a[href^="/payments/receipt?"]');
     if (role === 'accountant') {
@@ -62,12 +118,42 @@ async function check(browser, channel, i) {
         assert.equal(await scope.locator('tbody tr').count(), 4);
     }
     const period = await scope.locator('select[name=periodId]').inputValue();
-    await scope.locator('form button').click();
+    if (role === 'resident') {
+        assert.equal(await scope.locator('a[href*="request-editor"]').count(), 1);
+        assert.equal((await context.request.get(origin + '/notices/pending')).status(), 200);
+        assert.match(await scope.locator('tbody').innerText(), /48 m² × 10\.000/);
+        assert.match(await scope.innerText(), /Tổng cộng\s+816\.000/);
+        await checkAlertDuringDraft(browser, page, channel);
+        await page.goto(origin + '/dashboard');
+    } else {
+        const search = scope.getByRole('searchbox');
+        await search.fill('A101');
+        await page.waitForURL(url => url.searchParams.get('q') === 'A101');
+        assert.ok(await search.evaluate(input => input === document.activeElement));
+        assert.equal(await scope.locator('tbody tr').count(), 1);
+        assert.ok((await scope.locator('tbody').innerText()).includes('A101'));
+        if (role === 'admin') assert.ok(await scope.locator('a[href^="/billing/print?"]').isVisible());
+        else assert.match((await context.request.get(origin + '/dashboard/today')).headers()['content-disposition'], /phieu-thu-.*\.csv/);
+    }
+    await scope.locator('form[action="/dashboard"] button').first().click();
     await page.waitForURL(url => url.searchParams.get('periodId') === period);
     if (role === 'accountant') {
         await page.getByRole('link', { name: 'Ghi nhận thanh toán' }).click();
-        await page.waitForURL(url => url.pathname === '/billing' && url.searchParams.get('periodId') === period);
-        assert.ok(await page.getByRole('link', { name: 'Ghi nhận thu' }).count() > 0);
+        await page.waitForURL(url => url.pathname === '/collection' && url.searchParams.get('periodId') === period);
+        await page.getByRole('button', {name: /^Thao tác cho căn/}).first().click();
+        await page.getByRole('link', {name: 'Ghi nhận thanh toán'}).click();
+        const payment = page.locator('form[action="/payments/record"]');
+        const balance = Number(await payment.locator('[name=expectedBalance]').inputValue());
+        await payment.locator('[name=amount]').fill(String(balance + 12345));
+        const prompt = page.waitForEvent('dialog').then(async dialog => {
+            const message = dialog.message();
+            await dialog.dismiss();
+            return message;
+        });
+        await payment.getByRole('button', {name: 'Lưu phiếu thu'}).click();
+        assert.match(await prompt, /12\.345 đ/);
+        assert.equal(await payment.locator('[name=amount]').inputValue(), String(balance + 12345));
+        assert.equal(await payment.locator('[name=credit]').isChecked(), false);
     } else {
         await feed.first().click();
         await page.waitForURL(url => url.pathname === '/payments/receipt');
@@ -82,10 +168,18 @@ async function check(browser, channel, i) {
     assert.equal(await scheme(), initial === 'light' ? 'dark' : 'light');
     await page.locator('.theme').click();
     await page.setViewportSize({ width: 390, height: 800 });
+    await page.screenshot({ path: path.join(output, `${channel}-${role}-narrow.png`) });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('.nav-toggle').click();
     await page.locator('nav a[href="/profile"]').click();
     await page.waitForURL(origin + '/profile');
+    const next = page.locator('[name=password]');
+    const hint = page.locator('.password-hint');
+    await next.fill('a'.repeat(8));
+    assert.match(await hint.innerText(), /Đủ độ dài/);
+    await next.fill('ề'.repeat(25));
+    assert.match(await hint.innerText(), /Mật khẩu quá dài/);
+    await next.fill('');
     await page.setViewportSize({ width: 1080, height: 700 });
     assert.equal(routes.includes('/community'), role !== 'accountant');
     assert.equal(routes.includes('/cards'), role === 'admin');
@@ -94,7 +188,94 @@ async function check(browser, channel, i) {
         const response = await page.goto(origin + route);
         assert.equal(response.status(), 200, route);
         assert.equal(new URL(page.url()).pathname, route);
-        assert.equal(await page.locator('nav [aria-current=page]').count(), 1, route);
+        assert.equal(await page.locator('#menu [aria-current=page]').count(), 1, route);
+        const tabs = page.locator('.group-tabs');
+        if (await tabs.count()) {
+            assert.equal(await tabs.getAttribute('aria-label'), await page.locator('h1').innerText());
+            for (const url of await tabs.locator('a').evaluateAll(a => a.map(link => link.pathname))) {
+                if (!routes.includes(url)) routes.push(url);
+            }
+        }
+        if (route === '/accounts') {
+            const create = page.locator('form[action="/accounts/create"]');
+            await create.locator('xpath=ancestor::details/summary').click();
+            const rolePicker = create.locator('select[name=role]');
+            const unit = create.locator('select[name=apartment]');
+            await rolePicker.selectOption('RESIDENT');
+            assert.ok(await unit.isVisible() && await unit.evaluate(element => element.required));
+            await rolePicker.selectOption('ACCOUNTANT');
+            assert.ok(await unit.isHidden() && await unit.isDisabled());
+        }
+        if (role === 'admin' && ['/cards', '/facilities'].includes(route)) {
+            assert.equal(await page.locator('.tabs a[aria-current=page]').getAttribute('href'), route);
+            assert.equal(await page.locator('h1').innerText(), 'Thẻ & nhà thầu');
+        }
+        if (route === '/late-fees') {
+            assert.ok(await page.locator('.late-fees th').first().isVisible());
+            assert.equal(await page.locator('.late-fees button:disabled').count(), role === 'accountant' ? 2 : 0);
+            await page.locator('.tabs a[href="/late-fees?tab=history"]').click();
+            await page.locator('.tabs a[aria-current=page][href="/late-fees?tab=history"]').waitFor();
+            await page.locator('.tabs a[href="/late-fees"]').click();
+        }
+        if (route === '/charges' || route === '/collection') {
+            if (role !== 'resident') {
+                assert.equal(await page.locator('tbody tr').count(), 6);
+                await page.getByRole('button', {name:'Trang sau'}).click();
+                await page.waitForURL(url => url.searchParams.get('page') === '2');
+                await page.getByRole('button', {name:'Trang trước'}).click();
+                await page.waitForURL(url => url.searchParams.get('page') === '1');
+            }
+            await page.evaluate(() => document.fonts.ready);
+            assert.ok(await page.locator('.table-wrap:has(th .sort)').evaluate(w => w.scrollWidth <= w.clientWidth + 1), route);
+            await page.getByRole('button', {name: /^Thao tác cho căn/}).first().click();
+            const menu = page.locator('.row-actions:popover-open');
+            assert.ok(await menu.getByText('Xem bảng kê').isVisible());
+            assert.equal(await menu.getByText('In thông báo').count(), route === '/charges' ? 1 : 0);
+            if (role === 'resident') assert.ok(await menu.locator('a[href^="/transfers?chargeId="]').isVisible());
+            if (route === '/charges') {
+                await page.addInitScript(() => { window.print = () => { window.printRequested = true; }; });
+                await menu.getByText('In thông báo').click();
+                await page.waitForFunction(() => window.printRequested);
+                assert.equal(await page.locator('.invoice').count(), 1);
+                await page.goto(origin + route);
+                const period = page.locator('.charge-filter select');
+                const [id] = await period.selectOption({ index: 1 });
+                await page.waitForURL(url => url.searchParams.get('periodId') === id);
+                assert.ok(await page.locator(`a[href="/billing/print?periodId=${id}"]`).isVisible());
+            } else {
+                await page.keyboard.press('Escape');
+                await menu.waitFor({state: 'hidden'});
+            }
+            const sort = page.locator('th a.sort', { hasText: 'Căn hộ' });
+            await sort.click();
+            await page.locator('th[aria-sort=ascending]').waitFor();
+            await sort.click();
+            await page.locator('th[aria-sort=descending]').waitFor();
+            const codes = await page.locator('tbody tr td:first-child strong').allTextContents();
+            assert.ok(codes.length > 0);
+            assert.deepEqual(codes, [...codes].sort().reverse());
+            await page.goto(origin + route);
+        }
+        if (route === '/bank') {
+            const csv = 'reference,date,amount,payer,description\r\nDEMO,2026-11-03,12000,Hộ thử,BM1';
+            const picker = page.locator('#bank-csv-file');
+            await picker.setInputFiles({ name: 'demo.csv', mimeType: 'text/csv', buffer: Buffer.from('\uFEFF' + csv) });
+            await page.waitForFunction(() => document.querySelector('textarea[name=csv]').value.includes('Hộ thử'));
+            assert.equal(await page.locator('textarea[name=csv]').inputValue(), csv.replace('\r\n', '\n'));
+            await picker.setInputFiles({ name: 'bad.csv', mimeType: 'text/csv', buffer: Buffer.from([255]) });
+            await page.waitForFunction(() => document.querySelector('#bank-csv-status').textContent.includes('UTF-8'));
+            assert.equal(await page.locator('textarea[name=csv]').inputValue(), '');
+            await picker.setInputFiles({ name: 'oversized.csv', mimeType: 'text/csv', buffer: Buffer.alloc(5 * 1024 * 1024 + 1) });
+            assert.match(await page.locator('#bank-csv-status').innerText(), /5 MiB/);
+            const largeCsv = `reference,date,amount,payer,description\nQA-${channel},2026-11-03,`
+                + ' '.repeat(1024 * 1024) + '12000,Hộ thử,Đợi đối chiếu';
+            await picker.setInputFiles({ name: 'large.csv', mimeType: 'text/csv', buffer: Buffer.from(largeCsv) });
+            await page.waitForFunction(() => document.querySelector('textarea[name=csv]').value.length > 1024 * 1024);
+            page.once('dialog', dialog => dialog.accept());
+            await page.locator('form[action="/bank/import"] button[type=submit]').click();
+            await page.getByText('Đã nhập 1 giao dịch mới.').waitFor();
+            assert.ok((await page.locator('tbody').innerText()).includes(`QA-${channel}`));
+        }
         assert.equal(await page.locator('table:not([aria-label]),[aria-label="Bảng dữ liệu"]').count(), 0, route);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), route);
         if (route === '/apartments') {
@@ -107,14 +288,21 @@ async function check(browser, channel, i) {
             await page.screenshot({ path: path.join(output, `${channel}-${role}-floors.png`) });
         }
         if (route === '/billing' && role !== 'resident') {
+            await page.evaluate(() => document.fonts.ready);
+            assert.ok(await page.locator('.table-wrap:has(table[aria-label="Các kỳ đã phát hành"])')
+                .evaluate(w => w.scrollWidth <= w.clientWidth + 1), route);
             const ledger = await page.locator('a[href^="/billing?periodId="]').first().getAttribute('href');
             if (role === 'accountant') {
                 await page.getByText('Phát hành kỳ thu', { exact: true }).first().click();
                 const draft = page.locator('form[action="/billing/preview"]');
+                await draft.locator('[name=period]').fill('2027-01');
                 await draft.locator('[name=period]').fill('2026-12');
+                assert.equal(await draft.locator('[name=issueDate]').inputValue(), '2026-12-01');
+                assert.equal(await draft.locator('[name=dueDate]').inputValue(), '2027-01-15');
                 await draft.locator('[name=issueDate]').fill('2026-12-01');
                 await draft.locator('[name=dueDate]').fill('2026-12-31');
-                await draft.locator('button').click();
+                assert.ok(await page.getByRole('dialog', {name: 'Phát hành kỳ thu'}).isVisible());
+                await draft.getByRole('button', {name: 'Xem trước'}).click();
                 await page.waitForURL(url => url.pathname === '/billing/preview');
                 const body = await page.locator('body').innerText();
                 assert.match(body, /Sẽ tạo 44 khoản/);
@@ -190,7 +378,10 @@ async function check(browser, channel, i) {
             assert.equal(await download.failure(), null);
             assert.equal(fs.readFileSync(await download.path()).subarray(0, 5).toString(), '%PDF-');
         }
-        if (['/dashboard', '/community', '/late-fees'].includes(route)) {
+        if (route === '/community' || role === 'resident' && ['/apartments', '/residents', '/collection', '/debts', '/billing', '/transfers'].includes(route)) {
+            assert.equal(await page.locator('.tabs [aria-current=page]').count(), 1, route);
+        }
+        if (['/dashboard', '/community', '/late-fees', '/reports', '/charges', '/collection', '/bank'].includes(route)) {
             const file = path.join(output, `${channel}-${role}-${route.slice(1)}`);
             await page.screenshot({ path: file + '.png' });
             fs.writeFileSync(file + '.txt', await page.locator('main').ariaSnapshot());
@@ -202,9 +393,11 @@ async function check(browser, channel, i) {
         const body = await res.body();
         assert.ok(body.length > 1000 && body.subarray(0, 2).toString() === (format === 'xlsx' ? 'PK' : '%P'), format);
     }
+    await page.locator('.user-menu > summary').click();
     await page.click('[action="/logout"] button');
     await page.waitForURL(origin + '/login');
     assert.deepEqual(errors, []);
+    assert.equal(new Set(routes).size, [21, 20, 15][i]);
     console.log(channel, role, routes.length, 'routes passed');
     await context.close();
 }
@@ -221,4 +414,7 @@ async function check(browser, channel, i) {
             await browser.close();
         }
     }
-})().catch(error => { console.error(error.message.split('Call log')[0]); process.exitCode = 1; });
+})().catch(error => {
+    console.error(error.message.split('Call log')[0], error.stack.match(/browser\.cjs:\d+:\d+/)?.[0]);
+    process.exitCode = 1;
+});

@@ -4,6 +4,9 @@ import com.bluemoon.config.Database;
 import com.bluemoon.config.DatabaseBootstrap;
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.model.Domain.Role;
+import com.bluemoon.recovery.RecoveryClient;
+import com.bluemoon.recovery.RecoveryServer;
+import com.bluemoon.recovery.RecoveryService;
 import org.junit.jupiter.api.Test;
 import org.mindrot.jbcrypt.BCrypt;
 
@@ -29,12 +32,96 @@ class MySqlWebAppTest {
     private static final String INITIAL_PASSWORD = "LocalQaExample123";
     private static final String RESET_PASSWORD = "LocalQaReset456";
 
-    @Test
-    void browserRoutesEnforceRolesAndResetAResidentThroughTheDemoCode() throws Exception {
+    private static Database database() throws Exception {
         String url = System.getenv("BLUEMOON_IT_DB_URL");
         assumeTrue("true".equals(System.getenv("BLUEMOON_IT_EXISTING_DB")) && url != null);
         var database = new Database(url, System.getenv("BLUEMOON_IT_DB_USER"), System.getenv("BLUEMOON_IT_DB_PASSWORD"));
         new DatabaseBootstrap(database).initialize();
+        return database;
+    }
+
+    @Test
+    void nonDemoLoginOffersRecoveryAndRejectsMalformedRequestsBeforeDelivery() throws Exception {
+        try (var app = new WebApp(database(), 0, false)) {
+            var guest = new Browser(app.start());
+            String login = guest.get("/login").body();
+            assertTrue(login.contains("href=\"/forgot\""));
+            assertTrue(login.contains("Hiện mật khẩu"));
+            String form = guest.get("/forgot").body();
+            assertTrue(form.contains("action=\"/forgot/request\""));
+            assertTrue(form.contains("Gửi mã OTP"));
+            assertFalse(form.contains("111111"));
+            assertEquals(403, guest.send("/forgot/request", "nationalId=invalid").statusCode());
+            assertRedirect("/forgot", guest.post("/forgot/request", "/forgot", Map.of("nationalId", "invalid")));
+            assertTrue(guest.get("/forgot").body().contains("9 hoặc 12 chữ số"));
+            assertRedirect("/forgot", guest.post("/forgot/request", "/forgot", Map.of("nationalId", "123456789", "phone", "invalid")));
+            assertTrue(guest.get("/forgot").body().contains("Số điện thoại chưa đúng định dạng"));
+        }
+    }
+
+    @Test
+    void unavailableRecoveryStaysOnTheIdentityStepWithoutADemoFallback() throws Exception {
+        try (var app = new WebApp(database(), 0, null, new WebOrigin(""), "127.0.0.1")) {
+            var guest = new Browser(app.start());
+            assertRedirect("/forgot", guest.post("/forgot/request", "/forgot",
+                    Map.of("nationalId", "123456789", "phone", "0900000000")));
+            String page = guest.get("/forgot").body();
+            assertTrue(page.contains("Dịch vụ gửi mã xác minh chưa sẵn sàng"));
+            assertTrue(page.contains("action=\"/forgot/request\""));
+            assertFalse(page.contains("111111"));
+        }
+    }
+
+    @Test
+    void remoteRecoveryKeepsTheChallengeInTheRequestingSessionAndResetsThePassword() throws Exception {
+        var database = database();
+        var repository = new AppRepository(database);
+        String tag = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        long suffix = Long.parseLong(tag, 16);
+        String nationalId = Long.toString(100_000_000_000L + suffix % 900_000_000_000L);
+        String phone = String.format(java.util.Locale.ROOT, "099%07d", suffix % 10_000_000);
+        String username = "remote-" + tag;
+        long home = repository.listApartments().getFirst().id();
+        var delivered = new java.util.concurrent.CompletableFuture<String>();
+        byte[] key = new byte[32];
+        new java.security.SecureRandom().nextBytes(key);
+        try (var service = new RecoveryService(database, key, (recipient, otp) -> delivered.complete(otp));
+             var server = new RecoveryServer(0, service);
+             var app = new WebApp(database, 0, new RecoveryClient(URI.create("http://127.0.0.1:" + server.start())),
+                     new WebOrigin(""), "127.0.0.1")) {
+            repository.createUser(username, BCrypt.hashpw(INITIAL_PASSWORD, BCrypt.gensalt(4)), "QA Web Recovery",
+                    Role.RESIDENT, home, null, phone);
+            execute(database, """
+                    INSERT INTO residents(apartment_id, full_name, date_of_birth, gender, national_id, relationship, move_in_date)
+                    VALUES (?, 'QA Web Recovery', '1980-01-01', 'FEMALE', ?, 'OTHER', '2025-01-01')
+                    """, home, nationalId);
+            repository.verifyRecoveryPhone(repository.findLoginCredential(username).user().id(), nationalId, phone);
+            int port = app.start();
+            var guest = new Browser(port);
+            assertRedirect("/forgot", guest.post("/forgot/request", "/forgot",
+                    Map.of("nationalId", nationalId, "phone", "+84" + phone.substring(1))));
+            String verify = guest.get("/forgot").body();
+            assertTrue(verify.contains("Xác minh mã OTP"));
+            assertTrue(verify.contains("autocomplete=\"one-time-code\""));
+            assertFalse(verify.contains("111111") || verify.contains(nationalId) || verify.contains("challengeId"));
+            String code = delivered.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            var reset = Map.of("otp", code, "password", RESET_PASSWORD, "confirmation", RESET_PASSWORD);
+            assertRedirect("/forgot", new Browser(port).post("/forgot/complete", "/forgot", reset));
+            assertRedirect("/forgot", guest.post("/forgot/complete", "/forgot",
+                    Map.of("otp", code, "password", RESET_PASSWORD, "confirmation", INITIAL_PASSWORD)));
+            assertTrue(guest.get("/forgot").body().contains("Mật khẩu xác nhận chưa khớp"));
+            assertRedirect("/login", guest.post("/forgot/complete", "/forgot", reset));
+            assertRedirect("/dashboard", guest.login(username, RESET_PASSWORD));
+            assertRedirect("/profile", guest.get("/forgot"));
+        } finally {
+            execute(database, "DELETE FROM app_users WHERE username = ?", username);
+            execute(database, "DELETE FROM residents WHERE national_id = ? AND full_name = 'QA Web Recovery'", nationalId);
+        }
+    }
+
+    @Test
+    void browserRoutesEnforceRolesAndResetAResidentThroughTheDemoCode() throws Exception {
+        var database = database();
         var repository = new AppRepository(database);
         String tag = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         String adminEmail = "admin-" + tag + "@example.test";
@@ -74,6 +161,7 @@ class MySqlWebAppTest {
                 assertEquals(script.body(), guest.get(path + "?v=" + version).body());
             }
             assertEquals("same-origin", loginPage.headers().firstValue("Referrer-Policy").orElseThrow());
+            assertTrue(loginPage.headers().firstValue("Content-Security-Policy").orElseThrow().contains("connect-src 'self'"));
             assertEquals(200, guest.get("/favicon.svg").statusCode());
             assertRedirect("/login", guest.get("/accounts"));
             var admin = new Browser(port);
@@ -121,7 +209,7 @@ class MySqlWebAppTest {
 
             assertRedirect("/account?id=" + residentId, admin.post("/accounts/verify", "/account?id=" + residentId,
                     Map.of("id", Long.toString(residentId), "nationalId", nationalId, "phone", phone, "current", INITIAL_PASSWORD)));
-            assertRedirect("/forgot", guest.post("/forgot/request", "/forgot", Map.of("nationalId", "invalid", "phone", phone)));
+            assertRedirect("/forgot", guest.post("/forgot/request", "/forgot", Map.of("nationalId", "000000000", "phone", phone)));
             assertTrue(guest.get("/forgot").body().contains("action=\"/forgot/restart\""));
             assertRedirect("/forgot", guest.post("/forgot/restart", "/forgot", Map.of()));
             assertTrue(guest.get("/forgot").body().contains("action=\"/forgot/request\""));
