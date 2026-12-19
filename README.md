@@ -165,7 +165,7 @@ Quản trị viên đối chiếu số điện thoại với hồ sơ cư dân r
 
 Dịch vụ lắng nghe tại `127.0.0.1:8091`. Đổi cổng bằng `BLUEMOON_RECOVERY_PORT`. Để cư dân truy cập từ xa, cấu hình reverse proxy HTTPS chuyển `POST /request` và `POST /complete` tới dịch vụ. Giới hạn nội dung yêu cầu ở 4 KB và đặt thời gian tối đa để đọc yêu cầu.
 
-Trên máy cư dân, đặt `BLUEMOON_RECOVERY_URL` trỏ tới địa chỉ HTTPS của dịch vụ. Ứng dụng loại nội dung chứa CCCD, OTP và mật khẩu khỏi nhật ký.
+Cả desktop và web đều có **Lấy lại mật khẩu** trên màn hình đăng nhập. Khi chạy dịch vụ OTP trên máy khác, đặt `BLUEMOON_RECOVERY_URL` trên máy chạy JavaFX và máy chủ web trỏ tới địa chỉ HTTPS của dịch vụ. Chỉ bật `BLUEMOON_WEB_DEMO_OTP` khi thử với dữ liệu mẫu. Ứng dụng loại nội dung chứa CCCD, OTP và mật khẩu khỏi nhật ký.
 
 </details>
 

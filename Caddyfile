@@ -11,7 +11,20 @@
 	basic_auth {
 		preview {$ACCESS_HASH}
 	}
-	request_body {
+	@statement {
+		method POST
+		path /bank/import
+		header Content-Type text/csv
+	}
+	@form not {
+		method POST
+		path /bank/import
+		header Content-Type text/csv
+	}
+	request_body @statement {
+		max_size 5MiB
+	}
+	request_body @form {
 		max_size 1MiB
 	}
 	reverse_proxy app:8090 {
