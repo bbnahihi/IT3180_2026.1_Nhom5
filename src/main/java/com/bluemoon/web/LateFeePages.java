@@ -49,18 +49,26 @@ final class LateFeePages {
 
     private String page(WebApp.View v) throws SQLException {
         var review = service.review(v.user());
-        var history = review.history().stream().map(d -> List.of(text(d.time().withNano(0).toString().replace('T', ' ')),
-                text(d.actor()), text(d.apartment()) + " · BM" + d.source(), money(d.principal()), String.valueOf(d.days()),
-                money(d.amount()), text(d.reference()), text(d.outcome()))).toList();
-        var rows = review.previews().stream().map(p -> List.of(text(p.apartment()) + " · BM" + p.source(),
-                text(p.month()), text(p.due()), money(p.principal()), String.valueOf(p.days()), money(p.amount()), actions(v, p))).toList();
-        return section("Chính sách phí dịch vụ", policy(v, review))
-                + section("Dự tính đến " + review.today(),
-                "<p>Lãi đơn = dư gốc hiện tại × lãi suất năm (%) × số ngày tính lãi / 36.500. Làm tròn đến đồng. "
+        boolean history = "history".equals(v.get("tab"));
+        String intro = "<h2>Dự tính đến " + DAY.format(review.today()) + "</h2>" + policy(v, review)
+                + "<p>Lãi đơn = dư gốc hiện tại × lãi suất năm (%) × số ngày tính lãi / 36.500. Làm tròn đến đồng. "
                 + "Tính từ ngày sau hạn và hết ân hạn, sớm nhất là ngày áp dụng. Mỗi khoản gốc chỉ xử lý một lần.</p>"
-                + table(List.of("Căn hộ · Gốc", "Kỳ gốc", "Hạn nộp", "Dư gốc", "Ngày tính lãi", "Tiền lãi", "Xử lý"), rows))
-                + section("100 quyết định gần nhất", table(List.of("Thời điểm", "Kế toán", "Căn hộ · Gốc", "Dư gốc",
-                "Số ngày", "Tiền lãi", "Văn bản", "Kết quả"), history));
+                + "<nav class=\"tabs\" aria-label=\"Lãi chậm nộp\">" + tab(PATH, "Dự tính", !history)
+                + tab(PATH + "?tab=history", "100 quyết định gần nhất", history) + "</nav>";
+        if (history) {
+            var decisions = review.history().stream().map(d -> List.of(text(d.time().withNano(0).toString().replace('T', ' ')),
+                    text(d.actor()), text(d.apartment()) + " · BM" + d.source(), money(d.principal()), String.valueOf(d.days()),
+                    money(d.amount()), text(d.reference()), text(d.outcome()))).toList();
+            return intro + section("100 quyết định gần nhất", table(List.of("Thời điểm", "Kế toán", "Căn hộ · Gốc", "Dư gốc",
+                    "Số ngày", "Tiền lãi", "Văn bản", "Kết quả"), decisions));
+        }
+        var rows = review.previews().stream().map(p -> List.of(text(p.apartment()) + " · BM" + p.source(),
+                text(p.month()), DAY.format(p.due()), money(p.principal()), String.valueOf(p.days()), money(p.amount()), actions(v, p))).toList();
+        String disabled = rows.isEmpty() && v.user().role() == ACCOUNTANT
+                ? "<button disabled>Ghi lãi</button><button disabled>Miễn lãi</button>" : "";
+        return intro + "<section class=\"panel late-fees\"><form action=\"/late-fees\"><button>Làm mới</button>" + disabled + "</form>"
+                + table("Dự tính lãi chậm nộp", List.of("Căn hộ · Gốc", "Kỳ gốc", "Hạn nộp", "Dư gốc", "Ngày tính lãi",
+                        "Tiền lãi", "Kỳ ghi lãi"), rows, WebHtml::column, "Không có khoản lãi chờ xử lý.") + "</section>";
     }
 
     private String policy(WebApp.View v, Review review) {
@@ -70,7 +78,8 @@ final class LateFeePages {
             status = "<p>Phí SERVICE, lãi suất " + t.rate().stripTrailingZeros().toPlainString() + "%/năm, ân hạn " + t.grace()
                     + " ngày, áp dụng từ " + t.start() + ", văn bản " + text(t.reference())
                     + (review.policy().automatic() ? ", tự ghi khi phát hành kỳ hiện tại và miễn lãi trước khi phát hành." : ", kế toán duyệt từng khoản.") + "</p>";
-            if (v.user().role() == ADMIN) status += v.form(PATH + "/disable", "Tắt chính sách", "");
+            if (v.user().role() == ADMIN) status += details("Tắt chính sách", v.form(PATH + "/disable",
+                    "Xác nhận tắt chính sách", "<p>Các khoản đã ghi và quyết định miễn được giữ nguyên.</p>"));
         }
         if (review.feeId() == null) return status + "<p>Chưa có phí SERVICE bắt buộc theo m² đang hoạt động. Tạm ngừng xử lý.</p>";
         if (v.user().role() != ADMIN) return status;
@@ -86,9 +95,11 @@ final class LateFeePages {
     private String actions(WebApp.View v, Preview p) {
         String target = p.canPost() ? "Kỳ " + YearMonth.from(p.today()) : "Cần kỳ hiện tại mở, còn hạn, cùng hộ và số tiền hợp lệ.";
         if (v.user().role() != ACCOUNTANT) return target;
-        String fields = hidden("source", p.source()) + hidden("token", p.token());
+        String fields = hidden("source", p.source()) + hidden("token", p.token())
+                + "<p>" + text(p.apartment()) + " · BM" + p.source() + " · " + money(p.amount()) + "</p>";
         String post = p.canPost() ? details("Ghi vào kỳ " + YearMonth.from(p.today()),
-                v.form(PATH + "/post", "Xác nhận ghi " + money(p.amount()), fields)) : target;
+                v.form(PATH + "/post", "Xác nhận ghi " + money(p.amount()), fields
+                        + "<p>Tạo khoản phải thu riêng. Không thay đổi nợ gốc.</p>")) : target;
         return post + details("Miễn lãi", v.form(PATH + "/waive", "Xác nhận miễn", fields + input("reason", "Lý do miễn", "text", null, true)));
     }
 

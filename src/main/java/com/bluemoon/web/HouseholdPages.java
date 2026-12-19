@@ -43,7 +43,8 @@ final class HouseholdPages {
             return section("Bàn giao quyền chủ hộ", "<p>Chọn người đang ở trong căn hộ và đã xác minh số nhận OTP. "
                     + "Hệ thống cập nhật tên và điện thoại liên hệ, kết thúc các phiên đăng nhập, giữ số dư và công nợ của căn hộ. "
                     + "Phiếu thu cũ và thông tin khôi phục của người khác không được chuyển giao. Ghi nhận chuyển đi riêng trong Nhân khẩu.</p>"
-                    + table(List.of("Căn hộ", "Người nhận", "Thao tác"), rows));
+                    + (rows.isEmpty() ? "<p>Chưa có thành viên đủ điều kiện nhận bàn giao.</p>"
+                            : table(List.of("Căn hộ", "Người nhận", "Thao tác"), rows)));
         }
         String fields = candidates.isEmpty() ? "<p>Chỉ chủ hộ đã xác minh số nhận OTP mới có thể thêm thành viên đang ở cùng hộ, có giấy tờ và chưa có tài khoản.</p>"
                 : view.form("/household/create", "Tạo tài khoản phụ", select("resident", "Thành viên", null,

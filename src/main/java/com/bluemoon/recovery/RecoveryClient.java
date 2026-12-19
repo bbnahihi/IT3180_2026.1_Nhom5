@@ -15,7 +15,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.stream.Collectors;
 
-public final class RecoveryClient {
+public final class RecoveryClient implements AutoCloseable {
     private final URI endpoint;
     private final HttpClient client;
     private final RecoveryService demo;
@@ -46,6 +46,11 @@ public final class RecoveryClient {
 
     public boolean isDemo() {
         return demo != null;
+    }
+
+    @Override public void close() {
+        if (demo != null) demo.close();
+        else client.close();
     }
 
     public static RecoveryClient configured() {

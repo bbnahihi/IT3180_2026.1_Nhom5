@@ -1,15 +1,14 @@
 package com.bluemoon.web;
 
 import com.bluemoon.config.Database;
-import com.bluemoon.dao.CommunityRepository.Option;
 import com.bluemoon.service.CommunityService;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 import static com.bluemoon.model.Domain.Role.ADMIN;
@@ -51,8 +50,11 @@ final class CommunityPages {
     }
 
     private String page(WebApp.View v) throws SQLException {
-        return "<p><a href=\"" + HOME + "\">Bỏ phiếu</a>, <a href=\"" + GUESTS
-                + "\">Khách qua đêm</a>, <a href=\"" + RATINGS + "\">Đánh giá bảo trì</a></p>" + switch (v.get("tab")) {
+        String selected = v.get("tab");
+        return "<nav class=\"tabs\" aria-label=\"Cộng đồng\">"
+                + tab(HOME, "Bỏ phiếu", !selected.equals("guests") && !selected.equals("ratings"))
+                + tab(GUESTS, "Khách qua đêm", selected.equals("guests"))
+                + tab(RATINGS, "Đánh giá bảo trì", selected.equals("ratings")) + "</nav>" + switch (selected) {
             case "ratings" -> ratings(v);
             case "guests" -> guests(v);
             default -> polls(v);
@@ -64,13 +66,17 @@ final class CommunityPages {
         var stars = optionMap(List.of(1, 2, 3, 4, 5), n -> n, n -> n + " sao");
         for (var r : service.ratings(v.user())) {
             String score = r.stars() == null ? "Chưa đánh giá" : r.stars() + "/5";
-            if (r.stars() == null && v.user().role() == RESIDENT) {
-                score = details("Đánh giá", secondary(v, "/rate", "Gửi đánh giá", hidden("request", r.requestId())
+            String action = "";
+            if (r.stars() != null) {
+                action = details("Chi tiết", "<p>" + text(r.subject()) + " · " + score + "</p><p>" + text(r.comment()) + "</p>");
+            } else if (v.user().role() == RESIDENT) {
+                action = details("Đánh giá", secondary(v, "/rate", "Gửi đánh giá", hidden("request", r.requestId())
                         + select("stars", "Số sao", null, stars, true) + area("comment", "Nhận xét (tối đa 500 ký tự)", "", false)));
             }
-            rows.add(List.of(text(r.apartment()), "#" + r.requestId() + " · " + text(r.subject()), score, text(r.comment())));
+            rows.add(List.of(text(r.apartment()), "#" + r.requestId() + " · " + text(r.subject()), score, text(r.comment()), action));
         }
-        return section("Bảo trì đã hoàn thành", table(List.of("Căn hộ", "Yêu cầu", "Đánh giá", "Nhận xét"), rows));
+        return section("Bảo trì đã hoàn thành", "<p>Mỗi yêu cầu bảo trì đã hoàn thành được đánh giá một lần.</p>"
+                + table(List.of("Căn hộ", "Yêu cầu", "Điểm", "Nhận xét", "Thao tác"), rows));
     }
 
     private String guests(WebApp.View v) throws SQLException {
@@ -79,12 +85,16 @@ final class CommunityPages {
         String create = admin ? "" : details("Đăng ký khách", v.form(HOME + "/guest", "Đăng ký",
                 input("name", "Họ tên khách", "text", "", true) + input("arrival", "Ngày đến", "date", today, true)
                         + input("departure", "Ngày đi", "date", today.plusDays(1), true)));
+        var decisions = new LinkedHashMap<String, String>();
+        decisions.put("approve", "Duyệt");
+        decisions.put("reject", "Từ chối");
         var rows = new ArrayList<List<String>>();
         for (var g : service.guests(v.user())) {
             String review = text(g.statusLabel());
             if (admin && g.status().equals("PENDING")) {
                 review += details("Xét duyệt", secondary(v, "/review", "Xác nhận", hidden("guest", g.id())
-                        + select("decision", "Kết quả", null, Map.of("approve", "Duyệt", "reject", "Từ chối"), true)));
+                        + "<p>" + text(g.apartment()) + " · " + text(g.name()) + "<br>" + g.arrival() + " – " + g.departure() + "</p>"
+                        + select("decision", "Kết quả", null, decisions, true)));
             }
             rows.add(List.of(text(g.apartment()), text(g.name()), text(g.arrival()), text(g.departure()), review));
         }
@@ -98,19 +108,23 @@ final class CommunityPages {
                 input("question", "Câu hỏi", "text", "", true) + area("options", "Từ 2 đến 8 phương án, mỗi dòng một phương án", "", true)));
         var rows = new ArrayList<List<String>>();
         for (var p : service.polls(v.user())) {
-            String results = p.options().stream().map(o -> text(o.label()) + ": " + o.votes() + " phiếu")
-                    .collect(Collectors.joining("<br>"));
-            String action = text(p.statusLabel());
-            if (!p.closed() && admin) {
-                action += details("Đóng bỏ phiếu", secondary(v, "/close", "Xác nhận đóng", hidden("poll", p.id())));
-            } else if (!p.closed() && !p.voted()) {
-                action += secondary(v, "/vote", "Gửi phiếu", hidden("poll", p.id())
-                        + select("option", "Phương án", null, optionMap(p.options(), Option::id, Option::label), true));
+            boolean vote = !admin && !p.closed() && !p.voted();
+            String choices = p.options().stream().map(o -> {
+                String label = text(o.label()) + " — " + o.votes() + " phiếu";
+                return vote ? "<label class=\"check\"><input type=\"radio\" name=\"option\" value=\"" + o.id() + "\" required>" + label + "</label>"
+                        : "<p>" + label + "</p>";
+            }).collect(Collectors.joining());
+            if (vote) {
+                choices = secondary(v, "/vote", "Gửi phiếu", hidden("poll", p.id())
+                        + "<fieldset><legend>" + text(p.question()) + "</legend>" + choices + "</fieldset>");
+            } else if (admin && !p.closed()) {
+                choices += "<p>Sau khi đóng, cư dân không thể gửi thêm phiếu.</p>"
+                        + secondary(v, "/close", "Đóng bỏ phiếu", hidden("poll", p.id()));
             }
-            rows.add(List.of(text(p.question()), results, text(p.total()), action));
+            rows.add(List.of(text(p.question()), text(p.statusLabel()), text(p.total()), details(vote ? "Bỏ phiếu" : "Kết quả", choices)));
         }
         return section("Bỏ phiếu nội bộ", "<p>Mỗi căn hộ có một phiếu. Kết quả chỉ dùng để tham khảo.</p>" + create
-                + table(List.of("Câu hỏi", "Kết quả", "Tổng phiếu", "Trạng thái"), rows));
+                + table(List.of("Câu hỏi", "Trạng thái", "Tổng phiếu", "Thao tác"), rows));
     }
 
     private static String secondary(WebApp.View v, String path, String label, String fields) {

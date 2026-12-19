@@ -28,6 +28,8 @@ public final class BankReconciliationService {
     private static final int MAX_ROWS = 2_000;
     private final BankTransactionRepository repository;
 
+    public static final int MAX_STATEMENT_BYTES = 5 * 1024 * 1024;
+
     public BankReconciliationService(BankTransactionRepository repository) {
         this.repository = repository;
     }
@@ -44,7 +46,7 @@ public final class BankReconciliationService {
 
     public int importStatement(AppUser user, Path source) throws IOException, SQLException {
         AccessRules.requireRole(user, Role.ACCOUNTANT);
-        if (Files.size(source) > 5 * 1024 * 1024) {
+        if (Files.size(source) > MAX_STATEMENT_BYTES) {
             throw new IllegalArgumentException("Tệp sao kê phải nhỏ hơn hoặc bằng 5 MB.");
         }
         try (var reader = Files.newBufferedReader(source)) {

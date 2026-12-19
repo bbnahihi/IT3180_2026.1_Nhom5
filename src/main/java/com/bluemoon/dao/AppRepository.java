@@ -1656,8 +1656,34 @@ public final class AppRepository {
     }
 
     public Page<ChargeSummary> chargePage(Long periodId, String search, Long apartmentId, PageRequest page) throws SQLException {
+        return chargePage(periodId, search, apartmentId, page, false, ChargeOrder.DEFAULT);
+    }
+
+    public record ChargeOrder(String field, boolean descending) {
+        public static final ChargeOrder DEFAULT = new ChargeOrder("", false);
+
+        String sql() {
+            String direction = descending ? " DESC" : " ASC";
+            String column = switch (field) {
+                case "" -> "period_year DESC, period_month DESC, code, fee_name, id";
+                case "apartment" -> "code";
+                case "fee" -> "fee_name";
+                case "period" -> "period_year" + direction + ", period_month";
+                case "due" -> "due_date";
+                case "amount" -> "amount";
+                case "paid" -> "paid";
+                case "balance" -> "(amount - paid)";
+                case "status" -> "CASE WHEN paid >= amount THEN 2 WHEN paid > 0 THEN 1 ELSE 0 END";
+                default -> throw new IllegalArgumentException("Cột sắp xếp không hợp lệ.");
+            };
+            return field.isEmpty() ? column : column + direction + ", id";
+        }
+    }
+
+    public Page<ChargeSummary> chargePage(Long periodId, String search, Long apartmentId, PageRequest page,
+                                           boolean outstandingOnly, ChargeOrder order) throws SQLException {
         String sql = """
-                WITH filtered AS (
+                WITH matching_charges AS (
                 SELECT c.id, c.billing_period_id, c.apartment_id, p.period_year, p.period_month,
                        COALESCE(c.apartment_code_snapshot, a.code) AS code,
                        COALESCE(%1$s, a.household_name) AS household_name, f.name AS fee_name,
@@ -1674,10 +1700,10 @@ public final class AppRepository {
                              OR c.apartment_code_snapshot LIKE ? OR %1$s LIKE ?
                              OR CONCAT('BM', c.id) = ? OR CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) LIKE ?)
                 )
-                """.formatted(householdSnapshot(apartmentId), chargePaidSql("c.id"));
+                , filtered AS (SELECT * FROM matching_charges %3$s)
+                """.formatted(householdSnapshot(apartmentId), chargePaidSql("c.id"), outstandingOnly ? "WHERE amount > paid" : "");
         var params = new ArrayList<Object>();
-        sql += selectFiltered("COUNT(*) AS total_rows", "period_year DESC, period_month DESC, code, fee_name, id",
-                page, false, params);
+        sql += selectFiltered("COUNT(*) AS total_rows", order.sql(), page, false, params);
         List<ChargeSummary> charges = new ArrayList<>();
         long total = 0;
         String term = search == null ? "" : search.strip();
@@ -1773,7 +1799,8 @@ public final class AppRepository {
                 ), filtered AS (SELECT * FROM located WHERE TRUE
                 """.formatted(EFFECTIVE_ALLOCATION, householdSnapshot(apartmentId), scope, FLOOR_SQL);
         if (filter.apartmentSearch() != null && !filter.apartmentSearch().isBlank()) {
-            sql += " AND LOCATE(UPPER(?), UPPER(code)) > 0";
+            sql += " AND (LOCATE(UPPER(?), UPPER(code)) > 0 OR LOCATE(UPPER(?), UPPER(household_name)) > 0)";
+            params.add(filter.apartmentSearch().strip());
             params.add(filter.apartmentSearch().strip());
         }
         if (filter.floorFrom() != null) {

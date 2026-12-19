@@ -6,6 +6,7 @@ import com.bluemoon.dao.AppRepository;
 import com.bluemoon.dao.ResidentNoticeRepository;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Role;
+import com.bluemoon.recovery.RecoveryClient;
 import com.bluemoon.recovery.RecoveryService;
 import com.bluemoon.service.AccessRules;
 import com.bluemoon.service.ResidentNoticeService;
@@ -46,7 +47,7 @@ public final class WebApp implements AutoCloseable {
     private final java.util.concurrent.ScheduledExecutorService maintenance = Executors.newSingleThreadScheduledExecutor();
     private final Map<String, Route> routes = new LinkedHashMap<>();
     private final ConcurrentHashMap<String, Session> sessions = new ConcurrentHashMap<>();
-    private final RecoveryService recovery;
+    private final RecoveryClient recovery;
     private final ResidentNoticeService notices;
     private static final Map<String, String> ASSETS = Map.of(
             "/bluemoon.css", "/web/bluemoon.css",
@@ -66,13 +67,18 @@ public final class WebApp implements AutoCloseable {
     }
 
     WebApp(Database database, int port, boolean demoRecovery, WebOrigin origin, String bind) throws IOException {
+        this(database, port, demoRecovery ? RecoveryClient.localDemo(RecoveryService.localDemo(database))
+                : RecoveryClient.configured(), origin, bind);
+    }
+
+    WebApp(Database database, int port, RecoveryClient recovery, WebOrigin origin, String bind) throws IOException {
         if (!bind.equals("127.0.0.1") && !(origin.proxied() && bind.equals("0.0.0.0"))) {
             throw new IllegalArgumentException("Cần cấu hình HTTPS trước khi mở cổng ngoài localhost.");
         }
         this.database = database;
         this.origin = origin;
         var repository = new AppRepository(database);
-        recovery = demoRecovery ? RecoveryService.localDemo(database) : null;
+        this.recovery = recovery;
         notices = new ResidentNoticeService(new ResidentNoticeRepository(database));
         new AccountPages(repository, recovery, notices).register(this);
         new RecordPages(repository).register(this);
@@ -190,7 +196,11 @@ public final class WebApp implements AutoCloseable {
                         send(exchange, 403, "Biểu mẫu đã hết hạn. Mở lại trang rồi thử lại.");
                         return;
                     }
-                    execute(exchange, route, new View(exchange, session, parseBody(exchange)));
+                    boolean csv = path.equals("/bank/import") && "text/csv".equalsIgnoreCase(request.getFirst("Content-Type"));
+                    var fields = csv ? Map.of("csrf", request.getFirst("X-CSRF-Token") == null ? "" : request.getFirst("X-CSRF-Token"))
+                            : parseBody(exchange);
+                    boolean minimal = csv || (path.equals("/notices/acknowledge") && "return=minimal".equals(request.getFirst("Prefer")));
+                    execute(exchange, route, new View(exchange, session, fields), minimal);
                 } else {
                     if (session == null) session = newSession(exchange, null, null);
                     var view = new View(exchange, session, parseFields(exchange.getRequestURI().getRawQuery()));
@@ -223,7 +233,7 @@ public final class WebApp implements AutoCloseable {
         }
     }
 
-    private void execute(HttpExchange exchange, Route route, View view) throws Exception {
+    private void execute(HttpExchange exchange, Route route, View view, boolean minimal) throws Exception {
         String provided = view.get("csrf");
         if (!MessageDigest.isEqual(view.session.csrf.getBytes(StandardCharsets.US_ASCII),
                 provided.getBytes(StandardCharsets.UTF_8))) {
@@ -232,9 +242,18 @@ public final class WebApp implements AutoCloseable {
         }
         try {
             route.action.run(view);
-            view.session.flash.compareAndSet(null, "Đã lưu thay đổi.");
+            if (minimal) {
+                exchange.sendResponseHeaders(204, -1);
+                return;
+            }
+            if (!route.roles.isEmpty()) view.session.flash.compareAndSet(null, "Đã lưu thay đổi.");
         } catch (IllegalArgumentException | IllegalStateException exception) {
-            view.message(exception.getMessage() == null ? "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại." : exception.getMessage());
+            String message = exception.getMessage() == null ? "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại." : exception.getMessage();
+            if (minimal) {
+                write(exchange, 422, "text/plain; charset=utf-8", message.getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            view.message(message);
         }
         redirect(exchange, view.redirect == null ? route.returnPath : view.redirect);
     }
@@ -302,7 +321,7 @@ public final class WebApp implements AutoCloseable {
         AppUser user = view.user();
         String notice = message == null ? "" : "<p class=\"notice\" role=\"status\">" + text(message) + "</p>";
         String skip = "<a class=\"skip\" href=\"#main\">Đến nội dung chính</a>";
-        if (user == null) return document(title, skip + WebShell.guest(title, notice + content));
+        if (user == null) return document(title, skip + WebShell.guest(path, title, notice + content));
         var links = new LinkedHashMap<String, String>();
         routes.forEach((key, route) -> {
             if (route.page == null || route.title == null || !route.roles.contains(user.role())) return;
@@ -329,7 +348,7 @@ public final class WebApp implements AutoCloseable {
         // no-referrer makes browsers send Origin: null even on same-origin form posts.
         headers.set("Referrer-Policy", "same-origin");
         headers.set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self' data:; "
-                + "font-src 'self'; script-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+                + "font-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     }
 
     private void send(HttpExchange exchange, int status, String message) throws IOException {
@@ -411,6 +430,12 @@ public final class WebApp implements AutoCloseable {
 
         AppUser user() { return session.user; }
         String get(String key) { return fields.getOrDefault(key, ""); }
+        byte[] statement(int limit) throws IOException {
+            byte[] bytes = "text/csv".equalsIgnoreCase(exchange.getRequestHeaders().getFirst("Content-Type"))
+                    ? exchange.getRequestBody().readNBytes(limit + 1) : get("csv").getBytes(StandardCharsets.UTF_8);
+            if (bytes.length > limit) throw new HttpProblem(413, "Sao kê vượt quá 5 MiB.");
+            return bytes;
+        }
         Set<String> fieldNames() { return Set.copyOf(fields.keySet()); }
         boolean checked(String key) { return "on".equals(get(key)) || "true".equals(get(key)); }
         Long optionalId(String key) { return get(key).isBlank() ? null : id(key); }

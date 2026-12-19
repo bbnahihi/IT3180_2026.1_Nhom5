@@ -11,6 +11,8 @@ import java.util.function.Function;
 final class WebHtml {
     private WebHtml() {}
 
+    static final java.time.format.DateTimeFormatter DAY = java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu");
+
     static String text(Object value) {
         return value == null ? "" : value.toString().replace("&", "&amp;").replace("<", "&lt;")
                 .replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
@@ -117,13 +119,28 @@ final class WebHtml {
     }
 
     static String table(String label, List<String> headers, List<List<String>> rows) {
-        if (rows.isEmpty()) return "<p class=\"empty\">Chưa có dữ liệu phù hợp.</p>";
+        return table(label, headers, rows, WebHtml::column);
+    }
+
+    static String column(String header) {
+        return "<th scope=\"col\">" + text(header) + "</th>";
+    }
+
+    static String table(String label, List<String> headers, List<List<String>> rows, Function<String, String> heading) {
+        return table(label, headers, rows, heading, null);
+    }
+
+    static String table(String label, List<String> headers, List<List<String>> rows, Function<String, String> heading,
+                        String emptyMessage) {
+        if (rows.isEmpty() && emptyMessage == null) return "<p class=\"empty\">Chưa có dữ liệu phù hợp.</p>";
         boolean stack = headers.size() >= 6;
         var html = new StringBuilder("<div class=\"table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"")
                 .append(text(label)).append("\"><table").append(stack ? " class=\"stack\"" : "")
                 .append(" aria-label=\"").append(text(label)).append("\"><thead><tr>");
-        for (String header : headers) html.append("<th scope=\"col\">").append(text(header)).append("</th>");
+        for (String header : headers) html.append(heading.apply(header));
         html.append("</tr></thead><tbody>");
+        if (rows.isEmpty()) html.append("<tr><td class=\"empty\" colspan=\"").append(headers.size())
+                .append("\">").append(text(emptyMessage)).append("</td></tr>");
         for (var row : rows) {
             html.append("<tr>");
             for (int index = 0; index < row.size(); index++) {
@@ -134,6 +151,10 @@ final class WebHtml {
             html.append("</tr>");
         }
         return html.append("</tbody></table></div>").toString();
+    }
+
+    static String tab(String url, String label, boolean current) {
+        return "<a href=\"" + text(url) + "\"" + (current ? " aria-current=\"page\"" : "") + ">" + text(label) + "</a> ";
     }
 
     static String section(String title, String content) {

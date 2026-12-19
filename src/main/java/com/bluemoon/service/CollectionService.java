@@ -28,20 +28,21 @@ public final class CollectionService {
     }
 
     public List<ChargeSummary> charges(AppUser user, Long periodId, String search) throws SQLException {
-        return charges(user, periodId, search, null).rows();
+        return charges(user, periodId, search, null, false, AppRepository.ChargeOrder.DEFAULT).rows();
     }
 
     public AppRepository.Page<ChargeSummary> chargePage(AppUser user, Long periodId, String search, int index, int size)
             throws SQLException {
-        return charges(user, periodId, search, new AppRepository.PageRequest(index, size));
+        return charges(user, periodId, search, new AppRepository.PageRequest(index, size), false, AppRepository.ChargeOrder.DEFAULT);
     }
 
-    private AppRepository.Page<ChargeSummary> charges(AppUser user, Long periodId, String search,
-                                                      AppRepository.PageRequest page) throws SQLException {
-        AccessRules.requireSignedIn(user);
+    public AppRepository.Page<ChargeSummary> charges(AppUser user, Long periodId, String search,
+            AppRepository.PageRequest page, boolean outstandingOnly, AppRepository.ChargeOrder order) throws SQLException {
+        if (outstandingOnly) AccessRules.requireAnyRole(user, Role.ACCOUNTANT, Role.RESIDENT);
+        else AccessRules.requireSignedIn(user);
         Long apartmentId = user.role() == Role.RESIDENT ? user.apartmentId() : null;
         if (user.role() == Role.RESIDENT && apartmentId == null) return new AppRepository.Page<>(List.of(), 0);
-        return repository.chargePage(periodId, search, apartmentId, page);
+        return repository.chargePage(periodId, search, apartmentId, page, outstandingOnly, order);
     }
 
     public AppRepository.Page<ChargeSummary> matchCandidates(AppUser user, String term, int index, int size) throws SQLException {
