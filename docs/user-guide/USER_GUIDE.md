@@ -97,7 +97,7 @@ DEMO-TRANSFER-01,2026-11-30,125000,Lê Hoài An,"BM123, phí điện"
 | Giao diện | Cách nhập |
 |---|---|
 | Desktop | Mở **Công nợ & thu tiền → Sao kê ngân hàng → Nhập sao kê CSV**. Chọn tệp UTF-8 tối đa 5 MiB và xác nhận. |
-| Web | Mở **Đối chiếu ngân hàng** (`/bank`), dán CSV vào **Nội dung CSV** và chọn **Nhập và đối chiếu**. Biểu mẫu sau khi mã hóa tối đa 1 MiB. Khi chia nhỏ, giữ dòng tiêu đề ở mỗi phần. |
+| Web | Mở **Sao kê ngân hàng** (`/bank`), chọn tệp CSV UTF-8 hoặc dán vào **Nội dung CSV**. Kiểm tra nội dung, bấm **Nhập và đối chiếu** rồi xác nhận. Mỗi lần nhập tối đa 5 MiB và 2.000 giao dịch. Khi chia nhỏ, giữ dòng tiêu đề ở mỗi phần. |
 
 #### Xử lý kết quả
 
@@ -114,7 +114,7 @@ DEMO-TRANSFER-01,2026-11-30,125000,Lê Hoài An,"BM123, phí điện"
 
 #### Kiểm tra trước khi chốt sổ
 
-Bỏ bộ lọc giao dịch chờ để xem số phiếu hoặc số đóng góp đã ghép. Mở **Kiểm tra chênh lệch** trên desktop hoặc **Chênh lệch theo tháng** trên web, chọn tháng rồi kiểm tra cả danh sách ngoại lệ. Ví dụ, một dòng sao kê 125.000 đồng và một phiếu 125.000 đồng chưa ghép có thể cho chênh lệch bằng 0 dù vẫn cần đối chiếu.
+Bỏ bộ lọc giao dịch chờ để xem số phiếu hoặc số đóng góp đã ghép. Mở **Kiểm tra chênh lệch**, chọn tháng rồi kiểm tra cả danh sách ngoại lệ. Ví dụ, một dòng sao kê 125.000 đồng và một phiếu 125.000 đồng chưa ghép có thể cho chênh lệch bằng 0 dù vẫn cần đối chiếu.
 
 ### Sổ chi phí và báo cáo
 
@@ -160,12 +160,13 @@ Chỉ Ban quản trị có thể vào **Cảnh báo khẩn cấp** để gửi �
 
 ## In, xuất và xem số liệu
 
-- Lọc đúng kỳ và căn hộ trước khi in thông báo hoặc xuất CSV. Trên web chọn **Xem sổ → In thông báo cả kỳ**, dùng Ctrl+P để lưu PDF. Trong **Lịch sử thu**, đánh dấu từ 1 đến 128 phiếu rồi chọn **Tải biên lai đã chọn (PDF)**.
-- Trên web, cư dân mở **Xác nhận chuyển khoản**, chọn khoản còn nợ rồi bấm **Xem hướng dẫn chuyển khoản**. Mỗi khoản có một mã `BM` riêng. Mã mẫu có cảnh báo **DEMO: Không chuyển tiền thật**. Giao dịch gộp nhiều mã cần kế toán đối chiếu thủ công.
-- Kế toán mở **Chi phí → Lịch sử sửa** để xem nội dung trước và sau mỗi lần sửa, người sửa và thời điểm. Lịch sử bắt đầu từ khi nâng cấp.
+- Trong **Bảng kê phải thu**, mở nút **••• → In thông báo** ở dòng cần in để lấy bảng kê của một căn hộ. Để in toàn bộ, chọn kỳ, bấm **In thông báo cả kỳ** rồi dùng Ctrl+P để lưu PDF. Nút **Xuất CSV** tải tất cả các dòng khớp với bộ lọc theo thứ tự đang chọn.
+- Trong **Lịch sử thu**, đánh dấu từ 1 đến 128 phiếu rồi chọn **Tải biên lai đã chọn (PDF)**.
+- Trên web, cư dân mở **Phí & công nợ → Chuyển khoản**, chọn khoản còn nợ rồi bấm **Xem hướng dẫn chuyển khoản**. Mỗi khoản có một mã `BM` riêng. Mã mẫu có cảnh báo **DEMO: Không chuyển tiền thật**. Giao dịch gộp nhiều mã cần kế toán đối chiếu thủ công.
+- Kế toán mở **Sổ chi phí → Lịch sử sửa** để xem nội dung trước và sau mỗi lần sửa, người sửa và thời điểm. Lịch sử bắt đầu từ khi nâng cấp.
 - Để tra cứu tháng cũ trong JavaFX, nhập tháng theo dạng `2026-10` rồi chọn **Xem báo cáo**. Trang **Công nợ theo căn** trong Excel tháng ghi số phải thu, đã thu hồi và còn nợ của kỳ theo mã căn.
 - Trong **Báo cáo thu-chi**, chọn tháng rồi bấm **Xuất Excel tháng** để lưu `.xlsx` hoặc **Xuất PDF tháng** để lưu `.pdf`. Mục **Xuất PDF năm** lấy cả 12 tháng của năm đang chọn. Nếu máy đã cấu hình chứng thư ký báo cáo, mở mục chữ ký trong trình đọc PDF để kiểm tra chứng thư và tính toàn vẹn. Khi chưa cấu hình, PDF ghi rõ trạng thái chưa ký.
-- Trên web, đăng nhập bằng tài khoản quản trị hoặc kế toán, mở **Báo cáo thu chi tháng**, chọn **Tháng báo cáo** rồi bấm **Xem báo cáo**. Xem tiền thu, chi phí và chênh lệch ở **Dòng tiền trong tháng**, tỷ lệ thu ở **Công nợ của kỳ thu** và từng khoản ở **Chi tiết**. Chọn **Tải PDF**, **Tải Excel (XLSX)** hoặc **Tải báo cáo PDF cả năm** để lưu tệp.
+- Trên web, đăng nhập bằng tài khoản quản trị hoặc kế toán, mở **Báo cáo thu–chi**, chọn **Tháng báo cáo** rồi bấm **Xem báo cáo**. Xem tiền thu, chi phí và chênh lệch ở **Dòng tiền trong tháng**, tỷ lệ thu ở **Công nợ của kỳ thu** và từng khoản ở **Chi tiết**. Chọn **Tải PDF**, **Tải Excel (XLSX)** hoặc **Tải báo cáo PDF cả năm** để lưu tệp.
 - Xuất xong thì kiểm tra lại tổng tiền và nội dung.
 - Đóng góp tự nguyện không làm giảm công nợ bắt buộc. Số dư nộp trước chỉ được xét khi phát hành kỳ sau.
 
