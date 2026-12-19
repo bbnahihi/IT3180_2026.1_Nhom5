@@ -6,6 +6,7 @@ import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.PaymentRecord;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.model.Domain.UserAccount;
+import com.bluemoon.model.ResidentNotice;
 import com.bluemoon.recovery.RecoveryClient;
 import com.bluemoon.recovery.RecoveryService;
 import com.bluemoon.service.AccountLockedException;
@@ -76,12 +77,16 @@ final class AccountPages {
         app.page("/dashboard", "Tổng quan", this::dashboard, Role.values());
         app.page("/dashboard/today", null, this::todayCsv, Role.ACCOUNTANT);
         app.page("/notices/pending", null, v -> {
-            var alerts = notices.pendingEmergencies(v.user());
-            String alert = alerts.isEmpty() ? "" : alerts.getFirst().id() + "\n" + alerts.getFirst().sender()
-                    + "\n" + alerts.getFirst().message();
+            var pending = v.checked("paymentsOnly") ? notices.pendingPayment(v.user()) : notices.nextPopup(v.user());
+            String alert = switch (pending) {
+                case ResidentNotice.Emergency e -> e.id() + "\n" + e.sender() + "\n" + e.message();
+                case ResidentNotice.PaymentAlert p -> "PT-" + p.paymentId() + "\n" + p.message();
+                case null -> "";
+            };
             v.download("alert.txt", "text/plain; charset=utf-8", alert.getBytes(StandardCharsets.UTF_8));
             return "";
         }, RESIDENT);
+        app.action("/notices/payment-read", "/notices", v -> notices.acknowledgePayment(v.user(), v.id("paymentId")), RESIDENT);
         app.page("/login", "Đăng nhập", this::loginPage);
         app.action("/login", "/login", this::login);
         app.page("/setup", "Tạo tài khoản quản trị đầu tiên", this::setup);

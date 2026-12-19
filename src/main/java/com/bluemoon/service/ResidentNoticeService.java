@@ -50,6 +50,22 @@ public final class ResidentNoticeService {
         return repository.emergencies(user.role() == Role.RESIDENT ? user.id() : null, false);
     }
 
+    public ResidentNotice.Popup nextPopup(AppUser user) throws SQLException {
+        var emergencies = pendingEmergencies(user);
+        return emergencies.isEmpty() ? pendingPayment(user) : emergencies.getFirst();
+    }
+
+    public ResidentNotice.PaymentAlert pendingPayment(AppUser user) throws SQLException {
+        AccessRules.requireRole(user, Role.RESIDENT);
+        return user.apartmentId() == null ? null : repository.pendingPayment(user.id(), user.apartmentId());
+    }
+
+    public void acknowledgePayment(AppUser user, long paymentId) throws SQLException {
+        AccessRules.requireRole(user, Role.RESIDENT);
+        if (paymentId <= 0) throw new IllegalArgumentException("Chọn phiếu thu hợp lệ.");
+        repository.acknowledgePayment(user.id(), paymentId);
+    }
+
     public List<Emergency> pendingEmergencies(AppUser user) throws SQLException {
         AccessRules.requireRole(user, Role.RESIDENT);
         return repository.emergencies(user.id(), true);

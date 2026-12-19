@@ -199,7 +199,8 @@ public final class WebApp implements AutoCloseable {
                     boolean csv = path.equals("/bank/import") && "text/csv".equalsIgnoreCase(request.getFirst("Content-Type"));
                     var fields = csv ? Map.of("csrf", request.getFirst("X-CSRF-Token") == null ? "" : request.getFirst("X-CSRF-Token"))
                             : parseBody(exchange);
-                    boolean minimal = csv || (path.equals("/notices/acknowledge") && "return=minimal".equals(request.getFirst("Prefer")));
+                    boolean minimal = csv || ((path.equals("/notices/acknowledge") || path.equals("/notices/payment-read"))
+                    && "return=minimal".equals(request.getFirst("Prefer")));
                     execute(exchange, route, new View(exchange, session, fields), minimal);
                 } else {
                     if (session == null) session = newSession(exchange, null, null);

@@ -154,6 +154,21 @@ final class ResidentNoticeView extends VBox {
         return button;
     }
 
+    static void promptPayment(Window owner, ResidentNotice.PaymentAlert payment, AppServices services, AppUser user) {
+        var save = new ButtonType("Tải biên lai PDF");
+        var close = new ButtonType("Đã xem", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
+        var dialog = new Alert(Alert.AlertType.INFORMATION, payment.message(), save, close);
+        dialog.initOwner(owner);
+        dialog.setTitle("Thông báo BlueMoon");
+        dialog.setHeaderText("Đã nhận tiền");
+        if (dialog.showAndWait().orElse(close) == save) {
+            Ui.runInBackground(() -> services.collections().payments(user, "PT-" + payment.paymentId()).stream()
+                    .filter(p -> p.id() == payment.paymentId()).findFirst()
+                    .orElseThrow(() -> new IllegalStateException("Không tìm thấy phiếu thu.")),
+                    receipt -> ReceiptExporter.save(owner, receipt), failure -> Ui.error("Không tải được biên lai", failure));
+        }
+    }
+
     static void promptEmergency(Window owner, Emergency alert) {
         var dialog = messageDialog(owner, Alert.AlertType.WARNING,
                 "Cảnh báo khẩn cấp · " + alert.sender() + " · " + SENT_AT.format(alert.sentAt()), alert.message());

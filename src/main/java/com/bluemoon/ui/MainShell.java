@@ -3,6 +3,8 @@ package com.bluemoon.ui;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.model.ResidentNotice.Emergency;
+import com.bluemoon.model.ResidentNotice.PaymentAlert;
+import com.bluemoon.model.ResidentNotice.Popup;
 import com.bluemoon.model.RoleLabels;
 import javafx.animation.PauseTransition;
 import javafx.concurrent.Task;
@@ -64,20 +66,20 @@ final class MainShell extends BorderPane {
         select(user.role() == Role.RESIDENT ? "Tổng quan" : "Bảng điều khiển");
         if (user.role() == Role.RESIDENT) {
             var timer = new PauseTransition(Duration.seconds(5));
-            timer.setOnFinished(event -> pollEmergency(timer, null));
+            timer.setOnFinished(event -> pollNotices(timer, null));
             sceneProperty().addListener((observable, previous, scene) -> {
                 if (scene == null) timer.stop();
-                else pollEmergency(timer, null);
+                else pollNotices(timer, null);
             });
         }
     }
 
-    private void pollEmergency(PauseTransition timer, Emergency read) {
-        var task = new Task<Emergency>() {
-            @Override protected Emergency call() throws Exception {
-                if (read != null) services.notices().acknowledgeEmergency(user, read.id());
-                var pending = services.notices().pendingEmergencies(user);
-                return pending.isEmpty() ? null : pending.getFirst();
+    private void pollNotices(PauseTransition timer, Popup read) {
+        var task = new Task<Popup>() {
+            @Override protected Popup call() throws Exception {
+                if (read instanceof Emergency e) services.notices().acknowledgeEmergency(user, e.id());
+                if (read instanceof PaymentAlert p) services.notices().acknowledgePayment(user, p.paymentId());
+                return services.notices().nextPopup(user);
             }
         };
         task.setOnSucceeded(event -> {
@@ -87,13 +89,14 @@ final class MainShell extends BorderPane {
                 timer.playFromStart();
                 return;
             }
-            ResidentNoticeView.promptEmergency(getScene().getWindow(), alert);
-            if (getScene() != null) pollEmergency(timer, alert);
+            if (alert instanceof Emergency e) ResidentNoticeView.promptEmergency(getScene().getWindow(), e);
+            if (alert instanceof PaymentAlert p) ResidentNoticeView.promptPayment(getScene().getWindow(), p, services, user);
+            if (getScene() != null) pollNotices(timer, alert);
         });
         task.setOnFailed(event -> {
             if (getScene() != null && !(task.getException() instanceof SecurityException)
                     && !(task.getException() instanceof com.bluemoon.service.SessionExpiredException)) {
-                System.getLogger(MainShell.class.getName()).log(System.Logger.Level.WARNING, "Không cập nhật được cảnh báo khẩn cấp.");
+                System.getLogger(MainShell.class.getName()).log(System.Logger.Level.WARNING, "Không cập nhật được thông báo cư dân.");
                 timer.playFromStart();
             }
         });

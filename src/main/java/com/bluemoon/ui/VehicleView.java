@@ -23,6 +23,9 @@ import javafx.scene.layout.VBox;
 
 import java.util.List;
 import java.util.Locale;
+import java.time.LocalDate;
+
+import static com.bluemoon.model.Domain.VIETNAM;
 
 final class VehicleView extends VBox {
     private final AppServices services;
@@ -60,9 +63,10 @@ final class VehicleView extends VBox {
         table.getColumns().add(Ui.textColumn("Biển số", 104, 120, Vehicle::licensePlate));
         table.getColumns().add(Ui.textColumn("Loại xe", 84, 96, vehicle -> typeName(vehicle.type())));
         table.getColumns().add(Ui.textColumn("Căn hộ", 64, 76, Vehicle::apartmentCode));
-        table.getColumns().add(Ui.textColumn("Người liên hệ", 160, 220, Vehicle::householdName));
-        table.getColumns().add(Ui.textColumn("Trạng thái", 112, 124,
-                vehicle -> vehicle.active() ? "Đang đăng ký" : "Đã ngừng"));
+        table.getColumns().add(Ui.textColumn("Người liên hệ", 105, 155, Vehicle::householdName));
+        table.getColumns().add(Ui.textColumn("Ngày bắt đầu", 105, 110, v -> Ui.date(v.registeredFrom())));
+        table.getColumns().add(Ui.textColumn("Trạng thái", 125, 165,
+                v -> v.active() ? "Đang đăng ký" : v.stoppedOn() == null ? "Đã ngừng, thiếu ngày" : "Ngừng từ " + Ui.date(v.stoppedOn())));
         table.getColumns().add(Ui.actionColumn("Thao tác", vehicle -> {
             Button deactivate = Ui.button("Ngừng", false);
             if (vehicle.active()) deactivate.disableProperty().bind(busy);
@@ -148,6 +152,9 @@ final class VehicleView extends VBox {
         addRow(form, 0, "Căn hộ", apartment);
         addRow(form, 1, "Loại xe", type);
         addRow(form, 2, "Biển số", plate);
+        var start = Ui.datePicker(LocalDate.now(VIETNAM));
+        addRow(form, 3, "Ngày bắt đầu", start);
+        form.add(Ui.label("Xe đăng ký ít nhất một ngày trong tháng được tính một lần phí tháng.", "muted"), 0, 4, 2, 1);
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().setMinWidth(500);
         Button saveButton = (Button) dialog.getDialogPane().lookupButton(save);
@@ -157,8 +164,9 @@ final class VehicleView extends VBox {
             long apartmentId = selected == null ? 0 : selected.id();
             VehicleType selectedType = type.getValue();
             String licensePlate = plate.getText();
+            LocalDate registeredFrom = start.getValue();
             Ui.submitInBackground(dialog, save, "Đang lưu đăng ký…", () -> {
-                services.vehicles().register(user, apartmentId, selectedType, licensePlate);
+                services.vehicles().register(user, apartmentId, selectedType, licensePlate, registeredFrom);
                 return null;
             }, ignored -> {}, failure -> Ui.error("Không đăng ký được phương tiện", failure));
         });
@@ -168,9 +176,10 @@ final class VehicleView extends VBox {
     private void deactivate(Vehicle vehicle) {
         if (busy.get() || !vehicle.active()) return;
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
-        Label message = new Label("BlueMoon sẽ loại phương tiện này khỏi các kỳ thu phát hành sau khi ngừng đăng ký.");
-        message.setWrapText(true);
-        confirmation.getDialogPane().setContent(message);
+        var stop = Ui.datePicker(LocalDate.now(VIETNAM));
+        stop.setAccessibleText("Ngừng từ ngày");
+        confirmation.getDialogPane().setContent(new VBox(8, new Label("Ngừng từ ngày"), stop,
+                new Label("Ngày ngừng không tính phí. Các kỳ đã phát hành giữ nguyên.")));
         confirmation.setTitle("Ngừng đăng ký phương tiện");
         confirmation.setHeaderText(vehicle.licensePlate() + " · " + vehicle.apartmentCode());
         confirmation.initOwner(getScene().getWindow());
@@ -178,8 +187,9 @@ final class VehicleView extends VBox {
         confirm.setText("Ngừng đăng ký");
         confirm.addEventFilter(ActionEvent.ACTION, event -> {
             event.consume();
+            LocalDate stoppedOn = stop.getValue();
             Ui.submitInBackground(confirmation, ButtonType.OK, "Đang ngừng đăng ký…", () -> {
-                services.vehicles().deactivate(user, vehicle.id());
+                services.vehicles().deactivate(user, vehicle.id(), stoppedOn);
                 return null;
             }, ignored -> {}, failure -> Ui.error("Không ngừng đăng ký được phương tiện", failure));
         });

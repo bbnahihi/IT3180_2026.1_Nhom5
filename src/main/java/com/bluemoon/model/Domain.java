@@ -102,7 +102,8 @@ public final class Domain {
                                   String reason, LocalDateTime recordedAt, String recordedBy) {}
 
     public record Vehicle(long id, long apartmentId, String apartmentCode, String householdName,
-                          VehicleType type, String licensePlate, boolean active) {}
+                          VehicleType type, String licensePlate, boolean active, LocalDate registeredFrom,
+                          LocalDate stoppedOn) {}
 
     public record UtilityBill(long id, int year, int month, long apartmentId, String apartmentCode,
                               UtilityType type, BigDecimal amount, String provider, String reference,

@@ -16,7 +16,9 @@ public record ResidentNotice(long periodId, String period, String apartmentCode,
             "Chuyển riêng từng khoản còn nợ. Nội dung chuyển khoản chỉ ghi mã BM của khoản đó. "
             + "Nếu đã chuyển gộp, gửi mã giao dịch cho kế toán để đối soát thủ công.";
 
-    public record Emergency(long id, String message, String sender, Instant sentAt) {}
+    public sealed interface Popup permits Emergency, PaymentAlert {}
+
+    public record Emergency(long id, String message, String sender, Instant sentAt) implements Popup {}
 
     public static String feeLine(String name, CalculationBasis basis, BigDecimal quantity, BigDecimal price,
                                  LocalDate moveIn, BigDecimal billed) {
@@ -60,6 +62,13 @@ public record ResidentNotice(long periodId, String period, String apartmentCode,
     }
 
     public enum Kind { FEE_NOTICE, DEBT_REMINDER, PAYMENT_RECEIVED }
+
+    public record PaymentAlert(long paymentId, BigDecimal amount, String period, String fee) implements Popup {
+        public String message() {
+            return NumberFormat.getIntegerInstance(VI).format(amount) + " đ · " + fee + " · Kỳ " + period
+                    + "\nBiên lai PT-" + paymentId;
+        }
+    }
 
     public record Target(long apartmentId, String apartmentCode, String householdName, BigDecimal amount) {}
 

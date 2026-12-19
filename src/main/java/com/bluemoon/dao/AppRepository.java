@@ -512,7 +512,8 @@ public final class AppRepository {
     public List<Vehicle> listVehicles() throws SQLException {
         String sql = """
                 SELECT v.id, v.apartment_id, a.code AS apartment_code, a.household_name,
-                       v.vehicle_type, v.license_plate, v.active
+                       v.vehicle_type, v.license_plate, v.active,
+                       COALESCE(v.registered_from, DATE(v.registered_at)) AS registered_from, v.stopped_on
                 FROM vehicles v JOIN apartments a ON a.id = v.apartment_id
                 ORDER BY v.active DESC, a.code, v.vehicle_type, v.license_plate
                 """;
@@ -522,30 +523,49 @@ public final class AppRepository {
             while (result.next()) vehicles.add(new Vehicle(result.getLong("id"), result.getLong("apartment_id"),
                     result.getString("apartment_code"), result.getString("household_name"),
                     VehicleType.valueOf(result.getString("vehicle_type")), result.getString("license_plate"),
-                    result.getBoolean("active")));
+                    result.getBoolean("active"), result.getObject("registered_from", LocalDate.class),
+                    result.getObject("stopped_on", LocalDate.class)));
         }
         return vehicles;
     }
 
-    public void registerVehicle(long apartmentId, VehicleType type, String licensePlate, long userId) throws SQLException {
-        String sql = """
-                INSERT INTO vehicles(apartment_id, vehicle_type, license_plate, registered_by)
-                SELECT id, ?, ?, ? FROM apartments WHERE id = ? AND active = TRUE
-                """;
-        try (Connection connection = database.openConnection(); PreparedStatement insert = connection.prepareStatement(sql)) {
-            insert.setString(1, type.name());
-            insert.setString(2, licensePlate);
-            insert.setLong(3, userId);
-            insert.setLong(4, apartmentId);
-            if (insert.executeUpdate() != 1) throw new SQLException("Không tìm thấy căn hộ đang hoạt động.");
-        }
+    public void registerVehicle(long apartmentId, VehicleType type, String licensePlate, long userId,
+                                LocalDate start) throws SQLException {
+        inPaymentTransaction(database, connection -> {
+            try (var history = connection.prepareStatement("""
+                    SELECT id FROM vehicles WHERE license_plate = ? AND (active OR stopped_on > ?) FOR UPDATE
+                    """)) {
+                history.setString(1, licensePlate);
+                history.setObject(2, start);
+                try (var rows = history.executeQuery()) {
+                    if (rows.next()) throw new IllegalArgumentException("Biển số đã có đăng ký trùng thời gian.");
+                }
+            }
+            try (var insert = connection.prepareStatement("""
+                    INSERT INTO vehicles(apartment_id, vehicle_type, license_plate, registered_by, registered_from)
+                    SELECT id, ?, ?, ?, ? FROM apartments WHERE id = ? AND active = TRUE
+                    """)) {
+                insert.setString(1, type.name());
+                insert.setString(2, licensePlate);
+                insert.setLong(3, userId);
+                insert.setObject(4, start);
+                insert.setLong(5, apartmentId);
+                if (insert.executeUpdate() != 1) throw new IllegalArgumentException("Không tìm thấy căn hộ đang hoạt động.");
+            }
+            return null;
+        });
     }
 
-    public void deactivateVehicle(long vehicleId) throws SQLException {
-        try (Connection connection = database.openConnection(); PreparedStatement update = connection.prepareStatement(
-                "UPDATE vehicles SET active = FALSE WHERE id = ? AND active = TRUE")) {
-            update.setLong(1, vehicleId);
-            if (update.executeUpdate() != 1) throw new SQLException("Phương tiện không còn hoạt động hoặc không tồn tại.");
+    public void deactivateVehicle(long vehicleId, LocalDate stop) throws SQLException {
+        try (var connection = database.openConnection(); var update = connection.prepareStatement("""
+                UPDATE vehicles SET active = FALSE, stopped_on = ?
+                WHERE id = ? AND active AND COALESCE(registered_from, DATE(registered_at)) <= ?
+                """)) {
+            update.setObject(1, stop);
+            update.setLong(2, vehicleId);
+            update.setObject(3, stop);
+            if (update.executeUpdate() != 1) throw new IllegalArgumentException(
+                    "Xe đã ngừng đăng ký hoặc ngày ngừng trước ngày bắt đầu.");
         }
     }
 
@@ -1338,9 +1358,12 @@ public final class AppRepository {
                 LEFT JOIN (SELECT apartment_id, COUNT(*) AS resident_count FROM residents WHERE move_out_date IS NULL GROUP BY apartment_id) rc
                   ON rc.apartment_id = a.id
                 LEFT JOIN (SELECT apartment_id,
-                                  COUNT(CASE WHEN vehicle_type = 'MOTORCYCLE' THEN 1 END) AS motorcycle_count,
-                                  COUNT(CASE WHEN vehicle_type = 'CAR' THEN 1 END) AS car_count
-                           FROM vehicles WHERE active = TRUE GROUP BY apartment_id) vc ON vc.apartment_id = a.id
+                                  COUNT(DISTINCT CASE WHEN vehicle_type = 'MOTORCYCLE' THEN license_plate END) AS motorcycle_count,
+                                  COUNT(DISTINCT CASE WHEN vehicle_type = 'CAR' THEN license_plate END) AS car_count
+                           FROM vehicles
+                           WHERE COALESCE(registered_from, DATE(registered_at)) < ?
+                             AND (active OR (stopped_on > ? AND stopped_on > COALESCE(registered_from, DATE(registered_at))))
+                           GROUP BY apartment_id) vc ON vc.apartment_id = a.id
                 WHERE a.active = TRUE AND f.active = TRUE AND f.required = TRUE
                   AND (a.household_move_in_date IS NULL OR a.household_move_in_date < ?)
                   AND (? IS NULL OR (a.household_move_in_date >= ? AND NOT EXISTS
@@ -1351,9 +1374,11 @@ public final class AppRepository {
         try (var query = connection.prepareStatement(loadInputs)) {
             query.setObject(1, firstDay);
             query.setObject(2, firstDay.plusMonths(1));
-            query.setObject(3, supplementId, Types.BIGINT);
-            query.setObject(4, firstDay);
+            query.setObject(3, firstDay);
+            query.setObject(4, firstDay.plusMonths(1));
             query.setObject(5, supplementId, Types.BIGINT);
+            query.setObject(6, firstDay);
+            query.setObject(7, supplementId, Types.BIGINT);
             try (var rows = query.executeQuery()) {
                 while (rows.next()) {
                     var price = rows.getBigDecimal("unit_price");
@@ -1955,6 +1980,14 @@ public final class AppRepository {
                 insert.setBigDecimal(4, credit);
                 insert.executeUpdate();
             }
+        }
+        try (var recipients = connection.prepareStatement("""
+                INSERT INTO pending_payment_alerts(recipient_id, payment_id)
+                SELECT id, ? FROM app_users WHERE apartment_id = ? AND active AND role = 'RESIDENT'
+                """)) {
+            recipients.setLong(1, paymentId);
+            recipients.setLong(2, ledger.apartmentId());
+            recipients.executeUpdate();
         }
         return new PostedPayment(paymentId, new PaymentReceipt(amount, applied, credit));
     }

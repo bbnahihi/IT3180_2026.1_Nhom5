@@ -112,6 +112,10 @@ final class WebShell {
                 + "<h2 id=\"emergency-heading\">Cảnh báo khẩn cấp</h2><p></p><a href=\"/notices\">Xem thông báo</a>"
                 + view.form("/notices/acknowledge", "Xác nhận đã đọc", WebHtml.hidden("noticeId", ""))
                 + "<span role=\"status\"></span></dialog>" : "";
+        if (resident) alerts += "<dialog id=\"payment-alert\" aria-labelledby=\"payment-heading\">"
+                + "<h2 id=\"payment-heading\">Đã nhận tiền</h2><p></p><a download>Tải biên lai PDF</a>"
+                + view.form("/notices/payment-read", "Đã xem", WebHtml.hidden("paymentId", ""))
+                + "<span role=\"status\"></span></dialog>";
         return "<div class=\"workspace\"><aside class=\"sidebar\"><div class=\"mast\">" + BRAND
                 + "<button hidden type=\"button\" class=\"nav-toggle\" aria-controls=\"menu\" aria-label=\"Menu chức năng\">" + icon("menu") + "</button></div>"
                 + "<nav id=\"menu\" aria-label=\"Chức năng\">" + navigation + "</nav></aside>"

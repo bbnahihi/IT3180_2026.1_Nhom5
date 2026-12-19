@@ -80,6 +80,39 @@ public final class ResidentNoticeRepository {
                 row.getBigDecimal("amount"), row.getObject("due_date", LocalDate.class), null);
     }
 
+    public ResidentNotice.PaymentAlert pendingPayment(long recipient, long apartment) throws SQLException {
+        try (var connection = database.openConnection(); var query = connection.prepareStatement("""
+                SELECT pm.id, pm.amount, CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period, f.name
+                FROM pending_payment_alerts alert
+                JOIN payments pm ON pm.id = alert.payment_id
+                JOIN charges c ON c.id = pm.charge_id
+                JOIN billing_periods p ON p.id = c.billing_period_id
+                JOIN fee_types f ON f.id = c.fee_type_id
+                WHERE alert.recipient_id = ? AND c.apartment_id = ?
+                  AND NOT EXISTS (SELECT 1 FROM household_handovers h
+                                  WHERE h.apartment_id = c.apartment_id AND pm.id <= h.last_payment)
+                  AND NOT EXISTS (SELECT 1 FROM payment_corrections pc
+                                  WHERE pc.payment_id = pm.id AND pc.kind IN ('VOID','REFUND'))
+                ORDER BY alert.payment_id LIMIT 1
+                """)) {
+            query.setLong(1, recipient);
+            query.setLong(2, apartment);
+            try (var row = query.executeQuery()) {
+                return row.next() ? new ResidentNotice.PaymentAlert(row.getLong("id"), row.getBigDecimal("amount"),
+                        row.getString("period"), row.getString("name")) : null;
+            }
+        }
+    }
+
+    public void acknowledgePayment(long recipient, long payment) throws SQLException {
+        try (var connection = database.openConnection(); var query = connection.prepareStatement(
+                "DELETE FROM pending_payment_alerts WHERE recipient_id = ? AND payment_id = ?")) {
+            query.setLong(1, recipient);
+            query.setLong(2, payment);
+            query.executeUpdate();
+        }
+    }
+
     public int sendEmergency(long senderId, String message) throws SQLException {
         return AppRepository.inPaymentTransaction(database, connection -> {
             try (var insert = connection.prepareStatement("""

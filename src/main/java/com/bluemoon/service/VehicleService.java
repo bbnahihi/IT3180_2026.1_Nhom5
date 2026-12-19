@@ -7,14 +7,31 @@ import com.bluemoon.model.Domain.Vehicle;
 import com.bluemoon.model.Domain.VehicleType;
 
 import java.sql.SQLException;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+
+import static com.bluemoon.model.Domain.VIETNAM;
 
 public final class VehicleService {
     private final AppRepository repository;
 
+    private final Clock clock;
+
     public VehicleService(AppRepository repository) {
+        this(repository, Clock.system(VIETNAM));
+    }
+
+    public VehicleService(AppRepository repository, Clock clock) {
         this.repository = repository;
+        this.clock = clock.withZone(VIETNAM);
+    }
+
+    private void validateDate(LocalDate date) {
+        if (date == null || date.getYear() < 1000 || date.isAfter(LocalDate.now(clock))) {
+            throw new IllegalArgumentException("Chọn ngày hợp lệ không sau hôm nay.");
+        }
     }
 
     public List<Vehicle> list(AppUser user) throws SQLException {
@@ -23,7 +40,12 @@ public final class VehicleService {
     }
 
     public void register(AppUser user, long apartmentId, VehicleType type, String plate) throws SQLException {
+        register(user, apartmentId, type, plate, LocalDate.now(clock));
+    }
+
+    public void register(AppUser user, long apartmentId, VehicleType type, String plate, LocalDate start) throws SQLException {
         AccessRules.requireRole(user, Role.ADMIN);
+        validateDate(start);
         if (apartmentId <= 0 || type == null) throw new IllegalArgumentException("Chọn căn hộ và loại phương tiện.");
         String compactPlate = plate == null ? "" : plate.trim().toUpperCase(Locale.ROOT).replaceAll("[ .-]", "");
         if (!compactPlate.matches("[0-9]{2}[A-Z]{1,2}[0-9]{4,5}")) {
@@ -32,7 +54,7 @@ public final class VehicleService {
         int prefixLength = compactPlate.charAt(3) >= 'A' && compactPlate.charAt(3) <= 'Z' ? 4 : 3;
         String normalizedPlate = compactPlate.substring(0, prefixLength) + "-" + compactPlate.substring(prefixLength);
         try {
-            repository.registerVehicle(apartmentId, type, normalizedPlate, user.id());
+            repository.registerVehicle(apartmentId, type, normalizedPlate, user.id(), start);
         } catch (SQLException exception) {
             if ("23000".equals(exception.getSQLState())) {
                 throw new IllegalArgumentException("Biển số đang được đăng ký cho một phương tiện khác.", exception);
@@ -42,8 +64,13 @@ public final class VehicleService {
     }
 
     public void deactivate(AppUser user, long vehicleId) throws SQLException {
+        deactivate(user, vehicleId, LocalDate.now(clock));
+    }
+
+    public void deactivate(AppUser user, long vehicleId, LocalDate stop) throws SQLException {
         AccessRules.requireRole(user, Role.ADMIN);
+        validateDate(stop);
         if (vehicleId <= 0) throw new IllegalArgumentException("Chọn phương tiện cần ngừng đăng ký.");
-        repository.deactivateVehicle(vehicleId);
+        repository.deactivateVehicle(vehicleId, stop);
     }
 }

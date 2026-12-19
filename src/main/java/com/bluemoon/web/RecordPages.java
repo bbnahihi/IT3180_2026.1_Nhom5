@@ -103,8 +103,8 @@ final class RecordPages {
 
         app.page(VEHICLES, "Phương tiện", this::vehicles, ADMIN);
         app.action(VEHICLES + "/register", VEHICLES, v -> vehicles.register(v.user(), v.id("apartmentId"),
-                choice(v, "type", VehicleType.class), v.get("plate")), ADMIN);
-        app.action(VEHICLES + "/deactivate", VEHICLES, v -> vehicles.deactivate(v.user(), v.id("id")), ADMIN);
+                choice(v, "type", VehicleType.class), v.get("plate"), date(v, "registeredFrom")), ADMIN);
+        app.action(VEHICLES + "/deactivate", VEHICLES, v -> vehicles.deactivate(v.user(), v.id("id"), date(v, "stoppedOn")), ADMIN);
 
         app.page(REQUESTS, "Yêu cầu và phản ánh", this::requests, ADMIN, RESIDENT);
         app.action(REQUESTS + "/save", REQUESTS, this::saveRequest, ADMIN, RESIDENT);
@@ -356,20 +356,24 @@ final class RecordPages {
         String editor = options.isEmpty() ? "" : details("Đăng ký phương tiện", v.form(VEHICLES + "/register", "Đăng ký",
                 select("apartmentId", "Căn hộ", null, options, true)
                         + select("type", "Loại phương tiện", VehicleType.MOTORCYCLE, VEHICLE_TYPES, true)
-                        + input("plate", "Biển số", "text", "", true)));
+                        + input("plate", "Biển số", "text", "", true)
+                        + input("registeredFrom", "Ngày bắt đầu", "date", LocalDate.now(VIETNAM), true)));
         String term = v.get("q");
         var rows = vehicles.list(v.user()).stream()
                 .filter(vehicle -> matches(term, vehicle.licensePlate(), vehicle.apartmentCode(), vehicle.householdName()))
                 .map(vehicle -> {
                     var cells = row(vehicle.apartmentCode(), vehicle.householdName(), VEHICLE_TYPES.get(vehicle.type()),
-                            vehicle.licensePlate(), vehicle.active() ? "Đang đăng ký" : "Đã ngừng đăng ký");
+                            vehicle.licensePlate(), WebHtml.DAY.format(vehicle.registeredFrom()),
+                            vehicle.active() ? "Đang đăng ký" : vehicle.stoppedOn() == null ? "Đã ngừng, thiếu ngày"
+                                    : "Ngừng từ " + WebHtml.DAY.format(vehicle.stoppedOn()));
                     cells.add(vehicle.active() ? details("Ngừng đăng ký", v.form(VEHICLES + "/deactivate", "Xác nhận ngừng đăng ký",
-                            hidden("id", vehicle.id()) + "<p>Loại " + text(vehicle.licensePlate()) + " · "
-                                    + text(vehicle.apartmentCode()) + " khỏi các kỳ thu phát hành sau khi ngừng đăng ký.</p>")) : "");
+                            hidden("id", vehicle.id()) + input("stoppedOn", "Ngừng từ ngày", "date", LocalDate.now(VIETNAM), true)
+                                    + "<p>Ngày ngừng không tính phí. Các kỳ đã phát hành giữ nguyên.</p>")) : "");
                     return cells;
                 }).toList();
         return editor + section("Danh sách phương tiện", search(v, VEHICLES, "Biển số, căn hộ hoặc chủ hộ", "")
-                + table("Danh sách phương tiện", List.of("Căn hộ", "Chủ hộ", "Loại phương tiện", "Biển số", "Trạng thái", "Thao tác"), rows));
+                + "<p>Xe đăng ký ít nhất một ngày trong tháng được tính một lần phí tháng tại căn hộ.</p>"
+                + table("Danh sách phương tiện", List.of("Căn hộ", "Chủ hộ", "Loại phương tiện", "Biển số", "Ngày bắt đầu", "Trạng thái", "Thao tác"), rows));
     }
 
     private String requests(WebApp.View v) throws SQLException {
