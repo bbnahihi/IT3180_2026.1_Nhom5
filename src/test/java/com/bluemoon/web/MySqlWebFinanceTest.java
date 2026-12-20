@@ -138,6 +138,7 @@ class MySqlWebFinanceTest {
             verifyBankTabs(staff);
 
             String history = resident.get("/notices");
+            assertTrue(history.contains("id=\"emergency\""), "A resident already on the inbox must receive new emergency alerts");
             assertTrue(history.contains("Fee &lt;qa&gt;, Mức cố định"));
             assertTrue(history.contains("Còn phải nộp lúc gửi 40 VND"), "Voiding the payment must preserve the notice");
             assertEquals(email.body(), notices.emailHistory().getFirst().body());
@@ -146,7 +147,7 @@ class MySqlWebFinanceTest {
             String alerts = resident.get("/notices");
             assertTrue(alerts.contains("Alert &lt;qa&gt;"));
             resident.save("/notices/acknowledge", Map.of("noticeId", field(alerts, "noticeId")));
-            assertFalse(resident.get("/notices").contains("action=\"/notices/acknowledge\""));
+            assertTrue(resident.get("/notices").contains(">Đã đọc</td>"));
             assertTrue(notices.emergencies(3L, true).isEmpty());
             verifyCampaign(staff, admin, resident, repo);
             verifyOperations(staff, admin, resident, repo, notices, bank, charge);

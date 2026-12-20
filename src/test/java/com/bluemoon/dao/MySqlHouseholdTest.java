@@ -72,7 +72,7 @@ class MySqlHouseholdTest {
             assertThrows(SecurityException.class, () -> household.handover(head, 1, 12, password));
             assertThrows(IllegalArgumentException.class, () -> household.handover(admin, 2, 12, password));
             var requests = new ResidentRequestService(repo);
-            requests.save(head, new ResidentRequestInput(null, 1, null, RequestCategory.OTHER, "Private", "QA", RequestStatus.RECEIVED, null));
+            requests.save(head, new ResidentRequestInput(null, 1, null, RequestCategory.OTHER, "Private", "QA", RequestStatus.RECEIVED, null, 0));
             assertTrue(requests.list(member).isEmpty());
             assertEquals(1, requests.list(head).size());
             var directory = new ResidentService(repo);

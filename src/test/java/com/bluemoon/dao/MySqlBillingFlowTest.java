@@ -696,7 +696,7 @@ class MySqlBillingFlowTest {
             repository.createUser(username, "unused", "Nguyễn Minh An", Role.RESIDENT, apartment.id());
             var resident = repository.findLoginCredential(username).user();
             var submission = new ResidentRequestInput(null, apartment.id(), "Tên người khác",
-                    RequestCategory.MAINTENANCE, subject, "Vòi bếp nhỏ nước liên tục.", RequestStatus.RECEIVED, null);
+                    RequestCategory.MAINTENANCE, subject, "Vòi bếp nhỏ nước liên tục.", RequestStatus.RECEIVED, null, 0);
             assertThrows(SecurityException.class, () -> requests.save(outsideResident, submission));
             requests.save(resident, submission);
             ResidentRequest created = requests.list(admin).stream()
@@ -717,10 +717,10 @@ class MySqlBillingFlowTest {
             assertThrows(IllegalArgumentException.class, () -> requests.save(admin,
                     new ResidentRequestInput(null, apartment.id(), "Nguyễn Minh An", RequestCategory.MAINTENANCE,
                             subject + " mới", "Yêu cầu mới không thể được đánh dấu đang xử lý.",
-                            RequestStatus.IN_PROGRESS, null)));
+                            RequestStatus.IN_PROGRESS, null, 0)));
             var response = new ResidentRequestInput(created.id(), apartment.id(), created.reporterName(),
                     created.category(), created.subject(), created.description(), RequestStatus.IN_PROGRESS,
-                    "Đã phân công kỹ thuật viên.");
+                    "Đã phân công kỹ thuật viên.", created.revision());
             assertThrows(SecurityException.class, () -> requests.save(resident, response));
             requests.save(admin, response);
             assertTrue(requests.list(outsideResident).stream().noneMatch(request -> request.id() == created.id()));

@@ -37,7 +37,13 @@ class MySqlRecordPagesTest {
              var tables = sql.executeQuery("SHOW TABLES")) {
             assertFalse(tables.next(), "Cần một cơ sở dữ liệu records_qa trống.");
         }
-        new DatabaseBootstrap(database).initialize();
+        var bootstrap = new DatabaseBootstrap(database);
+        bootstrap.initialize();
+        // Simulate upgrading the previous request table in the empty records_qa database.
+        try (var connection = database.openConnection(); var sql = connection.createStatement()) {
+            sql.executeUpdate("ALTER TABLE resident_requests DROP COLUMN revision");
+        }
+        bootstrap.initialize();
         var repository = new AppRepository(database);
         String hash = BCrypt.hashpw(PASSWORD, BCrypt.gensalt(4));
         try (var app = new WebApp(database, 0, false)) {
@@ -161,6 +167,13 @@ class MySqlRecordPagesTest {
             assertTrue(admin.html("/vehicles").contains("31/01/2020"));
             admin.post("/vehicles", "/vehicles/deactivate", Map.of("id", Long.toString(vehicle.id()), "stoppedOn", "2020-02-01"));
             assertTrue(admin.html("/vehicles").contains("Ngừng từ 01/02/2020"));
+            assertAll(
+                    () -> assertTrue(admin.html("/vehicles?q=98qa771.23").contains("98QA-77123")),
+                    () -> {
+                        admin.post("/vehicles", "/vehicles/register", Map.of("type", "MOTORCYCLE", "plate", "29b1-123.45",
+                                "apartmentId", home.id().toString(), "registeredFrom", "2020-02-01"));
+                        assertTrue(admin.html("/vehicles?q=29B112345").contains("29B1-12345"));
+                    });
             assertTrue(admin.html("/household").contains("Chưa có thành viên đủ điều kiện nhận bàn giao"));
             verifyPersonalRequest(repository, admin, resident, home.id());
             var staff = new Browser(port, "staff");
@@ -297,7 +310,17 @@ class MySqlRecordPagesTest {
         assertTrue(admin.html(edit).contains("qa-resident"));
         request.put("category", "MAINTENANCE");
         request.put("reporterName", saved.reporterName());
+        request.put("revision", "1");
         admin.post(edit, "/requests/save", request);
+        var resolved = repository.listResidentRequests(null, null).getFirst();
+        assertEquals("RESOLVED", resolved.status().name());
+        var stale = new HashMap<>(request);
+        stale.put("status", "RECEIVED");
+        stale.put("handlingNote", "");
+        admin.post(edit, "/requests/save", stale);
+        assertEquals(resolved, repository.listResidentRequests(null, null).getFirst(), "A stale editor erased the response");
+        assertTrue(admin.html("/requests").contains("đã được cập nhật"));
+        assertTrue(admin.html(edit).contains("name=\"revision\" value=\"2\""));
         String ratings = "/community?tab=ratings";
         assertTrue(resident.html(ratings).contains("/community/rate"));
         assertFalse(admin.html(ratings).contains("/community/rate"));
@@ -347,6 +370,7 @@ class MySqlRecordPagesTest {
         assertFalse(roster.contains("Cư dân 01"));
         String details = member.html(link(roster, "household="));
         assertTrue(details.contains("100000012"));
+        assertFalse(details.contains("Chưa đăng ký chủ hộ"), "A personal roster cannot determine whether the household has a head");
         assertFalse(details.contains("100000011") || details.contains("Cư dân 01"));
         assertFalse(member.html("/community?tab=ratings").contains("&lt;Tốt&gt;"));
         assertFalse(member.html("/residents?q=100000011").contains("Chủ hộ QA"));

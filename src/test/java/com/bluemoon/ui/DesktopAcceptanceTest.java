@@ -131,6 +131,34 @@ class DesktopAcceptanceTest {
     }
 
     @Test
+    void billingTableSortsAcrossYearsAndByNumericCounts() throws Exception {
+        var services = isolatedServices();
+        var staff = new AppRepository(new Database()).findLoginCredential("le.thu.ngan").user();
+        showView(() -> new BillingView(services, staff, id -> {}));
+        try {
+            waitFor(() -> !root().lookup(".table-view").isDisabled());
+            fx(() -> {
+                @SuppressWarnings("unchecked")
+                var table = (TableView<BillingPeriod>) root().lookup(".table-view");
+                var december = LocalDate.of(2026, 12, 31);
+                var january = december.plusDays(1);
+                var first = new BillingPeriod(1, 2026, 12, december, december, 2, java.math.BigDecimal.TEN, false);
+                var second = new BillingPeriod(2, 2027, 1, january, january, 10, java.math.BigDecimal.TEN, false);
+                for (var column : table.getColumns().subList(0, 4)) {
+                    table.getItems().setAll(second, first);
+                    table.getSortOrder().setAll(List.of(column));
+                    assertEquals(first, table.getItems().getFirst(), column.getText());
+                    column.setSortType(TableColumn.SortType.DESCENDING);
+                    assertEquals(second, table.getItems().getFirst(), column.getText());
+                }
+                return null;
+            });
+        } finally {
+            fx(() -> { stage.close(); return null; });
+        }
+    }
+
+    @Test
     void accountantCanPreviewAndIssueWithoutLeavingAnUnownedModal() throws Exception {
         var services = isolatedServices();
         var repo = new AppRepository(new Database());

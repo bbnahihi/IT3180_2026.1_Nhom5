@@ -9,6 +9,8 @@ import com.bluemoon.service.BankReconciliationService;
 import com.bluemoon.service.ContributionService;
 import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.Role;
+import com.bluemoon.model.Domain.UtilityBillInput;
+import com.bluemoon.model.Domain.UtilityType;
 import com.bluemoon.model.PaymentCorrection;
 import com.bluemoon.model.PaymentCorrection.Kind;
 import com.bluemoon.model.ResidentNotice;
@@ -177,6 +179,10 @@ class MySqlPaymentCorrectionTest {
         assertEquals(money(-40), reversed.allocationDelta());
         assertThrows(IllegalArgumentException.class, () -> collections.correctPayment(accountant, voided,
                 request(Kind.ADJUSTMENT, -1, null)));
+        assertEquals(voided, collections.payments(accountant, "VOIDABLE").getFirst().id());
+        var daily = collections.dashboardPayments(accountant, paidOn);
+        assertEquals(money(140), daily.stream().map(receipt -> receipt.amount()).reduce(BigDecimal.ZERO, BigDecimal::add));
+        assertEquals(1, daily.size());
         assertEquals(money(140), reports.report(accountant, YearMonth.from(paidOn)).cashReceived());
         assertEquals(money(-85), reports.report(accountant, YearMonth.from(refundedOn)).cashReceived());
         assertEquals(money(55), reports.report(accountant, YearMonth.from(paidOn)).recovered());
@@ -222,6 +228,22 @@ class MySqlPaymentCorrectionTest {
         }
         verifyReferenceMigration(database, charge, accountant.id());
         verifyContributionReconciliation(database, apartment, charge, accountant, resident);
+        verifyLegacyUtilityCodeConflict(database, repo, apartment, accountant);
+    }
+
+    private static void verifyLegacyUtilityCodeConflict(Database database, AppRepository repo, long apartment,
+                                                         AppUser accountant) throws Exception {
+        try (var connection = database.openConnection()) {
+            insert(connection, """
+                    INSERT INTO fee_types(code, name, required, calculation_basis)
+                    VALUES ('UTILITY_WATER', 'Legacy fee', TRUE, 'FIXED')
+                    """);
+        }
+        var original = repo.listFeeTypes();
+        var bill = new UtilityBillInput(null, 2025, 3, apartment, UtilityType.WATER, money(90), "Water", null);
+        assertThrows(IllegalArgumentException.class, () -> repo.saveUtilityBill(bill, accountant.id()));
+        assertEquals(original, repo.listFeeTypes());
+        assertTrue(repo.listUtilityBills().isEmpty());
     }
 
     private static void verifyReferenceMigration(Database database, long charge, long user) throws Exception {

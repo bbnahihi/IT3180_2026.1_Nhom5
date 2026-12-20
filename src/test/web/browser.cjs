@@ -40,6 +40,17 @@ async function checkAlertDuringDraft(browser, page, channel) {
         assert.equal(new URL(page.url()).pathname, '/requests');
         assert.equal(await draft.inputValue(), 'Yêu cầu đang soạn');
         assert.equal(await (await page.request.get(origin + '/notices/pending')).text(), '');
+        await page.goto(origin + '/notices');
+        await form.locator('xpath=ancestor::details/summary').click();
+        await form.locator('[name=message]').fill('Diễn tập tại hộp thư');
+        sender.once('dialog', dialog => dialog.accept());
+        await form.locator('button[type=submit]').click();
+        await alert.waitFor({ state: 'visible', timeout: 15000 });
+        assert.match(await alert.innerText(), /Diễn tập tại hộp thư/);
+        await alert.getByRole('button', { name: 'Xác nhận đã đọc' }).click();
+        await page.getByRole('row').filter({ hasText: 'Diễn tập tại hộp thư' }).getByText('Đã đọc').first().waitFor();
+        await alert.waitFor({ state: 'hidden' });
+        assert.equal(await (await page.request.get(origin + '/notices/pending')).text(), '');
     } finally { await admin.close(); }
 }
 

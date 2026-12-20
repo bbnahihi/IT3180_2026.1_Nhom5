@@ -14,6 +14,16 @@ class FeeRateTest {
     private final AppUser accountant = new AppUser(2, "le.thu.ngan", "Kế toán", Role.ACCOUNTANT);
 
     @Test
+    void providerBillCodesCannotBeClaimedByCustomFeesOrCampaigns() {
+        var fees = new FeeService(null);
+        var firstDay = LocalDate.of(2026, 1, 1);
+        assertThrows(IllegalArgumentException.class, () -> fees.create(accountant, " utility_water ", "Water fee",
+                CalculationBasis.FIXED, BigDecimal.TEN, firstDay));
+        assertThrows(IllegalArgumentException.class, () -> fees.createContributionCampaign(accountant,
+                "UTILITY_INTERNET", "Internet fund", firstDay, firstDay.plusMonths(1)));
+    }
+
+    @Test
     void zeroRatePassesValidationButNegativeRateDoesNot() {
         var fees = new FeeService(null);
         LocalDate firstDay = LocalDate.of(2026, 1, 1);

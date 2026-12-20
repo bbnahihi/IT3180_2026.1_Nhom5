@@ -86,6 +86,21 @@ class MonthlyFinanceReportTest {
         assertThrows(SecurityException.class, () -> service.report(null, month));
     }
 
+    @Test
+    void supplementaryIssueKeepsDistinctApartmentsWithReusedSnapshotCodeSeparate() {
+        var month = YearMonth.of(2026, 10);
+        var first = charge(100, 0, month.atEndOfMonth());
+        var supplement = new ChargeSummary(2, 1, 2, "A101", "Hộ B", "Phí quản lý", "10/2026",
+                CalculationBasis.FIXED, BigDecimal.ONE, vnd(200), vnd(200), vnd(50), vnd(150),
+                ChargeStatus.PARTIALLY_PAID, month.atEndOfMonth(), null);
+        var report = MonthlyFinanceReportService.summarize(month, List.of(first, supplement),
+                List.of(), List.of(), List.of());
+        assertEquals(vnd(300), report.due());
+        assertEquals(vnd(50), report.recovered());
+        assertEquals(List.of(vnd(100), vnd(150)), report.debts().stream()
+                .map(MonthlyFinanceReport.UnitDebt::outstanding).sorted().toList());
+    }
+
     private static ChargeSummary charge(long amount, long paid, LocalDate dueDate) {
         return new ChargeSummary(1, 1, 1, "A101", "Hộ A", "Phí quản lý", "10/2026",
                 CalculationBasis.FIXED, BigDecimal.ONE, BigDecimal.valueOf(amount), vnd(amount), vnd(paid),
