@@ -10,6 +10,7 @@
   <a href="#chọn-cách-chạy"><strong>Cài đặt</strong></a> ·
   <a href="#tài-khoản-mẫu">Tài khoản mẫu</a> ·
   <a href="#quy-trình-thu-phí-và-đối-soát">Đối soát</a> ·
+  <a href="#phạm-vi-đáp-ứng-yêu-cầu">Phạm vi đáp ứng</a> ·
   <a href="docs/README.md">Tài liệu</a>
 </p>
 
@@ -129,6 +130,20 @@ BlueMoon mặc định chạy với `BLUEMOON_PROFILE=demo`. Ứng dụng tạo 
 Ban quản trị và kế toán chọn tháng để xem biểu đồ thu chi và tỷ lệ thu hồi công nợ. Cư dân đăng nhập cùng địa chỉ để tải sao kê phí cả năm của hộ mình. Trang báo cáo dùng chung dữ liệu và tài khoản với desktop.
 
 [Thiết lập HTTPS](docs/operations/SETUP_AND_OPERATIONS.md#báo-cáo-thu-chi-trên-điện-thoại) · [Ký số báo cáo PDF năm](docs/operations/SETUP_AND_OPERATIONS.md#ký-số-báo-cáo-pdf-năm)
+
+## Phạm vi đáp ứng yêu cầu
+
+Các mã dưới đây đối chiếu với bộ tài liệu W02. Bảng phân biệt chức năng đang chạy trong BlueMoon với những tích hợp cần dịch vụ, thiết bị hoặc hồ sơ của đơn vị vận hành.
+
+| ID tài liệu | Yêu cầu | Hiện trạng |
+|---|---|---|
+| RAW-014, NFR-013 | Thông báo đẩy trên điện thoại | Khi trang đang hiển thị, web kiểm tra cảnh báo khẩn cấp và xác nhận thanh toán mỗi 5 giây. Khi đóng trình duyệt, điện thoại không nhận được thông báo đẩy từ BlueMoon. |
+| RAW-004, VS-03 | Gửi thông báo qua email hoặc Zalo | Cư dân nhận thông báo trong ứng dụng. Giao diện mô phỏng việc gửi email và lưu lịch sử. Bộ xử lý SMTP chạy riêng. BlueMoon chưa tích hợp Zalo. |
+| RAW-005, VS-04 | Tự động nhận diện chuyển khoản | BlueMoon tạo VietQR và tự động gạch nợ khi giao dịch trong sao kê nhập vào khớp đủ điều kiện. Hệ thống chưa nhận giao dịch trực tiếp qua API ngân hàng. |
+| RAW-030, PB-017 | Đối chiếu tiền thực tế tại ngân hàng | Mục **Kiểm tra chênh lệch** so sánh tiền vào trong sao kê CSV với phiếu thu và khoản đóng góp qua chuyển khoản đã ghi nhận. Kết quả này không xác nhận số dư thực tế của tài khoản ngân hàng. |
+| RAW-020, PB-007, NFR-011 | Xuất Excel nhân khẩu theo mẫu nhà nước | Bản demo dùng mẫu nội bộ. BlueMoon hỗ trợ nạp mẫu Excel tùy chỉnh. Việc nghiệm thu cần mẫu chính thức của cơ quan tiếp nhận. |
+| RAW-028, PB-027 | Sao kê phí hằng năm bằng PDF có mộc điện tử | BlueMoon ký số PDF khi đơn vị vận hành cấu hình chứng thư số. Bản demo xuất PDF chưa ký. Tệp PDF chưa hiển thị hình con dấu điện tử. |
+| RAW-022 | Khóa thẻ thang máy và thẻ cửa | Ban quản trị ghi nhận cấp, khóa và mở lại thẻ trên phần mềm. Thao tác này chưa điều khiển đầu đọc thẻ, cửa hoặc thang máy thực tế. |
 
 ## Khôi phục mật khẩu bằng OTP
 

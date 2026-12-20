@@ -127,39 +127,53 @@ function setupStatementImport(picker) {
     });
 }
 
-function watchEmergencies(dialog) {
-    const form = dialog.querySelector('form');
-    const message = dialog.querySelector('p');
-    const status = dialog.querySelector('[role=status]');
-    const button = form.querySelector('button');
-    form.addEventListener('submit', async event => {
-        event.preventDefault();
-        if (button.disabled) return;
-        button.disabled = true;
-        try {
-            const response = await fetch(form.action, { method: 'POST', redirect: 'manual',
-                headers: { Prefer: 'return=minimal' }, body: new URLSearchParams(new FormData(form)) });
-            if (response.status !== 204) {
-                status.textContent = 'Chưa thể xác nhận. Kiểm tra phiên đăng nhập và thử lại.';
-                return;
-            }
-            dialog.close();
-            document.querySelector('.overview [role=alert]')?.remove();
-        } catch {
-            status.textContent = 'Mất kết nối. Hãy thử xác nhận lại.';
-        } finally { button.disabled = false; }
-    });
-    const poll = async () => {
-        if (!document.hidden && !dialog.open) {
+function watchNotices(emergency, payment) {
+    const url = emergency ? '/notices/pending' : '/notices/pending?paymentsOnly=on';
+    for (const dialog of [emergency, payment].filter(Boolean)) {
+        const form = dialog.querySelector('form');
+        const status = dialog.querySelector('[role=status]');
+        const button = form.querySelector('button');
+        dialog.addEventListener('cancel', event => {
+            if (dialog !== payment) return;
+            event.preventDefault();
+            if (!button.disabled) form.requestSubmit();
+        });
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (button.disabled) return;
+            button.disabled = true;
             try {
-                const response = await fetch('/notices/pending', {cache: 'no-store', redirect: 'manual'});
+                const response = await fetch(form.action, { method: 'POST', redirect: 'manual',
+                    headers: { Prefer: 'return=minimal' }, body: new URLSearchParams(new FormData(form)) });
+                if (response.status !== 204) {
+                    status.textContent = 'Chưa thể xác nhận. Kiểm tra phiên đăng nhập và thử lại.';
+                    return;
+                }
+                dialog.close();
+                if (dialog === emergency) document.querySelector('.overview [role=alert]')?.remove();
+            } catch {
+                status.textContent = 'Mất kết nối. Hãy thử xác nhận lại.';
+            } finally { button.disabled = false; }
+        });
+    }
+    const available = () => !document.hidden && !document.querySelector('dialog[open], dialog button:disabled');
+    const poll = async () => {
+        if (available()) {
+            try {
+                const response = await fetch(url, {cache: 'no-store', redirect: 'manual'});
                 if (response.type === 'opaqueredirect' || response.status === 403) return;
                 if (response.ok) {
-                    const [id, ...content] = (await response.text()).split('\n');
-                    if (/^\d+$/.test(id) && !dialog.open && !button.disabled) {
-                        status.textContent = '';
-                        form.elements.noticeId.value = id;
-                        message.textContent = content.join('\n');
+                    const [key, ...content] = (await response.text()).split('\n');
+                    const match = /^(PT-)?(\d+)$/.exec(key);
+                    const dialog = match?.[1] ? payment : emergency;
+                    if (match && dialog && available()) {
+                        const fields = dialog.querySelector('form').elements;
+                        if (dialog === payment) {
+                            fields.paymentId.value = match[2];
+                            dialog.querySelector('a').href = `/payments/receipt?paymentId=${match[2]}&format=pdf`;
+                        } else fields.noticeId.value = match[2];
+                        dialog.querySelector('[role=status]').textContent = '';
+                        dialog.querySelector('p').textContent = content.join('\n');
                         dialog.showModal();
                     }
                 }
@@ -267,8 +281,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     const bank = document.getElementById('bank-csv-file');
     if (bank) setupStatementImport(bank);
-    const dialog = document.getElementById('emergency');
-    if (dialog) watchEmergencies(dialog);
+    const paymentAlert = document.getElementById('payment-alert');
+    if (paymentAlert) watchNotices(document.getElementById('emergency'), paymentAlert);
     document.querySelector('[name=includeDeparted]')?.addEventListener('change', event => {
         const status = event.target.form?.elements.status;
         if (event.target.checked && status) status.value = '';

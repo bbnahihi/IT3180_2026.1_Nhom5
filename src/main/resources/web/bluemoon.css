@@ -135,7 +135,7 @@ dialog { width: min(30rem, 92vw); padding: 1.5rem; background: var(--surface); c
 dialog form[action="/billing/preview"] { justify-content: flex-end; margin-bottom: 0; }
 dialog form[action="/billing/preview"] label { flex-basis: 100%; }
 #emergency h2 { color: var(--due); }
-#emergency p { white-space: pre-wrap; }
+#emergency p, #payment-alert p { white-space: pre-wrap; }
 dialog::backdrop { background: rgb(4 14 39 / 55%); }
 fieldset { min-width: 0; max-width: 100%; border: 1px solid var(--rule); border-radius: .6rem; }
 #bank-csv-status { color: var(--secondary); flex-basis: 100%; }

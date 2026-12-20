@@ -110,6 +110,9 @@ CREATE TABLE IF NOT EXISTS vehicles (
     active_license_plate VARCHAR(16) GENERATED ALWAYS AS (IF(active, license_plate, NULL)) STORED,
     registered_by BIGINT NOT NULL,
     registered_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    registered_from DATE NULL,
+    stopped_on DATE NULL,
+    KEY ix_vehicle_history (license_plate, stopped_on),
     UNIQUE KEY uq_vehicle_active_plate (active_license_plate),
     KEY ix_vehicle_apartment_active_type (apartment_id, active, vehicle_type),
     CONSTRAINT fk_vehicle_apartment FOREIGN KEY (apartment_id) REFERENCES apartments(id) ON DELETE RESTRICT,
@@ -318,6 +321,14 @@ CREATE TABLE IF NOT EXISTS payments (
     CONSTRAINT chk_payment_applied CHECK (applied_amount >= 0 AND applied_amount <= amount),
     CONSTRAINT fk_payment_charge FOREIGN KEY (charge_id) REFERENCES charges(id) ON DELETE RESTRICT,
     CONSTRAINT fk_payment_user FOREIGN KEY (recorded_by) REFERENCES app_users(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS pending_payment_alerts (
+    recipient_id BIGINT NOT NULL,
+    payment_id BIGINT NOT NULL,
+    PRIMARY KEY (recipient_id, payment_id),
+    FOREIGN KEY (recipient_id) REFERENCES app_users(id) ON DELETE CASCADE,
+    FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS payment_corrections (
