@@ -2,7 +2,6 @@ package com.bluemoon.ui;
 
 import com.bluemoon.model.Domain.ChargeStatus;
 import javafx.beans.property.ReadOnlyObjectWrapper;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.concurrent.Task;
 import javafx.event.EventHandler;
 import javafx.geometry.Insets;
@@ -33,6 +32,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 import java.util.Locale;
@@ -42,6 +42,7 @@ import java.util.function.Function;
 
 final class Ui {
     private static final NumberFormat CURRENCY = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("vi-VN"));
+    private static final DateTimeFormatter PERIOD = DateTimeFormatter.ofPattern("MM/uuuu");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu");
     private static final DateTimeFormatter DATE_INPUT = DateTimeFormatter.ofPattern("d/M/uuuu")
             .withResolverStyle(ResolverStyle.STRICT);
@@ -110,10 +111,26 @@ final class Ui {
 
     static <T> TableColumn<T, String> textColumn(String title, double minWidth, double prefWidth,
                                                 Function<T, String> value) {
-        var column = new TableColumn<T, String>(title);
+        return formattedColumn(title, minWidth, prefWidth, value, Function.identity());
+    }
+
+    static <T> TableColumn<T, YearMonth> periodColumn(String title, double minWidth, double prefWidth,
+                                                      Function<T, String> label) {
+        return formattedColumn(title, minWidth, prefWidth,
+                row -> YearMonth.parse(label.apply(row), PERIOD), PERIOD::format);
+    }
+
+    static <T> TableColumn<T, LocalDate> dateColumn(String title, double minWidth, double prefWidth,
+                                                   Function<T, LocalDate> value) {
+        return formattedColumn(title, minWidth, prefWidth, value, Ui::date);
+    }
+
+    static <T, V> TableColumn<T, V> formattedColumn(String title, double minWidth, double prefWidth,
+                                                    Function<T, V> value, Function<V, String> format) {
+        var column = new TableColumn<T, V>(title);
         column.setMinWidth(minWidth);
         column.setPrefWidth(prefWidth);
-        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
+        column.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(value.apply(cell.getValue())));
         column.setCellFactory(ignored -> new TableCell<>() {
             private final javafx.scene.control.Tooltip fullText = new javafx.scene.control.Tooltip();
             {
@@ -124,9 +141,9 @@ final class Ui {
                         .then(fullText).otherwise((javafx.scene.control.Tooltip) null));
             }
 
-            @Override protected void updateItem(String value, boolean empty) {
+            @Override protected void updateItem(V value, boolean empty) {
                 super.updateItem(value, empty);
-                setText(empty ? null : value);
+                setText(empty ? null : format.apply(value));
             }
         });
         return column;

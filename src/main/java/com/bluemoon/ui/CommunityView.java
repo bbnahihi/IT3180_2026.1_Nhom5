@@ -60,14 +60,14 @@ final class CommunityView extends VBox {
     private void configureTables() {
         polls.getColumns().add(Ui.textColumn("Câu hỏi", 180, 300, Poll::question));
         polls.getColumns().add(Ui.textColumn("Trạng thái", 150, 180, Poll::statusLabel));
-        polls.getColumns().add(Ui.textColumn("Tổng phiếu", 106, 110, p -> Long.toString(p.total())));
+        polls.getColumns().add(Ui.formattedColumn("Tổng phiếu", 106, 110, Poll::total, Object::toString));
         polls.getColumns().add(Ui.actionColumn("Thao tác", p -> new HBox(button(
                 !admin && !p.closed() && !p.voted() ? "Bỏ phiếu" : "Kết quả", () -> showPoll(p)))));
 
         guests.getColumns().add(Ui.textColumn("Căn hộ", 72, 90, Guest::apartment));
         guests.getColumns().add(Ui.textColumn("Họ tên khách", 140, 210, Guest::name));
-        guests.getColumns().add(Ui.textColumn("Ngày đến", 112, 124, g -> Ui.date(g.arrival())));
-        guests.getColumns().add(Ui.textColumn("Ngày đi", 112, 124, g -> Ui.date(g.departure())));
+        guests.getColumns().add(Ui.dateColumn("Ngày đến", 112, 124, Guest::arrival));
+        guests.getColumns().add(Ui.dateColumn("Ngày đi", 112, 124, Guest::departure));
         guests.getColumns().add(Ui.textColumn("Trạng thái", 110, 132, Guest::statusLabel));
         if (admin) guests.getColumns().add(Ui.actionColumn("Thao tác", g -> g.status().equals("PENDING")
                 ? new HBox(button("Xét duyệt", () -> reviewGuest(g))) : null));

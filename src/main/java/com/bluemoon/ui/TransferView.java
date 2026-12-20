@@ -62,7 +62,7 @@ final class TransferView extends VBox {
         table.getColumns().add(Ui.textColumn("Căn hộ", 78, 90, TransferSubmission::apartmentCode));
         table.getColumns().add(Ui.textColumn("Khoản thu", 150, 200, row -> row.feeName() + " · " + row.period()));
         table.getColumns().add(Ui.textColumn("Người chuyển", 130, 160, TransferSubmission::payerName));
-        table.getColumns().add(Ui.textColumn("Ngày chuyển", 105, 120, row -> Ui.date(row.transferredOn())));
+        table.getColumns().add(Ui.dateColumn("Ngày chuyển", 105, 120, row -> row.transferredOn()));
         var amount = Ui.<TransferSubmission>moneyColumn("Số tiền", TransferSubmission::amount);
         amount.setPrefWidth(130);
         table.getColumns().add(amount);

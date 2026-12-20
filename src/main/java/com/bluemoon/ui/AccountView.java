@@ -308,7 +308,7 @@ final class AccountView extends VBox {
     private void showResetHistory(UserAccount account) {
         var history = Ui.<PasswordResetEvent>table();
         var dateTime = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
-        history.getColumns().add(Ui.textColumn("Thời điểm", 158, 180, event -> event.resetAt().format(dateTime)));
+        history.getColumns().add(Ui.formattedColumn("Thời điểm", 158, 180, event -> event.resetAt(), dateTime::format));
         history.getColumns().add(Ui.textColumn("Người thực hiện", 144, 220,
                 event -> event.administrator() == null ? "Cư dân qua OTP" : event.administrator()));
         history.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);

@@ -50,7 +50,7 @@ public final class ResidentRequestService {
         }
         repository.saveResidentRequest(new ResidentRequestInput(request.id(), request.apartmentId(), reporter,
                 request.category(), subject, description, request.status(),
-                handlingNote.isEmpty() ? null : handlingNote), user.id());
+                handlingNote.isEmpty() ? null : handlingNote, request.revision()), user.id());
     }
 
     private static String clean(String value) {

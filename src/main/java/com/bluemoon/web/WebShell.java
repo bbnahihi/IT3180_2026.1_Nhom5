@@ -108,8 +108,9 @@ final class WebShell {
         if (!tabs.isEmpty()) body = "<nav class=\"tabs group-tabs\" aria-label=\"" + text(title) + "\">" + tabs + "</nav>" + body;
         String name = user.displayName();
         String initial = initials(name);
-        String alerts = resident && !current.equals("/notices") ? "<dialog id=\"emergency\" aria-labelledby=\"emergency-heading\">"
-                + "<h2 id=\"emergency-heading\">Cảnh báo khẩn cấp</h2><p></p><a href=\"/notices\">Xem thông báo</a>"
+        String alerts = resident ? "<dialog id=\"emergency\" aria-labelledby=\"emergency-heading\">"
+                + "<h2 id=\"emergency-heading\">Cảnh báo khẩn cấp</h2><p></p>"
+                + (current.equals("/notices") ? "" : "<a href=\"/notices\">Xem thông báo</a>")
                 + view.form("/notices/acknowledge", "Xác nhận đã đọc", WebHtml.hidden("noticeId", ""))
                 + "<span role=\"status\"></span></dialog>" : "";
         if (resident) alerts += "<dialog id=\"payment-alert\" aria-labelledby=\"payment-heading\">"

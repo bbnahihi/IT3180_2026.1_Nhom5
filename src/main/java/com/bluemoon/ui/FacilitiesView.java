@@ -101,8 +101,8 @@ public final class FacilitiesView extends VBox {
         contractors.getColumns().add(Ui.moneyColumn("Tổng chi tháng", Contractor::total));
         Ui.fitTableColumns(contractors);
         TableView<Entry> expenses = Ui.table();
-        expenses.getColumns().add(Ui.textColumn("Mã chi", 70, 80, e -> Long.toString(e.id())));
-        expenses.getColumns().add(Ui.textColumn("Ngày chi", 100, 115, e -> Ui.date(e.date())));
+        expenses.getColumns().add(Ui.formattedColumn("Mã chi", 70, 80, Entry::id, Object::toString));
+        expenses.getColumns().add(Ui.dateColumn("Ngày chi", 100, 115, Entry::date));
         expenses.getColumns().add(Ui.textColumn("Nội dung", 130, 220, Entry::description));
         expenses.getColumns().add(Ui.moneyColumn("Số tiền", Entry::amount));
         expenses.getColumns().add(Ui.textColumn("Nhà thầu", 130, 210,

@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -76,9 +77,10 @@ public final class MonthlyFinanceReportService {
                 .forEach(expense -> expensesByCategory.merge(expense.category(), expense.amount(), BigDecimal::add));
         Map<String, BigDecimal> dueByFee = new TreeMap<>();
         Map<String, BigDecimal> recoveredByFee = new TreeMap<>();
-        Map<String, MonthlyFinanceReport.UnitDebt> byUnit = new TreeMap<>();
+        // Preserve ledger order, but never merge different apartments that reused a snapshot code.
+        Map<Long, MonthlyFinanceReport.UnitDebt> byUnit = new LinkedHashMap<>();
         for (ChargeSummary charge : charges) {
-            byUnit.merge(charge.apartmentCode(), new MonthlyFinanceReport.UnitDebt(charge.apartmentCode(), charge.amount(), charge.paid()),
+            byUnit.merge(charge.apartmentId(), new MonthlyFinanceReport.UnitDebt(charge.apartmentCode(), charge.amount(), charge.paid()),
                     (a, b) -> new MonthlyFinanceReport.UnitDebt(a.code(), a.due().add(b.due()), a.recovered().add(b.recovered())));
             dueByFee.merge(charge.feeName(), charge.amount(), BigDecimal::add);
             recoveredByFee.merge(charge.feeName(), charge.paid(), BigDecimal::add);

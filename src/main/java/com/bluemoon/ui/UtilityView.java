@@ -69,7 +69,7 @@ final class UtilityView extends VBox {
     private void configureTable() {
         table.setPlaceholder(Ui.empty(tableStatus));
         table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
-        table.getColumns().add(Ui.textColumn("Kỳ", 80, 90, bill -> "%02d/%d".formatted(bill.month(), bill.year())));
+        table.getColumns().add(Ui.periodColumn("Kỳ", 80, 90, bill -> "%02d/%d".formatted(bill.month(), bill.year())));
         table.getColumns().add(Ui.textColumn("Căn hộ", 78, 88, UtilityBill::apartmentCode));
         table.getColumns().add(Ui.textColumn("Dịch vụ", 80, 95, bill -> typeName(bill.type())));
         table.getColumns().add(Ui.textColumn("Nhà cung cấp", 130, 180, UtilityBill::provider));

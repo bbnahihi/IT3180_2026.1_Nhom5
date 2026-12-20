@@ -669,12 +669,21 @@ public final class AppRepository {
             case WATER -> "Tiền nước";
             case INTERNET -> "Internet";
         };
+        String code = "UTILITY_" + type.name();
         try (PreparedStatement insert = connection.prepareStatement(
                 "INSERT IGNORE INTO fee_types(code, name, required, calculation_basis) "
                         + "VALUES (?, ?, FALSE, 'EXTERNAL_BILL')")) {
-            insert.setString(1, "UTILITY_" + type.name());
+            insert.setString(1, code);
             insert.setString(2, name);
-            insert.executeUpdate();
+            if (insert.executeUpdate() == 1) return;
+        }
+        try (var query = connection.prepareStatement("""
+                SELECT 1 FROM fee_types WHERE code = ? AND NOT required AND calculation_basis = 'EXTERNAL_BILL' FOR SHARE
+                """)) {
+            query.setString(1, code);
+            try (var rows = query.executeQuery()) {
+                if (!rows.next()) throw new IllegalArgumentException("Mã " + code + " đã được dùng cho khoản thu khác.");
+            }
         }
     }
 
@@ -709,7 +718,7 @@ public final class AppRepository {
     public List<ResidentRequest> listResidentRequests(Long apartmentId, Long creatorId) throws SQLException {
         String sql = """
                 SELECT r.id, r.apartment_id, a.code AS apartment_code, r.reporter_name, r.category,
-                       r.subject, r.description, r.status, r.handling_note, r.created_at, r.updated_at,
+                       r.subject, r.description, r.status, r.handling_note, r.created_at, r.updated_at, r.revision,
                        CASE WHEN ? IS NULL THEN u.username END AS creator
                 FROM resident_requests r JOIN apartments a ON a.id = r.apartment_id
                 JOIN app_users u ON u.id = r.created_by
@@ -727,7 +736,8 @@ public final class AppRepository {
                         result.getString("subject"), result.getString("description"),
                         RequestStatus.valueOf(result.getString("status")), result.getString("handling_note"),
                         result.getObject("created_at", LocalDateTime.class),
-                        result.getObject("updated_at", LocalDateTime.class), result.getString("creator")));
+                        result.getObject("updated_at", LocalDateTime.class), result.getString("creator"),
+                        result.getLong("revision")));
             }
         }
         return requests;
@@ -744,8 +754,8 @@ public final class AppRepository {
                 """ : """
                 UPDATE resident_requests
                 SET reporter_name = ?, category = ?, subject = ?, description = ?, status = ?,
-                    handling_note = ?, updated_at = CURRENT_TIMESTAMP
-                WHERE id = ? AND apartment_id = ?
+                    handling_note = ?, updated_at = CURRENT_TIMESTAMP, revision = revision + 1
+                WHERE id = ? AND apartment_id = ? AND revision = ?
                 """;
         try (Connection connection = database.openConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             int index = 1;
@@ -760,12 +770,13 @@ public final class AppRepository {
                 statement.setLong(index, request.apartmentId());
             } else {
                 statement.setLong(index++, request.id());
-                statement.setLong(index, request.apartmentId());
+                statement.setLong(index++, request.apartmentId());
+                statement.setLong(index, request.revision());
             }
             if (statement.executeUpdate() != 1) {
-                throw new SQLException(request.id() == null
+                throw new IllegalArgumentException(request.id() == null
                         ? "Không tìm thấy căn hộ đang hoạt động."
-                        : "Yêu cầu không còn tồn tại hoặc đã chuyển căn hộ.");
+                        : "Yêu cầu đã được cập nhật hoặc không còn tồn tại. Hãy tải lại danh sách trước khi sửa.");
             }
         }
     }
@@ -1402,9 +1413,10 @@ public final class AppRepository {
                 : "Không có căn mới chuyển đến trong tháng cần phát hành bổ sung. Kiểm tra ngày hộ thực tế chuyển đến.");
         var homes = inputs.stream().map(ChargeInput::apartmentId).collect(java.util.stream.Collectors.toSet());
         try (var query = connection.prepareStatement("""
-                SELECT b.apartment_id, b.amount, f.id AS fee_id, a.code, a.household_name
+                SELECT b.apartment_id, b.amount, b.utility_type, f.id AS fee_id, a.code, a.household_name
                 FROM utility_bills b JOIN apartments a ON a.id = b.apartment_id
                 LEFT JOIN fee_types f ON f.code = CONCAT('UTILITY_', b.utility_type)
+                    AND NOT f.required AND f.calculation_basis = 'EXTERNAL_BILL'
                 WHERE b.period_year = ? AND b.period_month = ? ORDER BY a.code, b.utility_type
                 """)) {
             query.setInt(1, firstDay.getYear());
@@ -1414,7 +1426,8 @@ public final class AppRepository {
                     long home = rows.getLong("apartment_id");
                     if (!homes.contains(home)) continue;
                     long fee = rows.getLong("fee_id");
-                    if (rows.wasNull()) throw new IllegalStateException("Thiếu loại khoản thu cho một hóa đơn tiện ích.");
+                    if (rows.wasNull()) throw new IllegalStateException("Thiếu hoặc sai loại khoản thu cho hóa đơn UTILITY_"
+                            + rows.getString("utility_type") + ".");
                     var amount = rows.getBigDecimal("amount");
                     inputs.add(new ChargeInput(home, rows.getString("code"), rows.getString("household_name"),
                             fee, CalculationBasis.EXTERNAL_BILL, BigDecimal.ONE, amount, amount, null));
@@ -2154,7 +2167,10 @@ public final class AppRepository {
                              OR CONCAT('PT-', pm.id) = UPPER(?))
                 %2$s
                 ORDER BY pm.paid_at DESC, pm.id DESC
-                """.formatted(householdSnapshot(apartmentId), day == null ? "" : "AND pm.paid_at >= ? AND pm.paid_at < ?");
+                """.formatted(householdSnapshot(apartmentId), day == null ? "" : """
+                AND pm.paid_at >= ? AND pm.paid_at < ?
+                AND NOT EXISTS (SELECT 1 FROM payment_corrections pc WHERE pc.payment_id = pm.id AND pc.kind = 'VOID')
+                """);
         List<PaymentRecord> payments = new ArrayList<>();
         String term = search == null ? "" : search.trim();
         String pattern = "%" + term + "%";

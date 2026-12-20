@@ -250,7 +250,8 @@ final class RecordPages {
     private String householdDetails(WebApp.View v, Apartment a, String pageUrl) throws SQLException {
         var members = residents.list(v.user(), a.id());
         String head = members.stream().filter(r -> r.relationship() == HouseholdRelationship.HEAD)
-                .map(Resident::fullName).findFirst().orElse("Chưa đăng ký chủ hộ");
+                .map(Resident::fullName).findFirst().orElse(v.user().role() == RESIDENT
+                        ? "Thông tin cư dân" : "Chưa đăng ký chủ hộ");
         var periods = billing.list(v.user());
         String debt = "Chưa có kỳ thu";
         if (!periods.isEmpty()) {
@@ -358,9 +359,7 @@ final class RecordPages {
                         + select("type", "Loại phương tiện", VehicleType.MOTORCYCLE, VEHICLE_TYPES, true)
                         + input("plate", "Biển số", "text", "", true)
                         + input("registeredFrom", "Ngày bắt đầu", "date", LocalDate.now(VIETNAM), true)));
-        String term = v.get("q");
-        var rows = vehicles.list(v.user()).stream()
-                .filter(vehicle -> matches(term, vehicle.licensePlate(), vehicle.apartmentCode(), vehicle.householdName()))
+        var rows = vehicles.list(v.user(), v.get("q")).stream()
                 .map(vehicle -> {
                     var cells = row(vehicle.apartmentCode(), vehicle.householdName(), VEHICLE_TYPES.get(vehicle.type()),
                             vehicle.licensePlate(), WebHtml.DAY.format(vehicle.registeredFrom()),
@@ -424,6 +423,7 @@ final class RecordPages {
             apartment = select("apartmentId", "Căn hộ", null, options, true);
         } else {
             apartment = hidden("id", current.id()) + hidden("apartmentId", current.apartmentId())
+                    + hidden("revision", current.revision())
                     + facts("Căn hộ", current.apartmentCode(), "Tài khoản tạo", current.createdByUsername());
         }
         String form = v.form(REQUESTS + "/save", resident ? title : "Lưu yêu cầu", apartment
@@ -442,7 +442,8 @@ final class RecordPages {
         Long id = v.optionalId("id");
         requests.save(v.user(), new ResidentRequestInput(id, v.id("apartmentId"), v.get("reporterName"),
                 choice(v, "category", RequestCategory.class), v.get("subject"), v.get("description"),
-                id == null ? RequestStatus.RECEIVED : choice(v, "status", RequestStatus.class), v.get("handlingNote")));
+                id == null ? RequestStatus.RECEIVED : choice(v, "status", RequestStatus.class), v.get("handlingNote"),
+                id == null || v.user().role() == RESIDENT ? 0 : v.id("revision")));
     }
 
     private static Map<?, String> activeApartments(List<Apartment> entries) {

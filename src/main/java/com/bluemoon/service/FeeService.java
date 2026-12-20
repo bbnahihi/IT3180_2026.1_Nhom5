@@ -6,6 +6,7 @@ import com.bluemoon.model.Domain.CalculationBasis;
 import com.bluemoon.model.Domain.ContributionFund;
 import com.bluemoon.model.Domain.FeeType;
 import com.bluemoon.model.Domain.Role;
+import com.bluemoon.model.Domain.UtilityType;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
@@ -47,7 +48,7 @@ public final class FeeService {
         } else if (basis != CalculationBasis.VOLUNTARY) {
             throw new IllegalArgumentException("Khoản đóng góp tự nguyện không áp dụng đơn giá cố định.");
         }
-        repository.createFeeType(code.trim().toUpperCase(java.util.Locale.ROOT), name.trim(), required,
+        repository.createFeeType(customCode(code), name.trim(), required,
                 basis, price, effectiveFrom, user.id());
     }
 
@@ -71,8 +72,17 @@ public final class FeeService {
         if (endDate.isBefore(startDate)) {
             throw new IllegalArgumentException("Ngày kết thúc không được trước ngày bắt đầu.");
         }
-        repository.createContributionCampaign(code.trim().toUpperCase(java.util.Locale.ROOT),
-                name.trim(), startDate, endDate, user.id());
+        repository.createContributionCampaign(customCode(code), name.trim(), startDate, endDate, user.id());
+    }
+
+    private static String customCode(String code) {
+        String normalized = code.trim().toUpperCase(java.util.Locale.ROOT);
+        for (UtilityType type : UtilityType.values()) {
+            if (normalized.equals("UTILITY_" + type.name())) {
+                throw new IllegalArgumentException("Mã " + normalized + " dành riêng cho hóa đơn tiện ích.");
+            }
+        }
+        return normalized;
     }
 
     public void setCampaignActive(AppUser user, long feeId, boolean active) throws SQLException {

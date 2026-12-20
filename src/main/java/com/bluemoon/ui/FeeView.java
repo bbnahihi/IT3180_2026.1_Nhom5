@@ -70,7 +70,7 @@ final class FeeView extends VBox {
                 ? "Chưa có đơn giá" : Ui.money(fee.unitPrice()));
         rate.getStyleClass().add("money");
         table.getColumns().add(rate);
-        table.getColumns().add(Ui.textColumn("Hiệu lực từ", 100, 110, fee -> Ui.date(fee.effectiveFrom())));
+        table.getColumns().add(Ui.dateColumn("Hiệu lực từ", 100, 110, fee -> fee.effectiveFrom()));
         table.getColumns().add(Ui.textColumn("Trạng thái", 115, 128, fee -> fee.active() ? "Đang áp dụng" : "Ngừng áp dụng"));
         var actions = Ui.<FeeType>actionColumn("Thao tác", fee -> {
             var addRate = new MenuItem("Cập nhật đơn giá");

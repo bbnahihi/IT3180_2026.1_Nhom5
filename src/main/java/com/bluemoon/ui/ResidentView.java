@@ -424,15 +424,16 @@ final class ResidentView extends VBox {
         members.getColumns().add(Ui.textColumn("Họ tên", 128, 168, Resident::fullName));
         members.getColumns().add(Ui.textColumn("Giới tính", 72, 84,
                 resident -> resident.gender() == Gender.MALE ? "Nam" : "Nữ"));
-        members.getColumns().add(Ui.textColumn("Ngày sinh", 88, 100, resident -> Ui.date(resident.dateOfBirth())));
+        members.getColumns().add(Ui.dateColumn("Ngày sinh", 88, 100, resident -> resident.dateOfBirth()));
         members.getColumns().add(Ui.textColumn("Quan hệ", 72, 84,
                 resident -> relationshipName(resident.relationship())));
         members.getColumns().add(Ui.textColumn("CCCD / CMND", 104, 116,
                 resident -> resident.nationalId() == null ? "" : resident.nationalId()));
-        members.getColumns().add(Ui.textColumn("Chuyển đến", 88, 100, resident -> Ui.date(resident.moveInDate())));
+        members.getColumns().add(Ui.dateColumn("Chuyển đến", 88, 100, resident -> resident.moveInDate()));
         members.getItems().setAll(residents);
         String headName = residents.stream().filter(resident -> resident.relationship() == HouseholdRelationship.HEAD)
-                .map(Resident::fullName).findFirst().orElse("Chưa đăng ký chủ hộ");
+                .map(Resident::fullName).findFirst().orElse(user.role() == Role.RESIDENT
+                        ? "Thông tin cư dân" : "Chưa đăng ký chủ hộ");
         Label title = Ui.label(apartment.code() + " · " + headName, "section-title");
         Label summary = Ui.label("Mã hộ " + apartment.householdCode() + " · Tầng " + floorName(apartment)
                 + " · " + apartment.areaM2().stripTrailingZeros().toPlainString() + " m² · "

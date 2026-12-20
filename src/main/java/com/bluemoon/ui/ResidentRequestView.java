@@ -88,7 +88,7 @@ final class ResidentRequestView extends VBox {
     private void configureTable() {
         table.setPlaceholder(Ui.empty(tableStatus));
         table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
-        table.getColumns().add(Ui.textColumn("Tiếp nhận", 168, 168, request -> dateTime(request.createdAt())));
+        table.getColumns().add(Ui.formattedColumn("Tiếp nhận", 168, 168, ResidentRequest::createdAt, ResidentRequestView::dateTime));
         table.getColumns().add(Ui.textColumn("Căn hộ", 64, 76, ResidentRequest::apartmentCode));
         table.getColumns().add(Ui.textColumn("Tiêu đề", 200, 216, ResidentRequest::subject));
         table.getColumns().add(Ui.textColumn("Trạng thái", 136, 144, request -> statusName(request.status())));
@@ -111,7 +111,7 @@ final class ResidentRequestView extends VBox {
             table.getColumns().add(Ui.textColumn("Tài khoản tạo", 130, 160, ResidentRequest::createdByUsername));
         }
         table.getColumns().add(Ui.textColumn("Nhóm", 88, 100, request -> categoryName(request.category())));
-        table.getColumns().add(Ui.textColumn("Cập nhật", 168, 168, request -> dateTime(request.updatedAt())));
+        table.getColumns().add(Ui.formattedColumn("Cập nhật", 168, 168, ResidentRequest::updatedAt, ResidentRequestView::dateTime));
         table.setSelectionModel(null);
     }
 
@@ -295,7 +295,8 @@ final class ResidentRequestView extends VBox {
             Apartment selectedApartment = apartment.getValue();
             var input = new ResidentRequestInput(current == null ? null : current.id(),
                     selectedApartment == null ? 0 : selectedApartment.id(), reporter.getText(), category.getValue(),
-                    subject.getText(), description.getText(), status.getValue(), handlingNote.getText());
+                    subject.getText(), description.getText(), status.getValue(), handlingNote.getText(),
+                    current == null ? 0 : current.revision());
             error.setText("");
             Ui.submitInBackground(dialog, save, "Đang lưu yêu cầu…", () -> {
                 services.residentRequests().save(user, input);

@@ -115,11 +115,12 @@ public final class Domain {
     public record ResidentRequest(long id, long apartmentId, String apartmentCode, String reporterName,
                                   RequestCategory category, String subject, String description,
                                   RequestStatus status, String handlingNote,
-                                  LocalDateTime createdAt, LocalDateTime updatedAt, String createdByUsername) {}
+                                  LocalDateTime createdAt, LocalDateTime updatedAt, String createdByUsername,
+                                  long revision) {}
 
     public record ResidentRequestInput(Long id, long apartmentId, String reporterName,
                                       RequestCategory category, String subject, String description,
-                                      RequestStatus status, String handlingNote) {}
+                                      RequestStatus status, String handlingNote, long revision) {}
 
     public record FeeType(long id, String code, String name, boolean required,
                           CalculationBasis basis, BigDecimal unitPrice,

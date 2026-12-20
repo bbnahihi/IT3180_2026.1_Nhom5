@@ -77,8 +77,7 @@ final class AccountPages {
         app.page("/dashboard", "Tổng quan", this::dashboard, Role.values());
         app.page("/dashboard/today", null, this::todayCsv, Role.ACCOUNTANT);
         app.page("/notices/pending", null, v -> {
-            var pending = v.checked("paymentsOnly") ? notices.pendingPayment(v.user()) : notices.nextPopup(v.user());
-            String alert = switch (pending) {
+            String alert = switch (notices.nextPopup(v.user())) {
                 case ResidentNotice.Emergency e -> e.id() + "\n" + e.sender() + "\n" + e.message();
                 case ResidentNotice.PaymentAlert p -> "PT-" + p.paymentId() + "\n" + p.message();
                 case null -> "";

@@ -29,6 +29,9 @@ public final class DatabaseBootstrap {
                 statement.executeUpdate("ALTER TABLE vehicles ADD COLUMN registered_from DATE NULL, "
                         + "ADD COLUMN stopped_on DATE NULL, ADD KEY ix_vehicle_history (license_plate, stopped_on)");
             }
+            if (!hasColumn(connection, "resident_requests", "revision")) {
+                statement.executeUpdate("ALTER TABLE resident_requests ADD COLUMN revision BIGINT NOT NULL DEFAULT 1");
+            }
             if (!hasColumn(connection, "billing_periods", "closed")) {
                 statement.executeUpdate("ALTER TABLE billing_periods ADD COLUMN closed BOOLEAN NOT NULL DEFAULT FALSE");
             }

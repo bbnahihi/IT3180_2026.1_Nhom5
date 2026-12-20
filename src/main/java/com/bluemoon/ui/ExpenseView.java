@@ -68,7 +68,7 @@ final class ExpenseView extends VBox {
 
     private void configureTable() {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_NEXT_COLUMN);
-        table.getColumns().add(Ui.textColumn("Ngày chi", 100, 112, row -> Ui.date(row.date())));
+        table.getColumns().add(Ui.dateColumn("Ngày chi", 100, 112, row -> row.date()));
         table.getColumns().add(Ui.textColumn("Loại", 105, 140, Expense::category));
         table.getColumns().add(Ui.textColumn("Nội dung", 200, 300, Expense::description));
         var amount = Ui.<Expense>moneyColumn("Số tiền", Expense::amount);

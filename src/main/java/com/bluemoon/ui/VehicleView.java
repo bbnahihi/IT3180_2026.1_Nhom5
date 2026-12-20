@@ -21,9 +21,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
-import java.util.List;
-import java.util.Locale;
 import java.time.LocalDate;
+import java.util.List;
 
 import static com.bluemoon.model.Domain.VIETNAM;
 
@@ -64,7 +63,7 @@ final class VehicleView extends VBox {
         table.getColumns().add(Ui.textColumn("Loại xe", 84, 96, vehicle -> typeName(vehicle.type())));
         table.getColumns().add(Ui.textColumn("Căn hộ", 64, 76, Vehicle::apartmentCode));
         table.getColumns().add(Ui.textColumn("Người liên hệ", 105, 155, Vehicle::householdName));
-        table.getColumns().add(Ui.textColumn("Ngày bắt đầu", 105, 110, v -> Ui.date(v.registeredFrom())));
+        table.getColumns().add(Ui.dateColumn("Ngày bắt đầu", 105, 110, Vehicle::registeredFrom));
         table.getColumns().add(Ui.textColumn("Trạng thái", 125, 165,
                 v -> v.active() ? "Đang đăng ký" : v.stoppedOn() == null ? "Đã ngừng, thiếu ngày" : "Ngừng từ " + Ui.date(v.stoppedOn())));
         table.getColumns().add(Ui.actionColumn("Thao tác", vehicle -> {
@@ -79,15 +78,11 @@ final class VehicleView extends VBox {
 
     private void load() {
         if (busy.get()) return;
-        String term = search.getText() == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
+        String term = search.getText() == null ? "" : search.getText().trim();
         busy.set(true);
         table.getItems().clear();
         tableStatus.setText("Đang tải danh sách phương tiện…");
-        Ui.runInBackground(() -> services.vehicles().list(user).stream()
-                .filter(vehicle -> term.isEmpty() || vehicle.licensePlate().toLowerCase(Locale.ROOT).contains(term)
-                        || vehicle.apartmentCode().toLowerCase(Locale.ROOT).contains(term)
-                        || vehicle.householdName().toLowerCase(Locale.ROOT).contains(term))
-                .toList(), vehicles -> {
+        Ui.runInBackground(() -> services.vehicles().list(user, term), vehicles -> {
             tableStatus.setText(term.isEmpty() ? "Chưa có phương tiện đăng ký." : "Không tìm thấy phương tiện phù hợp.");
             table.getItems().setAll(vehicles);
             busy.set(false);

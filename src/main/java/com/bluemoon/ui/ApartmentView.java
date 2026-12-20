@@ -93,12 +93,12 @@ final class ApartmentView extends VBox {
         table.setAccessibleText("Danh sách căn hộ");
         Ui.fitTableColumns(table);
         table.getColumns().add(Ui.textColumn("Mã căn", 80, 84, Apartment::code));
-        table.getColumns().add(Ui.textColumn("Tầng", 60, 64,
-                apartment -> apartment.floor() == 0 ? "Chưa xác định" : Integer.toString(apartment.floor())));
+        table.getColumns().add(Ui.formattedColumn("Tầng", 60, 64,
+                Apartment::floor, floor -> floor == 0 ? "Chưa xác định" : floor.toString()));
         table.getColumns().add(Ui.textColumn("Vị trí", 84, 108, Apartment::location));
         table.getColumns().add(Ui.textColumn("Mã hộ khẩu", 104, 104, Apartment::householdCode));
-        table.getColumns().add(Ui.textColumn("Diện tích", 104, 106,
-                apartment -> apartment.areaM2().stripTrailingZeros().toPlainString() + " m²"));
+        table.getColumns().add(Ui.formattedColumn("Diện tích", 104, 106,
+                Apartment::areaM2, area -> area.stripTrailingZeros().toPlainString() + " m²"));
         table.getColumns().add(Ui.textColumn("Người liên hệ", 176, 188, Apartment::householdName));
         if (user.role() == Role.ADMIN) {
             var actions = Ui.<Apartment>actionColumn("Thao tác", apartment -> {

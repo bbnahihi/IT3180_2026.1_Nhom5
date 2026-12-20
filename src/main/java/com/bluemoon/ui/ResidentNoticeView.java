@@ -107,7 +107,7 @@ final class ResidentNoticeView extends VBox {
         refresh.setOnAction(event -> loadEmergencies(""));
         var toolbar = Ui.toolbar(refresh, details(emergencies, Emergency::message));
         emergencies.setPlaceholder(Ui.empty("Chưa có cảnh báo khẩn cấp."));
-        emergencies.getColumns().add(Ui.textColumn("Thời điểm gửi", 140, 165, e -> SENT_AT.format(e.sentAt())));
+        emergencies.getColumns().add(Ui.formattedColumn("Thời điểm gửi", 140, 165, e -> e.sentAt(), SENT_AT::format));
         emergencies.getColumns().add(Ui.textColumn("Người gửi", 140, 180, Emergency::sender));
         emergencies.getColumns().add(Ui.textColumn("Nội dung", 240, 520, Emergency::message));
         if (user.role() == Role.RESIDENT) return Ui.tableCard(emergencies, toolbar);
@@ -280,12 +280,12 @@ final class ResidentNoticeView extends VBox {
             case DEBT_REMINDER -> "Nhắc nợ quá hạn";
             case PAYMENT_RECEIVED -> "Đã nhận tiền · PT-" + notice.paymentId();
         }));
-        history.getColumns().add(Ui.textColumn("Kỳ thu", 80, 95, ResidentNotice::period));
+        history.getColumns().add(Ui.periodColumn("Kỳ thu", 80, 95, ResidentNotice::period));
         var amount = Ui.<ResidentNotice>moneyColumn("Số tiền lúc gửi", ResidentNotice::amount);
         amount.setPrefWidth(140);
         history.getColumns().add(amount);
-        history.getColumns().add(Ui.textColumn("Hạn nộp", 98, 112, notice -> notice.paymentId() == null ? Ui.date(notice.dueOn()) : "—"));
-        history.getColumns().add(Ui.textColumn("Thời điểm gửi", 130, 145, notice -> SENT_AT.format(notice.sentAt())));
+        history.getColumns().add(Ui.dateColumn("Hạn nộp", 98, 112, notice -> notice.paymentId() == null ? notice.dueOn() : null));
+        history.getColumns().add(Ui.formattedColumn("Thời điểm gửi", 130, 145, notice -> notice.sentAt(), SENT_AT::format));
         if (staff) history.getColumns().add(Ui.textColumn("Người gửi", 135, 170,
                 notice -> notice.sender() == null ? "Lịch nhắc tự động" : notice.sender()));
         return Ui.tableCard(history, Ui.toolbar(refresh, details(history, ResidentNotice::body)));
@@ -304,12 +304,12 @@ final class ResidentNoticeView extends VBox {
         emailHistory.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
         emailHistory.setPlaceholder(Ui.empty("Chưa có lịch sử email."));
         emailHistory.getColumns().add(Ui.textColumn("Căn hộ", 78, 82, EmailAttempt::apartmentCode));
-        emailHistory.getColumns().add(Ui.textColumn("Kỳ thu", 75, 80, EmailAttempt::period));
+        emailHistory.getColumns().add(Ui.periodColumn("Kỳ thu", 75, 80, EmailAttempt::period));
         emailHistory.getColumns().add(Ui.textColumn("Email nhận", 150, 182, EmailAttempt::address));
         emailHistory.getColumns().add(Ui.textColumn("Trạng thái", 195, 205, row -> emailStatus(row.status())));
-        emailHistory.getColumns().add(Ui.textColumn("Tạo lúc", 120, 128, row -> SENT_AT.format(row.queuedAt())));
-        emailHistory.getColumns().add(Ui.textColumn("Kết quả lúc", 120, 128,
-                row -> row.finishedAt() == null ? "—" : SENT_AT.format(row.finishedAt())));
+        emailHistory.getColumns().add(Ui.formattedColumn("Tạo lúc", 120, 128, row -> row.queuedAt(), SENT_AT::format));
+        emailHistory.getColumns().add(Ui.formattedColumn("Kết quả lúc", 120, 128,
+                EmailAttempt::finishedAt, time -> time == null ? "—" : SENT_AT.format(time)));
         emailHistory.getColumns().add(Ui.textColumn("Người yêu cầu", 118, 125,
                 row -> row.sender() == null ? "—" : row.sender()));
         return Ui.tableCard(emailHistory, Ui.toolbar(refresh, details(emailHistory, EmailAttempt::body)));

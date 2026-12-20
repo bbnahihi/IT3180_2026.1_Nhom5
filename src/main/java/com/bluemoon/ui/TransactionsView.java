@@ -127,10 +127,10 @@ final class TransactionsView extends VBox {
 
     private void configureTable() {
         table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
-        table.getColumns().add(Ui.textColumn("Ngày thu", 100, 112, payment -> payment.paidAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
+        table.getColumns().add(Ui.dateColumn("Ngày thu", 100, 112, payment -> payment.paidAt().toLocalDate()));
         table.getColumns().add(Ui.textColumn("Căn hộ", 78, 90, PaymentRecord::apartmentCode));
         table.getColumns().add(Ui.textColumn("Khoản thu", 140, 170, PaymentRecord::feeName));
-        table.getColumns().add(Ui.textColumn("Kỳ", 80, 95, PaymentRecord::period));
+        table.getColumns().add(Ui.periodColumn("Kỳ", 80, 95, PaymentRecord::period));
         var received = Ui.<PaymentRecord>moneyColumn("Số tiền nhận", PaymentRecord::amount);
         received.setPrefWidth(138);
         table.getColumns().add(received);

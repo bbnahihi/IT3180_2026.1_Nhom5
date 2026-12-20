@@ -57,10 +57,10 @@ final class BillingView extends VBox {
     private void configureTable() {
         table.setPlaceholder(Ui.empty(status));
         Ui.fitTableColumns(table);
-        table.getColumns().add(Ui.textColumn("Kỳ thu", 80, 125, BillingPeriod::label));
-        table.getColumns().add(Ui.textColumn("Phát hành", 112, 155, period -> Ui.date(period.issueDate())));
-        table.getColumns().add(Ui.textColumn("Hạn nộp", 112, 130, period -> Ui.date(period.dueDate())));
-        table.getColumns().add(Ui.textColumn("Số mục", 76, 105, period -> Integer.toString(period.chargeCount())));
+        table.getColumns().add(Ui.periodColumn("Kỳ thu", 80, 125, BillingPeriod::label));
+        table.getColumns().add(Ui.dateColumn("Phát hành", 112, 155, BillingPeriod::issueDate));
+        table.getColumns().add(Ui.dateColumn("Hạn nộp", 112, 130, BillingPeriod::dueDate));
+        table.getColumns().add(Ui.formattedColumn("Số mục", 76, 105, BillingPeriod::chargeCount, Object::toString));
         var due = Ui.<BillingPeriod>moneyColumn("Tổng phải thu", BillingPeriod::totalAmount);
         due.setMinWidth(132);
         due.setPrefWidth(150);

@@ -130,7 +130,7 @@ final class BankReconciliationView extends VBox {
         }));
         exceptions.getColumns().add(Ui.textColumn("Mã tham chiếu", 115, 135, item -> item.reference() == null || item.reference().isBlank()
                 ? "—" : item.reference()));
-        exceptions.getColumns().add(Ui.textColumn("Ngày", 92, 105, item -> Ui.date(item.date())));
+        exceptions.getColumns().add(Ui.dateColumn("Ngày", 92, 105, item -> item.date()));
         var amount = Ui.<BankVariance.Item>moneyColumn("Số tiền", BankVariance.Item::amount);
         amount.setPrefWidth(135);
         exceptions.getColumns().add(amount);

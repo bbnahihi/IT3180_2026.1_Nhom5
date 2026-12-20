@@ -68,9 +68,9 @@ final class LateFeeView extends VBox {
     private void columns() {
         previews.getColumns().add(Ui.textColumn("Căn hộ · Gốc", 115, 150, p -> p.apartment() + " · BM" + p.source()));
         previews.getColumns().add(Ui.textColumn("Kỳ gốc", 85, 95, p -> p.month().toString()));
-        previews.getColumns().add(Ui.textColumn("Hạn nộp", 105, 112, p -> Ui.date(p.due())));
+        previews.getColumns().add(Ui.dateColumn("Hạn nộp", 105, 112, p -> p.due()));
         previews.getColumns().add(Ui.moneyColumn("Dư gốc", Preview::principal));
-        previews.getColumns().add(Ui.textColumn("Ngày tính lãi", 105, 115, p -> String.valueOf(p.days())));
+        previews.getColumns().add(Ui.formattedColumn("Ngày tính lãi", 105, 115, p -> p.days(), Object::toString));
         previews.getColumns().add(Ui.moneyColumn("Tiền lãi", Preview::amount));
         previews.getColumns().add(Ui.textColumn("Kỳ ghi lãi", 120, 180, p -> p.canPost() ? YearMonth.from(p.today()).toString()
                 : "Cần kỳ hiện tại mở, còn hạn, cùng hộ và số tiền hợp lệ."));
@@ -78,7 +78,7 @@ final class LateFeeView extends VBox {
         history.getColumns().add(Ui.textColumn("Kế toán", 90, 120, Decision::actor));
         history.getColumns().add(Ui.textColumn("Căn hộ · Gốc", 115, 150, d -> d.apartment() + " · BM" + d.source()));
         history.getColumns().add(Ui.moneyColumn("Dư gốc", Decision::principal));
-        history.getColumns().add(Ui.textColumn("Số ngày", 78, 90, d -> String.valueOf(d.days())));
+        history.getColumns().add(Ui.formattedColumn("Số ngày", 78, 90, d -> d.days(), Object::toString));
         history.getColumns().add(Ui.moneyColumn("Tiền lãi", Decision::amount));
         history.getColumns().add(Ui.textColumn("Văn bản", 100, 140, Decision::reference));
         history.getColumns().add(Ui.textColumn("Kết quả", 140, 215, Decision::outcome));

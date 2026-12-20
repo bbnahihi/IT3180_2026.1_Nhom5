@@ -104,7 +104,7 @@ final class ContributionView extends VBox {
 
     private void configureTable() {
         table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
-        table.getColumns().add(Ui.textColumn("Ngày nhận", 132, 132, row -> row.receivedOn().format(DAY)));
+        table.getColumns().add(Ui.dateColumn("Ngày nhận", 132, 132, row -> row.receivedOn()));
         table.getColumns().add(Ui.textColumn("Căn hộ", 78, 90, ContributionRecord::apartmentCode));
         table.getColumns().add(Ui.textColumn("Người liên hệ", 140, 180, ContributionRecord::householdName));
         table.getColumns().add(Ui.textColumn("Quỹ đóng góp", 160, 220, ContributionRecord::feeName));

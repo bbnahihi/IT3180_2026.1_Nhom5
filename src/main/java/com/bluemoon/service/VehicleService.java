@@ -39,6 +39,20 @@ public final class VehicleService {
         return repository.listVehicles();
     }
 
+    public List<Vehicle> list(AppUser user, String search) throws SQLException {
+        var vehicles = list(user);
+        if (search == null || search.isBlank()) return vehicles;
+        String term = search.trim().toUpperCase(Locale.ROOT);
+        String plate = compactPlate(term);
+        return vehicles.stream().filter(v -> (!plate.isEmpty() && compactPlate(v.licensePlate()).contains(plate))
+                || v.apartmentCode().toUpperCase(Locale.ROOT).contains(term)
+                || v.householdName().toUpperCase(Locale.ROOT).contains(term)).toList();
+    }
+
+    private static String compactPlate(String plate) {
+        return plate.replace(" ", "").replace(".", "").replace("-", "");
+    }
+
     public void register(AppUser user, long apartmentId, VehicleType type, String plate) throws SQLException {
         register(user, apartmentId, type, plate, LocalDate.now(clock));
     }
@@ -47,12 +61,13 @@ public final class VehicleService {
         AccessRules.requireRole(user, Role.ADMIN);
         validateDate(start);
         if (apartmentId <= 0 || type == null) throw new IllegalArgumentException("Chọn căn hộ và loại phương tiện.");
-        String compactPlate = plate == null ? "" : plate.trim().toUpperCase(Locale.ROOT).replaceAll("[ .-]", "");
-        if (!compactPlate.matches("[0-9]{2}[A-Z]{1,2}[0-9]{4,5}")) {
-            throw new IllegalArgumentException("Biển số cần có dạng 30A-12345 hoặc 30AB-12345.");
+        String compact = plate == null ? "" : compactPlate(plate.trim().toUpperCase(Locale.ROOT));
+        boolean motorcycleSeries = type == VehicleType.MOTORCYCLE && compact.matches("[0-9]{2}[A-Z][0-9]{6}");
+        if (!motorcycleSeries && !compact.matches("[0-9]{2}[A-Z]{1,2}[0-9]{4,5}")) {
+            throw new IllegalArgumentException("Biển số cần có dạng 30A-12345, 30AB-12345 hoặc 29B1-12345 với xe máy.");
         }
-        int prefixLength = compactPlate.charAt(3) >= 'A' && compactPlate.charAt(3) <= 'Z' ? 4 : 3;
-        String normalizedPlate = compactPlate.substring(0, prefixLength) + "-" + compactPlate.substring(prefixLength);
+        int prefixLength = motorcycleSeries || Character.isLetter(compact.charAt(3)) ? 4 : 3;
+        String normalizedPlate = compact.substring(0, prefixLength) + "-" + compact.substring(prefixLength);
         try {
             repository.registerVehicle(apartmentId, type, normalizedPlate, user.id(), start);
         } catch (SQLException exception) {

@@ -65,9 +65,9 @@ final class ResidenceChangeView extends VBox {
         table.getColumns().add(Ui.textColumn("Nhân khẩu", 132, 168, ResidenceChange::residentName));
         table.getColumns().add(Ui.textColumn("Căn hộ", 64, 76, ResidenceChange::apartmentCode));
         table.getColumns().add(Ui.textColumn("Trạng thái", 92, 104, change -> statusName(change.status())));
-        table.getColumns().add(Ui.textColumn("Từ ngày", 88, 100, change -> DATE.format(change.startDate())));
-        table.getColumns().add(Ui.textColumn("Đến ngày", 96, 116,
-                change -> change.endDate() == null ? "Không xác định" : DATE.format(change.endDate())));
+        table.getColumns().add(Ui.dateColumn("Từ ngày", 88, 100, change -> change.startDate()));
+        table.getColumns().add(Ui.formattedColumn("Đến ngày", 96, 116,
+                change -> change.endDate(), end -> end == null ? "Không xác định" : DATE.format(end)));
         table.getColumns().add(Ui.textColumn("Lý do", 180, 280, ResidenceChange::reason));
         table.getColumns().add(Ui.textColumn("Người ghi nhận", 128, 160, ResidenceChange::recordedBy));
     }
