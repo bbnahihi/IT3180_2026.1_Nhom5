@@ -269,20 +269,20 @@ WHERE f.code = 'COMMUNITY_FUND'
   AND NOT EXISTS (SELECT 1 FROM contributions c WHERE c.reference = 'BM-SEED-FUND-B703');
 
 -- Vehicles are stored in the same normalized plate form that VehicleService accepts and compares.
-INSERT INTO vehicles (apartment_id, vehicle_type, license_plate, active, registered_by)
-SELECT a.id, 'MOTORCYCLE', '29A-12345', TRUE, u.id FROM apartments a JOIN app_users u ON u.username = 'admin'
+INSERT INTO vehicles (apartment_id, vehicle_type, license_plate, active, registered_by, registered_from, stopped_on)
+SELECT a.id, 'MOTORCYCLE', '29A-12345', TRUE, u.id, '2026-12-01', NULL FROM apartments a JOIN app_users u ON u.username = 'admin'
 WHERE a.code = 'A101' AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.license_plate = '29A-12345');
-INSERT INTO vehicles (apartment_id, vehicle_type, license_plate, active, registered_by)
-SELECT a.id, 'CAR', '30K-45678', TRUE, u.id FROM apartments a JOIN app_users u ON u.username = 'admin'
+INSERT INTO vehicles (apartment_id, vehicle_type, license_plate, active, registered_by, registered_from, stopped_on)
+SELECT a.id, 'CAR', '30K-45678', TRUE, u.id, '2026-12-01', NULL FROM apartments a JOIN app_users u ON u.username = 'admin'
 WHERE a.code = 'A305' AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.license_plate = '30K-45678');
-INSERT INTO vehicles (apartment_id, vehicle_type, license_plate, active, registered_by)
-SELECT a.id, 'MOTORCYCLE', '36B-78901', TRUE, u.id FROM apartments a JOIN app_users u ON u.username = 'admin'
+INSERT INTO vehicles (apartment_id, vehicle_type, license_plate, active, registered_by, registered_from, stopped_on)
+SELECT a.id, 'MOTORCYCLE', '36B-78901', TRUE, u.id, '2026-12-01', NULL FROM apartments a JOIN app_users u ON u.username = 'admin'
 WHERE a.code = 'A407' AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.license_plate = '36B-78901');
-INSERT INTO vehicles (apartment_id, vehicle_type, license_plate, active, registered_by)
-SELECT a.id, 'CAR', '51H-22233', TRUE, u.id FROM apartments a JOIN app_users u ON u.username = 'admin'
+INSERT INTO vehicles (apartment_id, vehicle_type, license_plate, active, registered_by, registered_from, stopped_on)
+SELECT a.id, 'CAR', '51H-22233', TRUE, u.id, '2026-12-01', NULL FROM apartments a JOIN app_users u ON u.username = 'admin'
 WHERE a.code = 'B809' AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.license_plate = '51H-22233');
-INSERT INTO vehicles (apartment_id, vehicle_type, license_plate, active, registered_by)
-SELECT a.id, 'MOTORCYCLE', '29C-99988', FALSE, u.id FROM apartments a JOIN app_users u ON u.username = 'admin'
+INSERT INTO vehicles (apartment_id, vehicle_type, license_plate, active, registered_by, registered_from, stopped_on)
+SELECT a.id, 'MOTORCYCLE', '29C-99988', FALSE, u.id, '2026-10-01', '2026-11-01' FROM apartments a JOIN app_users u ON u.username = 'admin'
 WHERE a.code = 'C1002' AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.license_plate = '29C-99988');
 
 -- Utility bills for 12/2026 become EXTERNAL_BILL charges only when that period is issued.

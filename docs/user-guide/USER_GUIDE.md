@@ -15,7 +15,7 @@ Chọn phần hướng dẫn dành cho [Ban quản trị](#ban-quản-trị), [K
 
 1. Mở **Căn hộ**, thêm căn hộ và thông tin liên hệ.
 2. Mở **Nhân khẩu**, thêm cư dân vào đúng căn hộ rồi chọn chủ hộ.
-3. Mở **Phương tiện** để đăng ký xe. Xe không còn thuộc căn hộ thì ngừng đăng ký.
+3. Mở **Phương tiện**, chọn căn hộ, loại xe và **Ngày bắt đầu**. Khi xe ngừng gửi, chọn **Ngừng đăng ký** và nhập ngày đầu tiên xe không còn gửi. Cả hai ngày đều tính theo giờ Việt Nam và không được sau hôm nay. Xe gửi ít nhất một ngày trong tháng được tính một lần phí tháng cho mỗi căn hộ và loại xe. Ví dụ, xe đăng ký ngày 31/01 và ngừng từ 01/02 chỉ tính phí tháng 1, kể cả khi kế toán phát hành kỳ tháng 1 muộn. Các kỳ đã phát hành giữ nguyên.
 
 Dữ liệu bị từ chối thì sửa theo nội dung báo lỗi rồi lưu lại.
 
@@ -141,7 +141,8 @@ Chỉ Ban quản trị có thể vào **Cảnh báo khẩn cấp** để gửi �
 - Trong **Phí & công nợ**, mở tab **Bảng kê phải thu** hoặc **Công nợ** để xem khoản cần nộp. Trong **Lịch sử nộp tiền**, chọn một phiếu để xem **Lịch sử xử lý**, xuất PDF hoặc in biên lai của căn mình.
 - Trong **Lịch sử nộp tiền → Sao kê phí cả năm**, chọn năm rồi bấm **Lưu PDF chưa ký** để lưu bản đối chiếu. Để tải bản ký số, bấm **Mở trang tải PDF ký số** hoặc mở địa chỉ HTTPS do Ban quản trị cung cấp. Đăng nhập bằng tài khoản cư dân, nhập **Năm sao kê** và bấm **Tải PDF ký số**. Sao kê cộng tiền theo ngày thực nhận, ghi riêng các khoản hoàn hoặc hủy theo ngày hiệu lực và in tổng thực thu. Mở tệp bằng trình đọc PDF để xem chữ ký và chứng thư của đơn vị.
 - Trên web BlueMoon, mở **Sao kê phí hằng năm**, nhập **Năm sao kê** và bấm **Xem sao kê**. Nếu có giao dịch, chọn **Tải sao kê PDF**. Máy chủ ký tệp khi đã cấu hình chứng thư. Nếu chưa có chứng thư, tên tệp có đuôi `-chua-ky.pdf`.
-- Bấm biểu tượng chuông để mở **Thông báo thu phí**, nơi hiển thị thông báo kỳ thu, nhắc nợ và xác nhận đã nhận tiền của căn hộ. Bấm **Làm mới** để cập nhật. Dùng mã `PT-…` trong xác nhận để tìm và xuất biên lai tại **Lịch sử nộp tiền**.
+- Sau khi hệ thống ghi nhận phiếu thu, hộp thoại **Đã nhận tiền** hiển thị số tiền, khoản thu, kỳ và mã phiếu. Chọn **Tải biên lai PDF** để lưu tệp hoặc **Đã xem** để đóng. Desktop và trang web đang hiển thị kiểm tra thông báo mỗi 5 giây. Khi mở lại ứng dụng, mỗi tài khoản nhận các thông báo còn chờ của mình.
+- Bấm biểu tượng chuông để mở **Thông báo thu phí** và xem lại thông báo kỳ thu, nhắc nợ và xác nhận thanh toán. Dùng mã `PT-…` để tìm và xuất lại biên lai trong **Lịch sử nộp tiền**.
 - Mở **Phí & công nợ → Thanh toán**. Ở dòng còn nợ, mở **Thao tác → Chuyển khoản**. Bấm **Xem mã QR demo** để xem số tiền và mã đối chiếu. Khi thấy **DEMO: Không chuyển tiền thật**, chỉ dùng dữ liệu giả để thử gửi đối chiếu. Với tài khoản nhận đã cấu hình, nút **Xem mã QR** mở mã của khoản đang xem. Kiểm tra người nhận, số tài khoản và số tiền trước khi chuyển.
 - Sau khi chuyển tiền, nhập tên người chuyển, ngày, số tiền và mã giao dịch do ngân hàng cấp rồi bấm **Gửi đối chiếu**. Mở **Phí & công nợ → Chuyển khoản** để theo dõi kết quả. Công nợ giảm sau khi kế toán xác nhận. Nếu giao dịch bị từ chối, xem lý do trước khi gửi lại.
 - Mở **Yêu cầu của tôi** để gửi nội dung cần hỗ trợ và theo dõi trạng thái. Từ **Tổng quan**, bấm **Gửi yêu cầu mới** để mở biểu mẫu ngay.

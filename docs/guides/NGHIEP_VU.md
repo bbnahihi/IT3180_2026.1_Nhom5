@@ -34,7 +34,7 @@ Tầng nghiệp vụ kiểm tra quyền và hiệu lực của phiên đăng nh�
 |---|---|
 | Căn hộ/hộ | Mã căn gồm một chữ cái và 3-4 chữ số, như A101 hoặc P1002; tầng lấy từ phần số trước hai chữ số cuối, trong khoảng 1-30. Mã căn và mã hộ khẩu duy nhất, mã hộ có dạng `HK-...`. Diện tích dương, tối đa hai chữ số thập phân; ngày nhận nhà không ở tương lai. Có tình trạng đang ở/trống/cho thuê và cờ tính phí cho các kỳ mới. |
 | Nhân khẩu | Họ tên 2-50 ký tự chữ và khoảng trắng; ngày sinh trước hôm nay; ngày chuyển đến không trước ngày sinh và không ở tương lai. Người từ 14 tuổi cần CCCD/CMND 9 hoặc 12 chữ số. Số giấy tờ duy nhất trong danh sách nhân khẩu hiện hành. Nhân khẩu đầu tiên là chủ hộ. Khi đổi chủ hộ cùng căn hộ, chủ hộ cũ chuyển sang quan hệ Khác sau khi xác nhận. Khi chủ hộ chuyển đi, chọn người thay nếu còn nhân khẩu. Ngày chuyển đi từ ngày chuyển đến đến hôm nay và hồ sơ cũ giữ nguyên quan hệ cùng lịch sử cư trú. |
-| Phương tiện | Căn hộ đang hoạt động, loại xe và biển số. Biển số được chuẩn hóa, không trùng biển số đang hoạt động. Xe đã ngừng đăng ký vẫn giữ trong dữ liệu nhưng không tính ở lần phát hành sau. |
+| Phương tiện | Lưu căn hộ, loại xe, biển số, ngày bắt đầu và ngày ngừng. Một biển số chỉ được đăng ký lại từ ngày ngừng của lần trước. Giữ lịch sử để phát hành đúng kỳ kể cả khi lập kỳ muộn. |
 | Hóa đơn tiện ích | Một hóa đơn cho mỗi căn/kỳ/loại điện, nước hoặc internet. Số tiền nguyên VND dương, tối đa 13 chữ số; có nhà cung cấp và mã đối chiếu tùy chọn. Trước khi phát hành thì sửa/xóa được; phát hành rồi thì bị chặn. |
 | Yêu cầu cư dân | Căn hộ, người báo, phân loại, tiêu đề, mô tả, trạng thái và ghi chú xử lý. Yêu cầu mới ở trạng thái Tiếp nhận; bản ghi lưu thời điểm tạo và lần cập nhật gần nhất. Chưa có bảng lưu riêng từng lần chuyển trạng thái. |
 | Khoản thu | Mã duy nhất, tên, bắt buộc/tự nguyện, cách tính và trạng thái áp dụng. Khoản bắt buộc có lịch sử đơn giá không âm kèm ngày hiệu lực, không trùng ngày bắt đầu trong cùng loại phí. Đơn giá 0 được phép và tạo khoản 0 đồng ở kỳ phát hành sau. Khoản tự nguyện không có đơn giá bắt buộc. |
@@ -56,7 +56,7 @@ Người liên hệ được quản lý trong hồ sơ căn hộ (`apartments.ho
 |---|---|
 | Theo diện tích (`PER_M2`) | Diện tích × đơn giá |
 | Theo nhân khẩu (`PER_RESIDENT`) | Số nhân khẩu chưa chuyển đi tại lần phát hành × đơn giá |
-| Theo xe máy/ô tô (`PER_MOTORCYCLE`, `PER_CAR`) | Số xe đúng loại đang hoạt động tại lần phát hành × đơn giá |
+| Theo xe máy/ô tô (`PER_MOTORCYCLE`, `PER_CAR`) | Số biển số khác nhau theo căn hộ và loại xe có ít nhất một ngày đăng ký trong tháng × đơn giá tháng. Tính ngày bắt đầu, loại trừ ngày ngừng. |
 | Theo căn (`FIXED`) | Đơn giá cố định |
 | Theo hóa đơn (`EXTERNAL_BILL`) | Số tiền nhập trên hóa đơn nhà cung cấp của căn/kỳ |
 | Tự nguyện (`VOLUNTARY`) | Ghi số thực nhận, không phát hành công nợ |
