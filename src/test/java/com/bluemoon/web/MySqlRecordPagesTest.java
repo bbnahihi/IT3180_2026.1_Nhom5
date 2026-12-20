@@ -155,6 +155,12 @@ class MySqlRecordPagesTest {
             assertFalse(resident.html("/apartments").contains("name=\"floor\""));
             assertTrue(admin.html("/residence").contains("value=\"TEMPORARY_RESIDENCE\" selected"));
             assertTrue(admin.html("/vehicles").contains("value=\"MOTORCYCLE\" selected"));
+            admin.post("/vehicles", "/vehicles/register", Map.of("type", "MOTORCYCLE", "plate", "98QA-77123",
+                    "apartmentId", home.id().toString(), "registeredFrom", "2020-01-31"));
+            var vehicle = repository.listVehicles().stream().filter(v -> v.licensePlate().equals("98QA-77123")).findFirst().orElseThrow();
+            assertTrue(admin.html("/vehicles").contains("31/01/2020"));
+            admin.post("/vehicles", "/vehicles/deactivate", Map.of("id", Long.toString(vehicle.id()), "stoppedOn", "2020-02-01"));
+            assertTrue(admin.html("/vehicles").contains("Ngừng từ 01/02/2020"));
             assertTrue(admin.html("/household").contains("Chưa có thành viên đủ điều kiện nhận bàn giao"));
             verifyPersonalRequest(repository, admin, resident, home.id());
             var staff = new Browser(port, "staff");

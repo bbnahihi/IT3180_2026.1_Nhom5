@@ -151,6 +151,8 @@ class MySqlResidentNoticeTest {
                 var method = com.bluemoon.model.Domain.PaymentMethod.CASH;
                 var amount = new BigDecimal("7000");
                 String reference = tag + "-CASH";
+                execute(connection, "UPDATE app_users SET active = TRUE WHERE username = ?", tag + "-off");
+                var coResident = app.findLoginCredential(tag + "-off").user();
                 collections.recordPayment(accountant, unpaidCharge, amount, "QA", paymentDate, method, reference, "");
                 assertThrows(IllegalArgumentException.class,
                         () -> collections.recordPayment(accountant, unpaidCharge, amount, "QA", paymentDate, method, reference, ""));
@@ -161,6 +163,20 @@ class MySqlResidentNoticeTest {
                 assertEquals(new BigDecimal("1397000"), afterDue.targets(accountant, periodId, Kind.FEE_NOTICE).getFirst().amount());
                 long paymentId = collections.payments(resident, reference).getFirst().id();
                 assertEquals(paymentId, payments.getFirst().paymentId());
+                var alert = afterDue.pendingPayment(resident);
+                assertEquals(paymentId, alert.paymentId());
+                assertEquals(amount, alert.amount());
+                assertThrows(SecurityException.class, () -> afterDue.pendingPayment(accountant));
+                afterDue.acknowledgePayment(neighbor, paymentId);
+                assertEquals(alert, afterDue.pendingPayment(resident));
+                afterDue.acknowledgePayment(resident, paymentId);
+                afterDue.acknowledgePayment(resident, paymentId);
+                assertNull(afterDue.pendingPayment(resident));
+                assertEquals(alert, afterDue.nextPopup(coResident));
+                afterDue.acknowledgePayment(coResident, paymentId);
+                assertNull(afterDue.nextPopup(coResident));
+                execute(connection, "UPDATE app_users SET active = FALSE WHERE id = ?", coResident.id());
+                assertTrue(afterDue.list(resident).stream().anyMatch(n -> n.kind() == Kind.PAYMENT_RECEIVED));
                 assertEquals(paymentId, collections.payments(resident, "PT-" + paymentId).getFirst().id());
                 assertTrue(collections.payments(neighbor, "PT-" + paymentId).isEmpty());
                 assertThrows(IllegalArgumentException.class,
@@ -272,7 +288,7 @@ class MySqlResidentNoticeTest {
             assertEquals("Ban quản trị", sent.sender());
             assertNotNull(sent.sentAt());
             assertEquals("Cảnh báo thử nghiệm", sent.message());
-            assertEquals(sent, notices.pendingEmergencies(one).getFirst());
+            assertEquals(sent, notices.nextPopup(one));
             notices.acknowledgeEmergency(one, sent.id());
             assertTrue(notices.pendingEmergencies(one).isEmpty());
             assertEquals(sent, notices.emergencies(one).getFirst());

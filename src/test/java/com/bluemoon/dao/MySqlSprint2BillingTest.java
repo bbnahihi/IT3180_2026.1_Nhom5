@@ -66,7 +66,8 @@ class MySqlSprint2BillingTest {
             admin = new AppUser(result.getLong(1), "admin", "QA", Role.ADMIN);
         }
         billingAccountant = repository.findLoginCredential("le.thu.ngan").user();
-        vehicles = new VehicleService(repository);
+        vehicles = new VehicleService(repository, java.time.Clock.fixed(
+                java.time.Instant.parse("2099-06-01T00:00:00Z"), com.bluemoon.model.Domain.VIETNAM));
         utilities = new UtilityService(repository);
         collections = new CollectionService(repository);
     }
@@ -201,13 +202,25 @@ class MySqlSprint2BillingTest {
     @Test
     void parkingCountsOnlyActiveVehiclesAndPreservesIssuedSnapshots() throws SQLException {
         long apartment = addApartment(TEST_APARTMENT);
-        vehicles.register(admin, apartment, VehicleType.MOTORCYCLE, "98QA-29001");
-        vehicles.register(admin, apartment, VehicleType.MOTORCYCLE, "98QA-29002");
-        vehicles.register(admin, apartment, VehicleType.MOTORCYCLE, "98QA-29003");
-        vehicles.register(admin, apartment, VehicleType.CAR, "98QA-29004");
+        vehicles.register(admin, apartment, VehicleType.MOTORCYCLE, "98QA-29001", APRIL.atDay(1));
+        vehicles.register(admin, apartment, VehicleType.MOTORCYCLE, "98QA-29002", APRIL.atEndOfMonth());
+        vehicles.register(admin, apartment, VehicleType.MOTORCYCLE, "98QA-29003", APRIL.minusMonths(1).atDay(1));
+        vehicles.register(admin, apartment, VehicleType.CAR, "98QA-29004", APRIL.atDay(10));
         var registrations = vehicles.list(admin).stream().filter(vehicle -> vehicle.apartmentId() == apartment).toList();
         vehicles.deactivate(admin, registrations.stream().filter(vehicle -> vehicle.licensePlate().endsWith("29003"))
-                .findFirst().orElseThrow().id());
+                .findFirst().orElseThrow().id(), APRIL.atDay(1));
+        var carId = registrations.stream().filter(v -> v.type() == VehicleType.CAR).findFirst().orElseThrow().id();
+        assertThrows(IllegalArgumentException.class, () -> vehicles.deactivate(admin, carId, APRIL.atDay(9)));
+        vehicles.deactivate(admin, carId, APRIL.atDay(18));
+        assertThrows(IllegalArgumentException.class, () -> vehicles.register(admin, apartment,
+                VehicleType.CAR, "98QA-29004", APRIL.atDay(17)));
+        vehicles.register(admin, apartment, VehicleType.CAR, "98QA-29004", APRIL.atDay(20));
+        var newCar = vehicles.list(admin).stream().filter(v -> v.apartmentId() == apartment && v.active()
+                && v.type() == VehicleType.CAR).findFirst().orElseThrow();
+        vehicles.deactivate(admin, newCar.id(), MAY.atDay(1));
+        vehicles.register(admin, apartment, VehicleType.CAR, "98QA-29005", MAY.plusMonths(1).atDay(1));
+        assertThrows(IllegalArgumentException.class, () -> vehicles.register(admin, apartment,
+                VehicleType.CAR, "98QA-29006", MAY.plusMonths(1).atDay(2)));
 
         var april = issue(APRIL);
         var motorcycle = charge(april, TEST_APARTMENT, "Phí gửi xe máy");
@@ -217,8 +230,8 @@ class MySqlSprint2BillingTest {
         assertDebt(april, TEST_APARTMENT, 2_156_000, 0, 2_156_000);
 
         for (var vehicle : registrations) {
-            if (vehicle.licensePlate().endsWith("29002") || vehicle.type() == VehicleType.CAR) {
-                vehicles.deactivate(admin, vehicle.id());
+            if (vehicle.licensePlate().endsWith("29002")) {
+                vehicles.deactivate(admin, vehicle.id(), MAY.atDay(1));
             }
         }
         var may = issue(MAY);

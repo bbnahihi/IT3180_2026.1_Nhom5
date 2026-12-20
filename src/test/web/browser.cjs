@@ -43,6 +43,51 @@ async function checkAlertDuringDraft(browser, page, channel) {
     } finally { await admin.close(); }
 }
 
+async function checkPaymentPopup(browser, channel) {
+    const contexts = [];
+    try {
+        const [resident, staff] = await Promise.all([2, 1].map(async i => {
+            const ctx = await browser.newContext({ httpCredentials, ignoreHTTPSErrors: true });
+            contexts.push(ctx);
+            const page = await ctx.newPage();
+            page.setDefaultTimeout(12000);
+            await page.goto(origin + '/login');
+            await page.fill('[name=identifier]', accounts[i][1]);
+            await page.fill('[name=password]', accounts[i][2]);
+            await page.click('button[type=submit]');
+            await page.waitForURL(origin + '/dashboard');
+            return page;
+        }));
+        await resident.goto(origin + '/requests?new=1#request-editor');
+        const draft = resident.locator('#request-editor input[name=subject]');
+        await draft.fill('Đang soạn khi nhận tiền');
+        assert.equal(await (await resident.request.get(origin + '/notices/pending')).text(), '');
+        await staff.goto(origin + '/collection?q=A101');
+        await staff.getByRole('button', {name: /^Thao tác cho căn A101/}).first().click();
+        await staff.getByRole('link', {name: 'Ghi nhận thanh toán'}).click();
+        const payment = staff.locator('form[action="/payments/record"]');
+        await payment.locator('[name=amount]').fill('1000');
+        await payment.locator('[name=reference]').fill('QA-POPUP-' + channel);
+        await payment.getByRole('button', {name:'Lưu phiếu thu'}).click();
+        const popup = resident.getByRole('dialog', {name:'Đã nhận tiền'});
+        await popup.waitFor();
+        assert.match(await popup.innerText(), /1\.000 đ/);
+        const id = (await popup.innerText()).match(/PT-(\d+)/)[1];
+        const link = popup.getByRole('link', {name:'Tải biên lai PDF'});
+        assert.equal(await link.getAttribute('href'), `/payments/receipt?paymentId=${id}&format=pdf`);
+        const [download] = await Promise.all([resident.waitForEvent('download'), link.click()]);
+        assert.equal(download.suggestedFilename(), `bien-lai-PT-${id}.pdf`);
+        assert.equal(fs.readFileSync(await download.path()).subarray(0, 4).toString(), '%PDF');
+        await popup.getByRole('button', {name:'Đã xem'}).click();
+        await popup.waitFor({state:'hidden'});
+        assert.equal(await draft.inputValue(), 'Đang soạn khi nhận tiền');
+        assert.equal(await (await resident.request.get(origin + '/notices/pending')).text(), '');
+        await resident.goto(origin + '/notices');
+        assert.ok((await resident.locator('main').innerText()).includes(`Đã nhận tiền · PT-${id}`));
+        console.log(channel, 'payment popup, PDF, draft and acknowledgement passed');
+    } finally { await Promise.all(contexts.map(ctx => ctx.close())); }
+}
+
 async function check(browser, channel, i) {
     const [, identifier, password] = accounts[i];
     const role = ['admin', 'accountant', 'resident'][i];
@@ -413,6 +458,12 @@ async function check(browser, channel, i) {
         } finally {
             await browser.close();
         }
+    }
+    // Posting changes the shared QA balance, so verify both baseline dashboards first.
+    for (const channel of ['chrome', 'msedge']) {
+        const browser = await chromium.launch({ channel });
+        try { await checkPaymentPopup(browser, channel); }
+        finally { await browser.close(); }
     }
 })().catch(error => {
     console.error(error.message.split('Call log')[0], error.stack.match(/browser\.cjs:\d+:\d+/)?.[0]);

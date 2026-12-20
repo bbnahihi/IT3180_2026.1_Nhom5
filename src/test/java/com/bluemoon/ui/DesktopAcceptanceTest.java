@@ -359,6 +359,7 @@ class DesktopAcceptanceTest {
                 }
                 login(switch (role) { case ADMIN -> email; case ACCOUNTANT -> username; case RESIDENT -> phone; }, currentPassword);
                 waitFor(() -> root() instanceof MainShell);
+                if (role == Role.RESIDENT) checkPaymentPopup(repo, apartment, username);
                 var buttons = fx(() -> {
                     // ScrollPane exposes its navigation children only after CSS creates its skin.
                     layoutViewport();
@@ -506,6 +507,37 @@ class DesktopAcceptanceTest {
     }
 
     private int viewportWidth, viewportHeight;
+
+    private void checkPaymentPopup(AppRepository repo, long apartment, String username) throws Exception {
+        var staff = repo.findLoginCredential("le.thu.ngan").user();
+        var resident = repo.findLoginCredential(username).user();
+        var collections = new CollectionService(repo);
+        var charge = collections.charges(resident, null, "").stream()
+                .filter(c -> c.apartmentId() == apartment && c.balance().signum() > 0).findFirst().orElseThrow();
+        String reference = "QA-POPUP-" + UUID.randomUUID();
+        var db = new Database();
+        try {
+            collections.recordPayment(staff, charge.id(), java.math.BigDecimal.ONE, "QA", java.time.LocalDate.now(),
+                    com.bluemoon.model.Domain.PaymentMethod.CASH, reference, "");
+            var id = collections.payments(resident, reference).getFirst().id();
+            waitFor(() -> dialog() != null && "Đã nhận tiền".equals(dialog().getHeaderText()));
+            fx(() -> {
+                var popup = dialog();
+                assertTrue(popup.getContentText().contains("PT-" + id));
+                assertEquals("Tải biên lai PDF", popup.getButtonTypes().getFirst().getText());
+                ((Button) popup.lookupButton(popup.getButtonTypes().getLast())).fire();
+                return null;
+            });
+            var notices = new com.bluemoon.dao.ResidentNoticeRepository(db);
+            for (int i = 0; i < 50 && notices.pendingPayment(resident.id(), apartment) != null; i++) Thread.sleep(100);
+            assertNull(notices.pendingPayment(resident.id(), apartment));
+        } finally {
+            try (var connection = db.openConnection(); var delete = connection.prepareStatement("DELETE FROM payments WHERE reference=?")) {
+                delete.setString(1, reference);
+                delete.executeUpdate();
+            }
+        }
+    }
 
     private void resize(int width, int height) throws Exception {
         fx(() -> {
