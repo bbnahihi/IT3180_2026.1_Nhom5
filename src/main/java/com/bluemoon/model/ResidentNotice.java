@@ -27,6 +27,11 @@ public record ResidentNotice(long periodId, String period, String apartmentCode,
 
     public static String feeLine(String name, CalculationBasis basis, BigDecimal quantity, BigDecimal price,
                                  LocalDate moveIn, BigDecimal billed, BigDecimal paid) {
+        return feeLine(name, basis, quantity, price, moveIn, billed, paid, null);
+    }
+
+    public static String feeLine(String name, CalculationBasis basis, BigDecimal quantity, BigDecimal price,
+                                 LocalDate moveIn, BigDecimal billed, BigDecimal paid, Domain.VehicleDays vehicleDays) {
         var number = NumberFormat.getNumberInstance(VI);
         String count = number.format(quantity);
         String unit = switch (basis) {
@@ -40,7 +45,9 @@ public record ResidentNotice(long periodId, String period, String apartmentCode,
         };
         String days = basis == CalculationBasis.PER_M2 && moveIn != null ? " × %d/%d ngày".formatted(
                 moveIn.lengthOfMonth() - moveIn.getDayOfMonth() + 1, moveIn.lengthOfMonth()) : "";
-        String line = name + " · " + unit + number.format(price) + days + " = " + number.format(billed) + " VND";
+        String formula = vehicleDays == null ? unit + number.format(price) + days
+                : vehicleDays.formula(basis, number.format(price));
+        String line = name + " · " + formula + " = " + number.format(billed) + " VND";
         if (paid.signum() == 0) return line;
         return line + " · Đã thanh toán " + number.format(paid) + " VND · Còn " + number.format(billed.subtract(paid)) + " VND";
     }

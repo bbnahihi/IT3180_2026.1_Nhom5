@@ -167,6 +167,7 @@ public final class BillingPages {
                 + select("basis", "Cách tính", CalculationBasis.FIXED, newBases, true)
                 + input("price", "Đơn giá (đồng)", "text", "", false)
                 + input("effectiveFrom", "Hiệu lực từ", "date", "", false)
+                + "<p>Với phí xe, nhập đơn giá tháng cho một xe. Hệ thống tự chia theo số ngày đăng ký trong tháng.</p>"
                 + "<p>Khoản thu bắt buộc cần đơn giá và ngày hiệu lực. Để trống hai ô này khi chọn đóng góp tự nguyện.</p>");
         List<List<String>> rows = new ArrayList<>();
         for (FeeType fee : types) {
@@ -175,7 +176,8 @@ public final class BillingPages {
             if (fee.active() && fee.required() && fee.basis() != CalculationBasis.EXTERNAL_BILL
                     && fee.basis() != CalculationBasis.VOLUNTARY) {
                 actions += details("Thêm đơn giá", v.form("/fees/rate", "Lưu đơn giá",
-                        hidden("feeId", fee.id()) + input("price", "Đơn giá (đồng)", "text", "", true)
+                        hidden("feeId", fee.id()) + input("price", fee.basis().isParking()
+                                ? "Đơn giá tháng cho một xe (đồng)" : "Đơn giá (đồng)", "text", "", true)
                                 + input("effectiveFrom", "Hiệu lực từ", "date", LocalDate.now(VIETNAM), true)));
             }
             rows.add(List.of(text(fee.code()), text(fee.name()), text(BASES.get(fee.basis())),
@@ -316,11 +318,13 @@ public final class BillingPages {
     }
 
     private static String calculation(ChargeSummary c) {
-        return ResidentNotice.feeLine(c.feeName(), c.basis(), c.quantity(), c.unitPrice(), c.prorationDate(), c.amount());
+        return ResidentNotice.feeLine(c.feeName(), c.basis(), c.quantity(), c.unitPrice(), c.prorationDate(),
+                c.amount(), BigDecimal.ZERO, c.vehicleDays());
     }
 
     static String formula(ChargeSummary c) {
         var number = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
+        if (c.vehicleDays() != null) return c.vehicleDays().formula(c.basis(), number.format(c.unitPrice()));
         String count = number.format(c.quantity());
         String unit = switch (c.basis()) {
             case PER_M2 -> count + " m² × ";

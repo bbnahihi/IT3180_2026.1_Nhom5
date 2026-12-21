@@ -149,7 +149,7 @@ final class VehicleView extends VBox {
         addRow(form, 2, "Biển số", plate);
         var start = Ui.datePicker(LocalDate.now(VIETNAM));
         addRow(form, 3, "Ngày bắt đầu", start);
-        form.add(Ui.label("Xe đăng ký ít nhất một ngày trong tháng được tính một lần phí tháng.", "muted"), 0, 4, 2, 1);
+        form.add(Ui.label("Phí xe tính theo ngày đăng ký. Ngày bắt đầu có tính phí, ngày ngừng không tính.", "muted"), 0, 4, 2, 1);
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().setMinWidth(500);
         Button saveButton = (Button) dialog.getDialogPane().lookupButton(save);

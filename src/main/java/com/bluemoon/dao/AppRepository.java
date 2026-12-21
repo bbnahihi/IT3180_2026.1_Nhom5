@@ -1358,9 +1358,17 @@ public final class AppRepository {
             throws SQLException {
         LocalDate firstDay = BillingRules.rateDate(issueDate.getYear(), issueDate.getMonthValue());
         String loadInputs = """
+                WITH billing_window AS (SELECT CAST(? AS DATE) AS first_day, CAST(? AS DATE) AS next_month),
+                registrations AS (
+                    SELECT apartment_id, vehicle_type, license_plate,
+                           DATEDIFF(IF(active, next_month, LEAST(stopped_on, next_month)),
+                                    GREATEST(COALESCE(registered_from, DATE(registered_at)), first_day)) AS days_parked
+                    FROM vehicles CROSS JOIN billing_window
+                )
                 SELECT a.id AS apartment_id, a.code, a.household_name, a.area_m2, a.household_move_in_date,
                        COALESCE(rc.resident_count, 0) AS resident_count,
                        COALESCE(vc.motorcycle_count, 0) AS motorcycle_count, COALESCE(vc.car_count, 0) AS car_count,
+                       COALESCE(vc.motorcycle_days, 0) AS motorcycle_days, COALESCE(vc.car_days, 0) AS car_days,
                        f.id AS fee_id, f.code AS fee_code, f.calculation_basis, r.unit_price
                 FROM apartments a CROSS JOIN fee_types f
                 LEFT JOIN fee_rates r ON r.fee_type_id = f.id
@@ -1370,10 +1378,10 @@ public final class AppRepository {
                   ON rc.apartment_id = a.id
                 LEFT JOIN (SELECT apartment_id,
                                   COUNT(DISTINCT CASE WHEN vehicle_type = 'MOTORCYCLE' THEN license_plate END) AS motorcycle_count,
-                                  COUNT(DISTINCT CASE WHEN vehicle_type = 'CAR' THEN license_plate END) AS car_count
-                           FROM vehicles
-                           WHERE COALESCE(registered_from, DATE(registered_at)) < ?
-                             AND (active OR (stopped_on > ? AND stopped_on > COALESCE(registered_from, DATE(registered_at))))
+                                  COUNT(DISTINCT CASE WHEN vehicle_type = 'CAR' THEN license_plate END) AS car_count,
+                                  SUM(IF(vehicle_type = 'MOTORCYCLE', days_parked, 0)) AS motorcycle_days,
+                                  SUM(IF(vehicle_type = 'CAR', days_parked, 0)) AS car_days
+                           FROM registrations WHERE days_parked > 0
                            GROUP BY apartment_id) vc ON vc.apartment_id = a.id
                 WHERE a.active = TRUE AND f.active = TRUE AND f.required = TRUE
                   AND (a.household_move_in_date IS NULL OR a.household_move_in_date < ?)
@@ -1401,10 +1409,13 @@ public final class AppRepository {
                     int residents = rows.getInt("resident_count");
                     int motorcycles = rows.getInt("motorcycle_count");
                     int cars = rows.getInt("car_count");
-                    var amount = BillingRules.calculate(basis, area, price, residents, motorcycles, cars, moveIn);
+                    VehicleDays days = basis.isParking() ? new VehicleDays(rows.getInt(
+                            basis == CalculationBasis.PER_CAR ? "car_days" : "motorcycle_days"), firstDay.lengthOfMonth()) : null;
+                    var amount = days == null ? BillingRules.calculate(basis, area, price, residents, motorcycles, cars, moveIn)
+                            : BillingRules.parkingFee(price, days);
                     var quantity = BillingRules.quantity(basis, area, residents, motorcycles, cars);
                     inputs.add(new ChargeInput(rows.getLong("apartment_id"), rows.getString("code"),
-                            rows.getString("household_name"), rows.getLong("fee_id"), basis, quantity, price, amount, moveIn));
+                            rows.getString("household_name"), rows.getLong("fee_id"), basis, quantity, price, amount, moveIn, days));
                 }
             }
         }
@@ -1430,7 +1441,7 @@ public final class AppRepository {
                             + rows.getString("utility_type") + ".");
                     var amount = rows.getBigDecimal("amount");
                     inputs.add(new ChargeInput(home, rows.getString("code"), rows.getString("household_name"),
-                            fee, CalculationBasis.EXTERNAL_BILL, BigDecimal.ONE, amount, amount, null));
+                            fee, CalculationBasis.EXTERNAL_BILL, BigDecimal.ONE, amount, amount, null, null));
                 }
             }
         }
@@ -1499,7 +1510,8 @@ public final class AppRepository {
         String addCharge = """
                     INSERT INTO charges(billing_period_id, apartment_id, fee_type_id, calculation_basis_snapshot,
                                         quantity_snapshot, unit_price_snapshot, amount,
-                                        apartment_code_snapshot, household_name_snapshot, service_move_in_date_snapshot)
+                                        apartment_code_snapshot, household_name_snapshot, service_move_in_date_snapshot,
+                                        vehicle_days_snapshot)
                     VALUES
                     """;
         // Connector/J can send executeBatch as one round trip per charge. Bound each multi-row insert.
@@ -1507,7 +1519,7 @@ public final class AppRepository {
         var inputs = draft.inputs();
         for (int start = 0; start < inputs.size(); start += batchSize) {
             var batch = inputs.subList(start, Math.min(start + batchSize, inputs.size()));
-            String rows = String.join(",", java.util.Collections.nCopies(batch.size(), "(?,?,?,?,?,?,?,?,?,?)"));
+            String rows = String.join(",", java.util.Collections.nCopies(batch.size(), "(?,?,?,?,?,?,?,?,?,?,?)"));
             try (var insert = connection.prepareStatement(addCharge + rows)) {
                 int i = 1;
                 for (var input : batch) {
@@ -1521,6 +1533,7 @@ public final class AppRepository {
                     insert.setString(i++, input.apartmentCode());
                     insert.setString(i++, input.householdName());
                     insert.setObject(i++, input.prorationDate(), Types.DATE);
+                    insert.setObject(i++, input.vehicleDays() == null ? null : input.vehicleDays().total(), Types.INTEGER);
                 }
                 insert.executeUpdate();
             }
@@ -1685,6 +1698,13 @@ public final class AppRepository {
                 """;
     }
 
+    static VehicleDays vehicleDays(ResultSet row) throws SQLException {
+        int days = row.getInt("vehicle_days_snapshot");
+        // A null snapshot keeps the original monthly formula on pre-upgrade bills.
+        return row.wasNull() ? null : new VehicleDays(days,
+                YearMonth.of(row.getInt("period_year"), row.getInt("period_month")).lengthOfMonth());
+    }
+
     public List<ChargeSummary> listCharges(Long periodId, String search) throws SQLException {
         return listCharges(periodId, search, null);
     }
@@ -1727,7 +1747,7 @@ public final class AppRepository {
                        COALESCE(%1$s, a.household_name) AS household_name, f.name AS fee_name,
                        CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period_label,
                        c.calculation_basis_snapshot, c.quantity_snapshot, c.unit_price_snapshot,
-                       c.amount, c.service_move_in_date_snapshot, p.due_date, %2$s AS paid
+                       c.amount, c.service_move_in_date_snapshot, c.vehicle_days_snapshot, p.due_date, %2$s AS paid
                 FROM charges c
                 JOIN apartments a ON a.id = c.apartment_id
                 JOIN fee_types f ON f.id = c.fee_type_id
@@ -1775,7 +1795,8 @@ public final class AppRepository {
                             result.getString("period_label"), CalculationBasis.valueOf(result.getString("calculation_basis_snapshot")),
                             result.getBigDecimal("quantity_snapshot"), result.getBigDecimal("unit_price_snapshot"),
                             amount, paid, amount.subtract(paid), BillingRules.status(amount, paid),
-                            result.getDate("due_date").toLocalDate(), result.getObject("service_move_in_date_snapshot", LocalDate.class)));
+                            result.getDate("due_date").toLocalDate(), result.getObject("service_move_in_date_snapshot", LocalDate.class),
+                            vehicleDays(result)));
                 }
             }
         }
@@ -2345,7 +2366,7 @@ public final class AppRepository {
 
     private record ChargeInput(long apartmentId, String apartmentCode, String householdName, long feeId,
                                CalculationBasis basis, BigDecimal quantity, BigDecimal unitPrice,
-                               BigDecimal amount, LocalDate prorationDate) {}
+                               BigDecimal amount, LocalDate prorationDate, VehicleDays vehicleDays) {}
 
     private record Draft(List<ChargeInput> inputs, java.util.Set<Long> homes, BillingPreview preview) {}
 }

@@ -88,6 +88,9 @@ public final class DatabaseBootstrap {
             if (!hasColumn(connection, "charges", "household_name_snapshot")) {
                 statement.executeUpdate("ALTER TABLE charges ADD COLUMN household_name_snapshot VARCHAR(120) NULL");
             }
+            if (!hasColumn(connection, "charges", "vehicle_days_snapshot")) {
+                statement.executeUpdate("ALTER TABLE charges ADD COLUMN vehicle_days_snapshot INT UNSIGNED NULL");
+            }
             if (!hasColumn(connection, "charges", "service_move_in_date_snapshot")) {
                 statement.executeUpdate("ALTER TABLE charges ADD COLUMN service_move_in_date_snapshot DATE NULL");
             }

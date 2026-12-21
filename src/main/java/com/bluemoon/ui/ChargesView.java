@@ -549,6 +549,7 @@ final class ChargesView extends VBox {
     }
 
     static String formula(ChargeSummary charge) {
+        if (charge.vehicleDays() != null) return charge.vehicleDays().formula(charge.basis(), Ui.money(charge.unitPrice()));
         return switch (charge.basis()) {
             case PER_M2 -> {
                 String monthly = charge.quantity().stripTrailingZeros().toPlainString() + " m² × " + Ui.money(charge.unitPrice());

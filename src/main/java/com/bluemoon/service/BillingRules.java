@@ -2,6 +2,7 @@ package com.bluemoon.service;
 
 import com.bluemoon.model.Domain.CalculationBasis;
 import com.bluemoon.model.Domain.ChargeStatus;
+import com.bluemoon.model.Domain.VehicleDays;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -20,9 +21,6 @@ public final class BillingRules {
 
     public static BigDecimal calculate(CalculationBasis basis, BigDecimal areaM2,
                                        BigDecimal unitPrice, int residentCount) {
-        if (basis == CalculationBasis.PER_MOTORCYCLE || basis == CalculationBasis.PER_CAR) {
-            throw new IllegalArgumentException("Phí theo phương tiện cần số lượng xe tại thời điểm tính.");
-        }
         return calculate(basis, areaM2, unitPrice, residentCount, 0, 0);
     }
 
@@ -41,19 +39,33 @@ public final class BillingRules {
 
     public static BigDecimal calculate(CalculationBasis basis, BigDecimal areaM2, BigDecimal unitPrice,
                                        int residentCount, int motorcycleCount, int carCount, LocalDate prorationDate) {
+        if (basis != null && basis.isParking()) {
+            throw new IllegalArgumentException("Phí gửi xe cần số ngày đăng ký trong tháng thu.");
+        }
         if (basis == null || basis == CalculationBasis.VOLUNTARY || areaM2 == null
                 || areaM2.signum() <= 0 || unitPrice == null || unitPrice.signum() < 0
                 || residentCount < 0 || motorcycleCount < 0 || carCount < 0) {
             throw new IllegalArgumentException("Diện tích phải lớn hơn 0 và đơn giá không được âm.");
         }
         BigDecimal amount = quantity(basis, areaM2, residentCount, motorcycleCount, carCount).multiply(unitPrice);
-        if (prorationDate != null) {
-            int monthDays = prorationDate.lengthOfMonth();
-            amount = amount.multiply(BigDecimal.valueOf(monthDays - prorationDate.getDayOfMonth() + 1))
-                    .divide(BigDecimal.valueOf(monthDays), 0, RoundingMode.HALF_UP);
-        } else {
-            amount = amount.setScale(0, RoundingMode.HALF_UP);
+        if (prorationDate == null) return checkedCharge(amount.setScale(0, RoundingMode.HALF_UP));
+        int monthDays = prorationDate.lengthOfMonth();
+        return prorate(amount, monthDays - prorationDate.getDayOfMonth() + 1, monthDays);
+    }
+
+    public static BigDecimal parkingFee(BigDecimal monthlyRate, VehicleDays days) {
+        if (monthlyRate == null || monthlyRate.signum() < 0 || days == null) {
+            throw new IllegalArgumentException("Kiểm tra đơn giá tháng và số ngày gửi xe.");
         }
+        return prorate(monthlyRate, days.total(), days.monthDays());
+    }
+
+    private static BigDecimal prorate(BigDecimal monthly, int days, int monthDays) {
+        return checkedCharge(monthly.multiply(BigDecimal.valueOf(days))
+                .divide(BigDecimal.valueOf(monthDays), 0, RoundingMode.HALF_UP));
+    }
+
+    private static BigDecimal checkedCharge(BigDecimal amount) {
         if (amount.precision() > 15) {
             throw new IllegalArgumentException("Khoản phải thu vượt 999.999.999.999.999 đồng. Kiểm tra số lượng và đơn giá.");
         }

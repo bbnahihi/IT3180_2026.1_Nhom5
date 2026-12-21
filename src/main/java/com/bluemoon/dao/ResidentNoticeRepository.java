@@ -381,7 +381,8 @@ public final class ResidentNoticeRepository {
                        COALESCE(c.household_name_snapshot, a.household_name) AS household_name,
                        CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period, p.due_date,
                        f.name, c.calculation_basis_snapshot, c.quantity_snapshot, c.unit_price_snapshot,
-                       c.service_move_in_date_snapshot, c.amount, %s AS paid
+                       c.service_move_in_date_snapshot, c.vehicle_days_snapshot, p.period_year, p.period_month,
+                       c.amount, %s AS paid
                 FROM charges c JOIN apartments a ON a.id = c.apartment_id
                 JOIN billing_periods p ON p.id = c.billing_period_id
                 JOIN fee_types f ON f.id = c.fee_type_id
@@ -413,7 +414,8 @@ public final class ResidentNoticeRepository {
                                 + ResidentNotice.feeLine(result.getString("name"),
                                 CalculationBasis.valueOf(result.getString("calculation_basis_snapshot")),
                                 result.getBigDecimal("quantity_snapshot"), result.getBigDecimal("unit_price_snapshot"),
-                                result.getObject("service_move_in_date_snapshot", LocalDate.class), billed, paid));
+                                result.getObject("service_move_in_date_snapshot", LocalDate.class), billed, paid,
+                                AppRepository.vehicleDays(result)));
                         more = result.next();
                     } while (more && id == result.getLong("period_id") && apartment == result.getLong("apartment_id"));
                     if (total.signum() > 0) {

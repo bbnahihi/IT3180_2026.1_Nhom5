@@ -10,7 +10,26 @@ public final class Domain {
     public static final java.time.ZoneId VIETNAM = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
 
     public enum Role { ADMIN, ACCOUNTANT, RESIDENT }
-    public enum CalculationBasis { PER_M2, PER_RESIDENT, PER_MOTORCYCLE, PER_CAR, FIXED, EXTERNAL_BILL, VOLUNTARY }
+    public enum CalculationBasis {
+        PER_M2, PER_RESIDENT, PER_MOTORCYCLE, PER_CAR, FIXED, EXTERNAL_BILL, VOLUNTARY;
+
+        public boolean isParking() { return this == PER_MOTORCYCLE || this == PER_CAR; }
+    }
+
+    public record VehicleDays(int total, int monthDays) {
+        public VehicleDays {
+            if (total < 0 || monthDays < 28 || monthDays > 31) throw new IllegalArgumentException("Số ngày gửi xe không hợp lệ.");
+        }
+
+        public String formula(CalculationBasis basis, String price) {
+            String type = switch (basis) {
+                case PER_MOTORCYCLE -> "xe máy";
+                case PER_CAR -> "ô tô";
+                default -> throw new IllegalArgumentException("Chỉ áp dụng cho phí gửi xe.");
+            };
+            return total + " ngày gửi " + type + " × " + price + " / " + monthDays + " ngày";
+        }
+    }
     public enum VehicleType { MOTORCYCLE, CAR }
     public enum UtilityType { ELECTRICITY, WATER, INTERNET }
     public enum RequestCategory { MAINTENANCE, CLEANING, SECURITY, NOISE, OTHER }
@@ -145,7 +164,15 @@ public final class Domain {
                                 String feeName, String period, CalculationBasis basis,
                                 BigDecimal quantity, BigDecimal unitPrice, BigDecimal amount,
                                 BigDecimal paid, BigDecimal balance, ChargeStatus status,
-                                LocalDate dueDate, LocalDate prorationDate) {}
+                                LocalDate dueDate, LocalDate prorationDate, VehicleDays vehicleDays) {
+        public ChargeSummary(long id, long periodId, long apartmentId, String apartmentCode, String householdName,
+                             String feeName, String period, CalculationBasis basis, BigDecimal quantity,
+                             BigDecimal unitPrice, BigDecimal amount, BigDecimal paid, BigDecimal balance,
+                             ChargeStatus status, LocalDate dueDate, LocalDate prorationDate) {
+            this(id, periodId, apartmentId, apartmentCode, householdName, feeName, period, basis, quantity,
+                    unitPrice, amount, paid, balance, status, dueDate, prorationDate, null);
+        }
+    }
 
     public record PaymentRecord(long id, String apartmentCode, String householdName,
                                 String feeName, String period, LocalDateTime paidAt,

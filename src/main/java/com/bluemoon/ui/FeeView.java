@@ -61,8 +61,8 @@ final class FeeView extends VBox {
         table.getColumns().add(Ui.textColumn("Cách tính", 120, 200, fee -> switch (fee.basis()) {
             case PER_M2 -> "Theo diện tích";
             case PER_RESIDENT -> "Theo nhân khẩu";
-            case PER_MOTORCYCLE -> "Theo xe máy";
-            case PER_CAR -> "Theo ô tô";
+            case PER_MOTORCYCLE -> "Xe máy theo ngày gửi";
+            case PER_CAR -> "Ô tô theo ngày gửi";
             case FIXED -> "Cố định theo căn hộ";
             case EXTERNAL_BILL -> "Theo hóa đơn nhà cung cấp";
             case VOLUNTARY -> "Theo số tiền thực nhận";
@@ -131,6 +131,8 @@ final class FeeView extends VBox {
         effective.getStyleClass().add("bm-input");
         Label basisLabel = formLabel("Cách tính");
         Label priceLabel = formLabel("Đơn giá");
+        basis.valueProperty().addListener((obs, old, selected) -> priceLabel.setText(
+                selected != null && selected.isParking() ? "Đơn giá tháng/xe" : "Đơn giá"));
         Label effectiveLabel = formLabel("Hiệu lực từ");
         GridPane form = form();
         addRow(form, 0, "Mã", code);
@@ -200,7 +202,7 @@ final class FeeView extends VBox {
         var effective = Ui.datePicker(LocalDate.now(VIETNAM));
         effective.getStyleClass().add("bm-input");
         GridPane form = form();
-        addRow(form, 0, "Đơn giá mới", price);
+        addRow(form, 0, fee.basis().isParking() ? "Đơn giá tháng/xe" : "Đơn giá mới", price);
         addRow(form, 1, "Hiệu lực từ", effective);
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().setMinWidth(460);
@@ -252,8 +254,8 @@ final class FeeView extends VBox {
                 return switch (value) {
                     case PER_M2 -> "Theo diện tích (m² × đơn giá)";
                     case PER_RESIDENT -> "Theo nhân khẩu (người × đơn giá)";
-                    case PER_MOTORCYCLE -> "Theo số xe máy đăng ký";
-                    case PER_CAR -> "Theo số ô tô đăng ký";
+                    case PER_MOTORCYCLE -> "Xe máy theo ngày gửi";
+                    case PER_CAR -> "Ô tô theo ngày gửi";
                     case FIXED -> "Mức cố định theo căn hộ";
                     case EXTERNAL_BILL -> "Theo hóa đơn nhà cung cấp";
                     case VOLUNTARY -> "Đóng góp tự nguyện";

@@ -68,8 +68,8 @@ final class WebHtml {
         return switch (value.name()) {
             case "PER_M2" -> "Theo diện tích";
             case "PER_RESIDENT" -> "Theo nhân khẩu";
-            case "PER_MOTORCYCLE" -> "Theo xe máy";
-            case "PER_CAR" -> "Theo ô tô";
+            case "PER_MOTORCYCLE" -> "Xe máy theo ngày gửi";
+            case "PER_CAR" -> "Ô tô theo ngày gửi";
             case "FIXED" -> "Cố định";
             case "EXTERNAL_BILL" -> "Theo hóa đơn";
             case "VOLUNTARY" -> "Tự nguyện";

@@ -371,7 +371,7 @@ final class RecordPages {
                     return cells;
                 }).toList();
         return editor + section("Danh sách phương tiện", search(v, VEHICLES, "Biển số, căn hộ hoặc chủ hộ", "")
-                + "<p>Xe đăng ký ít nhất một ngày trong tháng được tính một lần phí tháng tại căn hộ.</p>"
+                + "<p>Phí xe tính theo số ngày đăng ký trong tháng, từ ngày bắt đầu đến hết ngày trước khi ngừng.</p>"
                 + table("Danh sách phương tiện", List.of("Căn hộ", "Chủ hộ", "Loại phương tiện", "Biển số", "Ngày bắt đầu", "Trạng thái", "Thao tác"), rows));
     }
 
