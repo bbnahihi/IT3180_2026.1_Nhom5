@@ -49,7 +49,7 @@ Các trường `_snapshot` trong `charges` lưu dữ liệu dùng để tính ti
 
 | Bảng | Lưu gì | Liên hệ chính |
 |---|---|---|
-| `resident_requests` | Nội dung yêu cầu, phân loại, trạng thái và ghi chú xử lý. | Gắn với căn hộ và tài khoản tạo yêu cầu. Chỉ lưu trạng thái hiện tại, không lưu từng lần chuyển trạng thái. |
+| `resident_requests` | Nội dung yêu cầu, phân loại, trạng thái, ghi chú xử lý và số phiên bản `revision`. | Mỗi lần cập nhật tăng `revision` thêm 1. Biểu mẫu đang mở trên phiên bản cũ phải tải lại để tránh ghi đè phản hồi mới. Bảng chỉ lưu trạng thái hiện tại. |
 
 ## Mối liên hệ tổng quát
 

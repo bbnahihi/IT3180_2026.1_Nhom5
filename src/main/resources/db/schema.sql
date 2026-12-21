@@ -185,6 +185,7 @@ CREATE TABLE IF NOT EXISTS resident_requests (
     created_by BIGINT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    revision BIGINT NOT NULL DEFAULT 1,
     KEY ix_resident_request_status_updated (status, updated_at),
     KEY ix_resident_request_apartment (apartment_id, created_at),
     CONSTRAINT fk_resident_request_apartment FOREIGN KEY (apartment_id) REFERENCES apartments(id) ON DELETE RESTRICT,

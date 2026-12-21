@@ -128,8 +128,8 @@ function setupStatementImport(picker) {
 }
 
 function watchNotices(emergency, payment) {
-    const url = emergency ? '/notices/pending' : '/notices/pending?paymentsOnly=on';
-    for (const dialog of [emergency, payment].filter(Boolean)) {
+    const url = '/notices/pending';
+    for (const dialog of [emergency, payment]) {
         const form = dialog.querySelector('form');
         const status = dialog.querySelector('[role=status]');
         const button = form.querySelector('button');
@@ -150,6 +150,10 @@ function watchNotices(emergency, payment) {
                     return;
                 }
                 dialog.close();
+                if (location.pathname === '/notices') {
+                    location.reload();
+                    return;
+                }
                 if (dialog === emergency) document.querySelector('.overview [role=alert]')?.remove();
             } catch {
                 status.textContent = 'Mất kết nối. Hãy thử xác nhận lại.';
