@@ -186,6 +186,9 @@ class MySqlPaymentCorrectionTest {
         assertEquals(money(140), reports.report(accountant, YearMonth.from(paidOn)).cashReceived());
         assertEquals(money(-85), reports.report(accountant, YearMonth.from(refundedOn)).cashReceived());
         assertEquals(money(55), reports.report(accountant, YearMonth.from(paidOn)).recovered());
+        var applications = collections.paymentsForCharge(resident, charge);
+        assertEquals(money(55), applications.stream().map(row -> row.appliedAmount()).reduce(BigDecimal.ZERO, BigDecimal::add));
+        assertTrue(applications.stream().noneMatch(row -> row.receiptId() == voided && row.appliedAmount().signum() != 0));
 
         var statement = collections.annualStatement(resident, 2024);
         assertEquals(List.of(money(140), money(45), money(-45), money(-50), money(-35)),

@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class FeeRateTest {
@@ -21,6 +22,26 @@ class FeeRateTest {
                 CalculationBasis.FIXED, BigDecimal.TEN, firstDay));
         assertThrows(IllegalArgumentException.class, () -> fees.createContributionCampaign(accountant,
                 "UTILITY_INTERNET", "Internet fund", firstDay, firstDay.plusMonths(1)));
+    }
+
+    @Test
+    void rateInputAcceptsEitherDecimalSeparatorWithoutGrouping() {
+        var rate = new BigDecimal("10000.25");
+        assertEquals(rate, FeeService.parseRate(" 10000,25 "));
+        assertEquals(rate, FeeService.parseRate("10000.25"));
+        for (String invalid : new String[]{"10.000", "10,000", "10.000,25", "10,000.25", "1e4", ""}) {
+            assertThrows(IllegalArgumentException.class, () -> FeeService.parseRate(invalid), invalid);
+        }
+    }
+
+    @Test
+    void ratesMustFitTheStoredUnitPrice() {
+        var fees = new FeeService(null);
+        var date = LocalDate.of(2026, 1, 1);
+        var overflow = new BigDecimal("10000000000000");
+        assertThrows(IllegalArgumentException.class, () -> fees.addRate(accountant, 1, overflow, date));
+        assertThrows(IllegalArgumentException.class, () -> fees.create(accountant, "HIGH", "QA rate",
+                CalculationBasis.FIXED, overflow, date));
     }
 
     @Test

@@ -92,6 +92,29 @@ class BillingRulesTest {
         assertEquals(new BigDecimal("480000"), areaFee("48", "10000", null));
     }
 
+    @Test
+    void fractionalRateAndAreaRoundOnceForEveryMoveInDay() {
+        for (var first : LocalDate.of(2027, 1, 1).datesUntil(LocalDate.of(2029, 1, 1), java.time.Period.ofMonths(1)).toList()) {
+            int days = first.lengthOfMonth();
+            for (int day = 1; day <= days; day++) {
+                var moveIn = first.withDayOfMonth(day);
+                // Integer hundredths of m² and hundredths of VND, rounded half up once.
+                long numerator = 8025L * 1000025L * (days - day + 1);
+                long expected = (numerator + 5000L * days) / (10000L * days);
+                var start = BillingRules.serviceProrationDate("SERVICE", CalculationBasis.PER_M2, first, moveIn);
+                assertEquals(BigDecimal.valueOf(expected), areaFee("80.25", "10000.25", start), moveIn.toString());
+            }
+        }
+    }
+
+    @Test
+    void previewAmountMustFitTheLedgerAfterProrationAndRounding() {
+        String rate = "9999999999999.99";
+        assertEquals(new BigDecimal("999999999999999"), areaFee("100", rate, null));
+        assertThrows(IllegalArgumentException.class, () -> areaFee("101", rate, null));
+        assertEquals(new BigDecimal("504999999999999"), areaFee("101", rate, LocalDate.of(2026, 4, 16)));
+    }
+
     private static BigDecimal areaFee(String area, String rate, LocalDate prorationDate) {
         return BillingRules.calculate(CalculationBasis.PER_M2, new BigDecimal(area), new BigDecimal(rate),
                 0, 0, 0, prorationDate);

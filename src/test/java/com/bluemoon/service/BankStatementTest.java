@@ -52,6 +52,14 @@ class BankStatementTest {
     }
 
     @Test
+    void contributionsRejectAmountsBeyondTheLedgerLimit() {
+        var accountant = new AppUser(1, "accountant", "Accountant", Role.ACCOUNTANT);
+        var gift = new Contribution(1, 2, new BigDecimal("1000000000000000"), LocalDate.of(2025, 1, 1),
+                PaymentMethod.CASH, null, null);
+        assertThrows(IllegalArgumentException.class, () -> new ContributionService(null).record(accountant, gift));
+    }
+
+    @Test
     void rejectsIncorrectHeadersAndAmbiguousMoney() {
         assertThrows(IllegalArgumentException.class, () -> BankReconciliationService.readStatement(
                 new StringReader("reference,date,total,payer,description\n")));

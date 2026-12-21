@@ -22,6 +22,16 @@ class FeeNoticePrinterTest {
     }
 
     @Test
+    void printedFormulaKeepsFractionalRateAndWholeDongTotal() {
+        var amount = new BigDecimal("800020");
+        var charge = new ChargeSummary(1, 2, 1, "P1204", "QA", "Phí dịch vụ",
+                "11/2026", CalculationBasis.PER_M2, new BigDecimal("80"), new BigDecimal("10000.25"),
+                amount, BigDecimal.ZERO, amount, ChargeStatus.UNPAID, LocalDate.of(2026, 12, 15), null);
+        assertEquals("80 m² × 10.000,25 ₫", ChargesView.formula(charge).replace('\u00a0', ' '));
+        assertEquals("800.020 ₫", Ui.money(charge.amount()).replace('\u00a0', ' '));
+    }
+
+    @Test
     void showsProrationInThePrintedCalculation() {
         ChargeSummary charge = new ChargeSummary(1, 2, 1, "P1204", "Nguyễn Văn An", "Phí dịch vụ",
                 "11/2026", CalculationBasis.PER_M2, new BigDecimal("80"), new BigDecimal("10000"),

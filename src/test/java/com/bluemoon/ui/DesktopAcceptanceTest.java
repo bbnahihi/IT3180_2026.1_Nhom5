@@ -7,6 +7,7 @@ import com.bluemoon.model.Domain.*;
 import com.bluemoon.service.*;
 import javafx.scene.Scene;
 import javafx.stage.Window;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import javafx.application.Platform;
@@ -43,7 +44,7 @@ class DesktopAcceptanceTest {
         assertTrue(System.getenv("BLUEMOON_DB_URL").startsWith("jdbc:mysql://127.0.0.1:"));
         var db = new Database();
         var repo = new AppRepository(db);
-        return new AppServices(db, null, null, new ApartmentService(repo), new ResidentService(repo), null,
+        return new AppServices(db, null, null, new ApartmentService(repo), new ResidentService(repo), new FeeService(repo),
                 new BillingService(repo), new CollectionService(repo), null, null, null, null,
                 new ResidentRequestService(repo), null, null, new MonthlyFinanceReportService(repo, new ExpenseRepository(db)),
                 null, null, null);
@@ -159,6 +160,45 @@ class DesktopAcceptanceTest {
     }
 
     @Test
+    void chargeAndRateTablesSortDatesAndAmountsByValue() throws Exception {
+        var services = isolatedServices();
+        var staff = new AppRepository(new Database()).findLoginCredential("le.thu.ngan").user();
+        var december = LocalDate.of(2026, 12, 31);
+        var january = december.plusDays(1);
+        var low = new FeeType(1, "A", "QA", true, CalculationBasis.FIXED, new BigDecimal("2.25"), december, true);
+        var high = new FeeType(2, "B", "QB", true, CalculationBasis.FIXED, BigDecimal.TEN, january, true);
+        showView(() -> new FeeView(services, staff));
+        try {
+            waitFor(() -> !((TableView<?>) root().lookup(".table-view")).getItems().isEmpty());
+            boolean rates = ascendingOrder("Đơn giá gần nhất", low, high);
+            fx(() -> { stage.getScene().setRoot(new ChargesView(services, staff)); return null; });
+            waitFor(() -> !((TableView<?>) root().lookup(".table-view")).getItems().isEmpty());
+            var first = sampleCharge("12/2026", december);
+            var second = sampleCharge("01/2027", january);
+            assertAll(() -> assertTrue(rates, "Đơn giá"),
+                    () -> assertTrue(ascendingOrder("Kỳ", first, second), "Kỳ"),
+                    () -> assertTrue(ascendingOrder("Hạn nộp", first, second), "Hạn nộp"));
+        } finally {
+            fx(() -> { stage.close(); return null; });
+        }
+    }
+
+    private static ChargeSummary sampleCharge(String period, LocalDate due) {
+        return new ChargeSummary(1, 1, 1, "A101", "QA", "QA", period, CalculationBasis.FIXED,
+                BigDecimal.ONE, BigDecimal.TEN, BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.TEN, ChargeStatus.UNPAID, due, null);
+    }
+
+    private <T> boolean ascendingOrder(String title, T first, T second) throws Exception {
+        return fx(() -> {
+            @SuppressWarnings("unchecked")
+            var table = (TableView<T>) root().lookup(".table-view");
+            var column = table.getColumns().stream().filter(c -> title.equals(c.getText())).findFirst().orElseThrow();
+            table.getSortOrder().setAll(List.of(column));
+            return table.getComparator().compare(first, second) < 0;
+        });
+    }
+
+    @Test
     void accountantCanPreviewAndIssueWithoutLeavingAnUnownedModal() throws Exception {
         var services = isolatedServices();
         var repo = new AppRepository(new Database());
@@ -225,18 +265,32 @@ class DesktopAcceptanceTest {
                     .flatMap(menu -> menu.getItems().stream()).filter(item -> item.getText().equals("Ghi nhận thanh toán"))
                     .findFirst().orElseThrow().fire());
             waitFor(() -> dialog() != null);
-            Platform.runLater(() -> {
+            var fields = fx(() -> ((javafx.scene.layout.GridPane) dialog().getContent()).getChildren().stream()
+                    .filter(TextField.class::isInstance).map(TextField.class::cast)
+                    .collect(java.util.stream.Collectors.toMap(javafx.scene.layout.GridPane::getRowIndex, field -> field)));
+            var amount = fields.get(1);
+            String overpayment = fx(() -> Long.toString(Long.parseLong(amount.getText()) + 1));
+            Runnable save = () -> {
                 var pane = dialog();
-                for (var node : ((javafx.scene.layout.GridPane) pane.getContent()).getChildren()) {
-                    if (!(node instanceof TextField field)) continue;
-                    switch (javafx.scene.layout.GridPane.getRowIndex(field)) {
-                        case 1 -> field.setText(Long.toString(Long.parseLong(field.getText()) + 1));
-                        case 2 -> field.setText("QA");
-                        case 5 -> field.setText(reference);
-                    }
-                }
                 ((Button) pane.lookupButton(pane.getButtonTypes().getFirst())).fire();
+            };
+            Platform.runLater(() -> {
+                amount.setText("10.000");
+                fields.get(2).setText("QA");
+                fields.get(5).setText(reference);
+                save.run();
             });
+            String errorTitle = "Không ghi nhận được thanh toán";
+            waitFor(() -> dialog() == null || Window.getWindows().stream()
+                    .anyMatch(w -> w instanceof Stage s && errorTitle.equals(s.getTitle())));
+            assertTrue(repo.listPayments(reference).isEmpty(), "10.000 must never silently post as 10 VND");
+            fx(() -> {
+                Window.getWindows().stream().filter(w -> w instanceof Stage s && errorTitle.equals(s.getTitle()))
+                        .findFirst().orElseThrow().hide();
+                amount.setText(overpayment);
+                return null;
+            });
+            Platform.runLater(save);
             waitFor(() -> Window.getWindows().stream().anyMatch(w -> w instanceof Stage s && "Xác nhận nộp dư".equals(s.getTitle())));
             fx(() -> {
                 var warning = Window.getWindows().stream().filter(w -> w instanceof Stage s && "Xác nhận nộp dư".equals(s.getTitle()))
@@ -246,7 +300,18 @@ class DesktopAcceptanceTest {
             });
             waitFor(() -> dialog() == null && !root().lookup(".table-view").isDisabled());
             assertTrue(fx(() -> hasMessage("Đã lưu số dư nộp trước")));
-            assertEquals(1, repo.listPayments(reference).size());
+            var receipts = repo.listPayments(reference);
+            assertEquals(1, receipts.size());
+            String day = Ui.date(receipts.getFirst().paidAt().toLocalDate());
+            fx(() -> {
+                stage.getScene().setRoot(new DashboardView(services, staff, null,
+                        new DashboardView.Navigation(null, null, null, null, null, null)));
+                return null;
+            });
+            waitFor(() -> hasMessage("Giao dịch hôm nay") && hasMessage("QA"));
+            assertTrue(fx(() -> root().lookupAll(".bm-feed-row .bm-caption").stream()
+                    .anyMatch(node -> node instanceof Label label && day.equals(label.getText()))),
+                    "Daily receipts should display the accounting date, not midnight");
         } finally {
             fx(() -> { stage.close(); return null; });
             try (var connection = db.openConnection();

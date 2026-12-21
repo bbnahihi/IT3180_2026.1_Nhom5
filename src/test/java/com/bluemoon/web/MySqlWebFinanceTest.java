@@ -245,6 +245,8 @@ class MySqlWebFinanceTest {
                 "price", "10", "effectiveFrom", "2025-02-01"));
         var fee = repo.listFeeTypes().stream().filter(f -> f.code().equals("PARK")).findFirst().orElseThrow();
         String id = String.valueOf(fee.id());
+        staff.save("/fees/rate", Map.of("feeId", id, "price", "10000,25", "effectiveFrom", "2025-02-15"));
+        assertTrue(staff.get("/fees").contains("10.000,25 đ"));
         staff.save("/fees/rate", Map.of("feeId", id, "price", "20", "effectiveFrom", "2025-03-01"));
         admin.save("/fees/active", Map.of("feeId", id));
         assertTrue(repo.listFeeTypes().stream().anyMatch(f -> f.id() == fee.id() && !f.active() && f.unitPrice().intValueExact() == 20));
@@ -438,6 +440,8 @@ class MySqlWebFinanceTest {
             assertTrue(first.stream().anyMatch(c -> c.amount().intValueExact() == 336000));
             long a = first.stream().filter(c -> c.feeName().equals("SERVICE")).findFirst().orElseThrow().id();
             long b = repo.listCharges(october.id(), "A102").stream().filter(c -> c.feeName().equals("SERVICE")).findFirst().orElseThrow().id();
+            collect(staff, a, "480000", "10.000", "CASH");
+            assertTrue(repo.listPayments("QA-10.000").isEmpty());
             collect(staff, a, "480000", "100000", "CASH");
             assertTrue(repo.listCharges(october.id(), "A101").stream().anyMatch(c -> c.id() == a && c.balance().intValueExact() == 380000));
             collect(staff, a, "380000", "380000", "BANK_TRANSFER");
@@ -524,8 +528,20 @@ class MySqlWebFinanceTest {
         String count = field(staff.get("/billing?periodId=" + january), "chargeCount");
         staff.save("/billing/delete", Map.of("periodId", january, "chargeCount", count, "confirm", "on"));
         assertEquals(2, repo.listBillingPeriods().size());
+        var oldPreview = staff.preview(next);
+        var service = repo.listFeeTypes().stream().filter(f -> f.code().equals("SERVICE")).findFirst().orElseThrow();
+        staff.save("/fees/rate", Map.of("feeId", String.valueOf(service.id()), "price", "10000,25",
+                "effectiveFrom", "2027-01-01"));
+        staff.save("/billing/issue", oldPreview);
+        assertEquals(2, repo.listBillingPeriods().size(), "A rate change invalidates the confirmed preview");
         staff.issue(next);
         assertEquals(3, repo.listBillingPeriods().size());
+        var reissued = repo.listBillingPeriods().getFirst();
+        var updated = repo.listCharges(reissued.id(), "P0508").stream()
+                .filter(c -> c.feeName().equals("SERVICE")).findFirst().orElseThrow();
+        assertEquals("10000.25", updated.unitPrice().toPlainString());
+        assertEquals(802520, updated.amount().intValueExact());
+        assertTrue(staff.get("/billing/print?periodId=" + reissued.id()).contains("80,25 m² × 10.000,25"));
     }
 
     private static void collect(Browser staff, long id, String balance, String amount, String method) throws Exception {

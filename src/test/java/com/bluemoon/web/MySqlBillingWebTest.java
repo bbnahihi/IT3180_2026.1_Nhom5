@@ -206,6 +206,10 @@ class MySqlBillingWebTest {
 
     @Test
     void receiptHistoryRetainsFilteredSelectionAndSingleReceiptActions() throws Exception {
+        String detail = resident.page("/payments?chargeId=" + first);
+        assertTrue(detail.contains("Thu trực tiếp"));
+        assertTrue(detail.contains(">" + DATE + "<"));
+        assertFalse(detail.contains("T00:00"), "Direct receipts store an accounting date only");
         String page = resident.page("/payments?q=OWN-A");
         assertTrue(page.contains("name=\"receipt_1\""));
         assertFalse(page.contains("name=\"receipt_2\""));
