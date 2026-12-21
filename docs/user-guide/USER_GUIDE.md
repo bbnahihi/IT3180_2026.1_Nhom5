@@ -23,6 +23,8 @@ Dữ liệu bị từ chối thì sửa theo nội dung báo lỗi rồi lưu l�
 
 Ban quản trị và kế toán đều có thể mở **Thu phí → Khoản thu** để tạo khoản thu, chọn cách tính, thêm đơn giá kèm ngày hiệu lực và bật hoặc ngừng áp dụng khoản thu.
 
+Nhập đơn giá với tối đa hai chữ số thập phân, không dùng dấu phân cách hàng nghìn. Cả `10000,25` và `10000.25` đều tương ứng với 10.000,25 đồng. Hệ thống giữ nguyên đơn giá khi tính phí và làm tròn thành tiền đến đồng sau khi tính số ngày áp dụng. Ví dụ, căn 80 m² tính đủ tháng với đơn giá này phải nộp 800.020 đồng.
+
 ### Các việc khác
 
 - **Yêu cầu - phản ánh** để xem yêu cầu mới, phân loại, cập nhật trạng thái và ghi chú xử lý.
@@ -65,7 +67,7 @@ Trong **Kỳ thu**, kế toán kiểm tra các khoản nợ, sao kê và giao d�
 ### Ghi nhận thanh toán
 
 1. Mở **Công nợ & thu tiền → Thu nợ** để tìm các khoản còn nợ theo căn hộ hoặc kỳ thu. Nút **Ghi nhận thanh toán** trên bảng điều khiển mở cùng trang với kỳ đang xem.
-2. Ở dòng cần thu, mở **Thao tác → Ghi nhận thanh toán**, rồi nhập người nộp, ngày thu, số tiền, hình thức thanh toán và mã đối chiếu.
+2. Ở dòng cần thu, mở **Thao tác → Ghi nhận thanh toán**, rồi nhập người nộp, ngày thu, số tiền, hình thức thanh toán và mã đối chiếu. Với phiếu thu, đóng góp và hóa đơn tiện ích, nhập số tiền nguyên bằng chữ số liền nhau. Ví dụ, nhập `10000` cho số tiền 10.000 đồng.
 3. Kiểm tra lại rồi lưu. Nếu số tiền lớn hơn dư nợ, kiểm tra phần chênh trước khi xác nhận. Trên desktop, chọn **Lưu và ghi số dư**. Màn hình thu nợ hiển thị số tiền nộp trước và mã căn. Ví dụ, khoản còn nợ 525.000 đồng và hộ nộp 600.000 đồng thì khoản đó được thanh toán đủ, 75.000 đồng còn lại được giữ cho kỳ sau của hộ.
 4. Mở **Lịch sử thu** để đối chiếu phiếu đã ghi và xuất CSV. Chọn một phiếu rồi bấm **Xuất PDF biên lai**. Để in nhiều phiếu trong cùng một lệnh, giữ Ctrl hoặc Shift khi chọn rồi bấm **In biên lai đã chọn**.
 
