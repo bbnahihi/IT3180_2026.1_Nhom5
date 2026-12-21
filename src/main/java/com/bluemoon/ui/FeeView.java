@@ -4,6 +4,7 @@ import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.CalculationBasis;
 import com.bluemoon.model.Domain.FeeType;
+import com.bluemoon.service.FeeService;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
@@ -66,8 +67,8 @@ final class FeeView extends VBox {
             case EXTERNAL_BILL -> "Theo hóa đơn nhà cung cấp";
             case VOLUNTARY -> "Theo số tiền thực nhận";
         }));
-        var rate = Ui.<FeeType>textColumn("Đơn giá gần nhất", 140, 148, fee -> fee.unitPrice() == null
-                ? "Chưa có đơn giá" : Ui.money(fee.unitPrice()));
+        var rate = Ui.formattedColumn("Đơn giá gần nhất", 140, 148, FeeType::unitPrice,
+                price -> price == null ? "Chưa có đơn giá" : Ui.money(price));
         rate.getStyleClass().add("money");
         table.getColumns().add(rate);
         table.getColumns().add(Ui.dateColumn("Hiệu lực từ", 100, 110, fee -> fee.effectiveFrom()));
@@ -169,9 +170,9 @@ final class FeeView extends VBox {
             CalculationBasis selectedBasis = basis.getValue();
             BigDecimal enteredPrice;
             try {
-                enteredPrice = mandatory ? decimal(price.getText()) : null;
-            } catch (NumberFormatException exception) {
-                Ui.error("Không tạo được khoản thu", new IllegalArgumentException("Đơn giá phải là một số hợp lệ."));
+                enteredPrice = mandatory ? FeeService.parseRate(price.getText()) : null;
+            } catch (IllegalArgumentException exception) {
+                Ui.error("Không tạo được khoản thu", exception);
                 return;
             }
             var enteredEffective = mandatory ? effective.getValue() : null;
@@ -208,9 +209,9 @@ final class FeeView extends VBox {
             event.consume();
             BigDecimal enteredPrice;
             try {
-                enteredPrice = decimal(price.getText());
-            } catch (NumberFormatException exception) {
-                Ui.error("Không lưu được đơn giá", new IllegalArgumentException("Đơn giá phải là một số hợp lệ."));
+                enteredPrice = FeeService.parseRate(price.getText());
+            } catch (IllegalArgumentException exception) {
+                Ui.error("Không lưu được đơn giá", exception);
                 return;
             }
             var enteredEffective = effective.getValue();
@@ -287,9 +288,5 @@ final class FeeView extends VBox {
         Label label = new Label(title);
         label.getStyleClass().add("bm-field-label");
         return label;
-    }
-
-    private static BigDecimal decimal(String value) {
-        return new BigDecimal(value.trim().replace(',', '.'));
     }
 }

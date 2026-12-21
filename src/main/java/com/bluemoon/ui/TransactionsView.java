@@ -22,7 +22,6 @@ import javafx.scene.layout.VBox;
 import java.awt.Desktop;
 import java.io.IOException;
 import java.net.URI;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 final class TransactionsView extends VBox {
@@ -185,9 +184,8 @@ final class TransactionsView extends VBox {
 
     private void exportVisibleRows() {
         if (table.getItems().isEmpty()) return;
-        DateTimeFormatter dateTime = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
         List<List<String>> rows = table.getItems().stream().map(payment -> List.of(
-                payment.paidAt().format(dateTime), payment.apartmentCode(), payment.householdName(),
+                Ui.date(payment.paidAt().toLocalDate()), payment.apartmentCode(), payment.householdName(),
                 payment.payerName(), payment.feeName(), payment.period(), payment.amount().toPlainString(),
                 payment.appliedAmount().toPlainString(), payment.amount().subtract(payment.appliedAmount()).toPlainString(),
                 payment.method() == PaymentMethod.CASH ? "Tiền mặt" : "Chuyển khoản", empty(payment.reference()),

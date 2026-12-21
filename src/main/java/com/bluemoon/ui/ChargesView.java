@@ -173,9 +173,7 @@ final class ChargesView extends VBox {
             }
         });
         table.getColumns().add(fee);
-        var period = column("Kỳ", ChargeSummary::period);
-        period.setMinWidth(82);
-        table.getColumns().add(period);
+        table.getColumns().add(Ui.periodColumn("Kỳ", 82, 82, ChargeSummary::period));
         if (!paymentPage) {
             table.getColumns().add(Ui.moneyColumn("Phải thu", ChargeSummary::amount));
             table.getColumns().add(Ui.moneyColumn("Đã thu", ChargeSummary::paid));
@@ -184,9 +182,7 @@ final class ChargesView extends VBox {
         balance.getStyleClass().add("balance");
         table.getColumns().add(balance);
         if (!paymentPage) table.getColumns().add(Ui.chargeStatusColumn(ChargeSummary::status));
-        var due = column("Hạn nộp", (ChargeSummary charge) -> Ui.date(charge.dueDate()));
-        due.setMinWidth(112);
-        table.getColumns().add(due);
+        table.getColumns().add(Ui.dateColumn("Hạn nộp", 112, 112, ChargeSummary::dueDate));
         var actions = Ui.<ChargeSummary>actionColumn("Thao tác", this::rowMenu);
         actions.setMinWidth(96);
         actions.setMaxWidth(96);
@@ -390,13 +386,16 @@ final class ChargesView extends VBox {
         table.setPlaceholder(Ui.empty("Chưa có giao dịch cho khoản thu này."));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         var dateTime = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-        table.getColumns().add(column("Ngày ghi nhận", item -> item.appliedAt().format(dateTime)));
-        table.getColumns().add(column("Phiếu thu", item -> "PT-" + item.receiptId()));
+        var appliedDate = Ui.<PaymentApplication, PaymentApplication>formattedColumn("Ngày ghi nhận", 112, 144,
+                Function.identity(), item -> item.fromCredit()
+                        ? item.appliedAt().format(dateTime) : Ui.date(item.appliedAt().toLocalDate()));
+        appliedDate.setComparator(java.util.Comparator.comparing(PaymentApplication::appliedAt));
+        table.getColumns().add(appliedDate);
+        table.getColumns().add(Ui.formattedColumn("Phiếu thu", 80, 90, PaymentApplication::receiptId, id -> "PT-" + id));
         table.getColumns().add(column("Hình thức", item -> item.fromCredit() ? "Số dư nộp trước"
                 : item.method() == PaymentMethod.CASH ? "Tiền mặt" : "Chuyển khoản"));
         table.getColumns().add(Ui.moneyColumn("Đã cấn trừ", item -> item.appliedAmount()));
         table.getColumns().add(column("Mã giao dịch", item -> item.reference() == null ? "—" : item.reference()));
-        table.getColumns().get(0).setPrefWidth(144);
         table.getColumns().get(2).setPrefWidth(120);
         table.getColumns().get(3).setPrefWidth(110);
         table.getItems().setAll(items);
@@ -502,7 +501,7 @@ final class ChargesView extends VBox {
             event.consume();
             BigDecimal received;
             try {
-                received = new BigDecimal(amount.getText().trim().replace(',', '.'));
+                received = Ui.parseVnd(amount.getText());
                 BillingRules.validatePayment(received, charge.balance());
             } catch (IllegalArgumentException exception) {
                 Ui.error("Không ghi nhận được thanh toán", exception);

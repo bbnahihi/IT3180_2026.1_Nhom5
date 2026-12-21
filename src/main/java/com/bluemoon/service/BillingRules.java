@@ -49,10 +49,15 @@ public final class BillingRules {
         BigDecimal amount = quantity(basis, areaM2, residentCount, motorcycleCount, carCount).multiply(unitPrice);
         if (prorationDate != null) {
             int monthDays = prorationDate.lengthOfMonth();
-            return amount.multiply(BigDecimal.valueOf(monthDays - prorationDate.getDayOfMonth() + 1))
+            amount = amount.multiply(BigDecimal.valueOf(monthDays - prorationDate.getDayOfMonth() + 1))
                     .divide(BigDecimal.valueOf(monthDays), 0, RoundingMode.HALF_UP);
+        } else {
+            amount = amount.setScale(0, RoundingMode.HALF_UP);
         }
-        return amount.setScale(0, RoundingMode.HALF_UP);
+        if (amount.precision() > 15) {
+            throw new IllegalArgumentException("Khoản phải thu vượt 999.999.999.999.999 đồng. Kiểm tra số lượng và đơn giá.");
+        }
+        return amount;
     }
 
     public static BigDecimal quantity(CalculationBasis basis, BigDecimal areaM2, int residentCount,

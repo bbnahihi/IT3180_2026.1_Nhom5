@@ -111,7 +111,18 @@ public final class FeeService {
         if (fee.active() != active) repository.setFeeActive(feeId, active);
     }
 
+    public static BigDecimal parseRate(String input) {
+        String value = input == null ? "" : input.strip();
+        if (!value.matches("[+-]?[0-9]{1,15}([.,][0-9]{1,2})?")) {
+            throw new IllegalArgumentException("Nhập đơn giá không phân nhóm hàng nghìn, ví dụ 10000,25 hoặc 10000.25.");
+        }
+        return new BigDecimal(value.replace(',', '.'));
+    }
+
     private static void validateRate(BigDecimal price, LocalDate effectiveFrom) {
+        if (price != null && price.compareTo(new BigDecimal("9999999999999.99")) > 0) {
+            throw new IllegalArgumentException("Đơn giá tối đa là 9.999.999.999.999,99 đồng.");
+        }
         if (price == null || price.signum() < 0 || price.scale() > 2) {
             throw new IllegalArgumentException("Đơn giá không được âm và có tối đa 2 chữ số thập phân.");
         }

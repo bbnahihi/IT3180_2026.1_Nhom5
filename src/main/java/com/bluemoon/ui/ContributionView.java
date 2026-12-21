@@ -309,9 +309,9 @@ final class ContributionView extends VBox {
             event.consume();
             BigDecimal value;
             try {
-                value = new BigDecimal(amount.getText().trim().replace(',', '.'));
-            } catch (NumberFormatException invalid) {
-                Ui.info("Kiểm tra số tiền", "Nhập số tiền đóng góp bằng chữ số.");
+                value = Ui.parseVnd(amount.getText());
+            } catch (IllegalArgumentException invalid) {
+                Ui.info("Kiểm tra số tiền", invalid.getMessage());
                 return;
             }
             if (!commitDates(receivedOn)) return;

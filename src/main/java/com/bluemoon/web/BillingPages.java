@@ -95,7 +95,7 @@ public final class BillingPages {
         app.page("/fees", "Danh mục khoản thu", this::fees, ADMIN, ACCOUNTANT);
         app.action("/fees/create", "/fees", this::createFee, ADMIN, ACCOUNTANT);
         app.action("/fees/rate", "/fees", v -> fees.addRate(v.user(), v.id("feeId"),
-                decimal(v, "price", "đơn giá", true), date(v, "effectiveFrom", "ngày hiệu lực", true)), ADMIN, ACCOUNTANT);
+                FeeService.parseRate(v.get("price")), date(v, "effectiveFrom", "ngày hiệu lực", true)), ADMIN, ACCOUNTANT);
         app.action("/fees/active", "/fees", v -> fees.setActive(v.user(), v.id("feeId"),
                 v.checked("active")), ADMIN, ACCOUNTANT);
 
@@ -189,7 +189,7 @@ public final class BillingPages {
         CalculationBasis basis = choice(v, "basis", CalculationBasis.class, "cách tính", true);
         boolean required = basis != CalculationBasis.VOLUNTARY;
         fees.create(v.user(), v.get("code"), v.get("name"), required, basis,
-                required ? decimal(v, "price", "đơn giá", true) : null,
+                required ? FeeService.parseRate(v.get("price")) : null,
                 required ? date(v, "effectiveFrom", "ngày hiệu lực", true) : null);
     }
 
@@ -597,10 +597,11 @@ public final class BillingPages {
             chargeSection = paymentForm(v, charge);
         } else if (chargeId != null && v.user().role() == RESIDENT) {
             chargeSection = section("Giao dịch đã cấn trừ vào khoản thu", table("Giao dịch cấn trừ khoản " + PaymentQr.reference(chargeId),
-                    List.of("Phiếu thu", "Mã giao dịch", "Hình thức", "Thời điểm", "Đã cấn trừ", "Nguồn"),
+                    List.of("Phiếu thu", "Mã giao dịch", "Hình thức", "Ngày ghi nhận", "Đã cấn trừ", "Nguồn"),
                     collection.paymentsForCharge(v.user(), chargeId).stream().map(p -> List.of(
                             link("/payments/receipt?paymentId=" + p.receiptId(), "#" + p.receiptId()), text(p.reference()),
-                            text(METHODS.get(p.method())), text(p.appliedAt()), money(p.appliedAmount()),
+                            text(METHODS.get(p.method())), text(p.fromCredit() ? p.appliedAt() : p.appliedAt().toLocalDate()),
+                            money(p.appliedAmount()),
                             text(p.fromCredit() ? "Tiền nộp trước" : "Thu trực tiếp"))).toList()));
         }
         String receiptAction = v.user().role() == ACCOUNTANT ? "Xử lý phiếu thu PT-" : "Lịch sử xử lý PT-";
@@ -925,8 +926,8 @@ public final class BillingPages {
     private static BigDecimal decimal(WebApp.View v, String name, String label, boolean required) {
         String value = v.get(name).strip();
         if (!required && value.isEmpty()) return null;
-        if (!value.matches("[+-]?[0-9]{1,15}(\\.[0-9]{1,2})?")) {
-            throw new IllegalArgumentException("Nhập " + label + " hợp lệ. Dùng dấu chấm cho phần thập phân.");
+        if (!value.matches("[+-]?[0-9]{1,15}(\\.0{1,2})?")) {
+            throw new IllegalArgumentException("Nhập " + label + " nguyên VND, không dùng dấu phân cách hàng nghìn.");
         }
         return new BigDecimal(value);
     }

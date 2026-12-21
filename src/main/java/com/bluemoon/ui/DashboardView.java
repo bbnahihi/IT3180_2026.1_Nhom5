@@ -41,7 +41,6 @@ import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,7 +52,6 @@ import java.util.stream.Collectors;
 
 final class DashboardView extends VBox {
     private static final Locale VIETNAMESE = Locale.forLanguageTag("vi-VN");
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     private static final int DEBT_PAGE_SIZE = 4;
     private static final int BILL_VISIBLE_ROWS = 6;
     private static final int ROW_HEIGHT = 44;
@@ -181,7 +179,7 @@ final class DashboardView extends VBox {
             heading.getChildren().add(print);
         }
         var recent = paymentFeed(accountant ? "Giao dịch hôm nay" : "Giao dịch gần đây", accountant ? "Lịch sử thu" : "Xem tất cả",
-                data.payments(), false, accountant, today);
+                data.payments(), false, accountant);
         body.getChildren().setAll(cards, columns(62, 1, debtSnapshot(period, accountant, followUp), recent));
     }
 
@@ -305,7 +303,7 @@ final class DashboardView extends VBox {
         }
 
         var bill = residentBill(data);
-        var payments = paymentFeed("Nộp tiền gần đây", "Lịch sử nộp tiền", data.payments(), true, false, LocalDate.now(VIETNAM));
+        var payments = paymentFeed("Nộp tiền gần đây", "Lịch sử nộp tiền", data.payments(), true, false);
         var details = billDetails(data);
         var requests = card("dashboard-panel", panelTitle("Yêu cầu của tôi", "Xem tất cả", navigation.openRequests()));
         if (data.requests().isEmpty()) {
@@ -379,7 +377,7 @@ final class DashboardView extends VBox {
     }
 
     private VBox paymentFeed(String title, String linkText, List<PaymentRecord> payments, boolean resident,
-                             boolean showCount, LocalDate today) {
+                             boolean showCount) {
         var header = panelTitle(title, linkText, navigation.openHistory());
         if (showCount) header.getChildren().add(1, Ui.label(Integer.toString(payments.size()), "bm-count-tag"));
         var feed = card("dashboard-panel", header);
@@ -388,10 +386,9 @@ final class DashboardView extends VBox {
             return feed;
         }
         for (var payment : payments.stream().limit(resident ? 2 : 4).toList()) {
-            LocalDate date = payment.paidAt().toLocalDate();
-            String day = date.equals(today) ? payment.paidAt().format(TIME) : Ui.date(date);
+            String day = Ui.date(payment.paidAt().toLocalDate());
             String name = resident ? "Kỳ " + payment.period() : payment.payerName();
-            String detail = resident ? Ui.date(date) + " · " + paymentMethod(payment)
+            String detail = resident ? day + " · " + paymentMethod(payment)
                     : payment.apartmentCode() + " · " + paymentMethod(payment);
             var value = new VBox(Ui.label(Ui.money(payment.amount()), "bm-money-strong"));
             if (!resident) value.getChildren().add(Ui.label(day, "bm-caption"));

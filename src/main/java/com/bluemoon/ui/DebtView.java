@@ -108,8 +108,8 @@ final class DebtView extends VBox {
         var credit = Ui.<HouseholdDebt>moneyColumn("Số dư nộp trước", HouseholdDebt::creditBalance);
         credit.setMinWidth(140);
         table.getColumns().add(credit);
-        table.getColumns().add(column("Lần thu cuối", 155, row -> row.lastPaidAt() == null ? "—"
-                : row.lastPaidAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))));
+        table.getColumns().add(Ui.dateColumn("Ngày thu cuối", 112, 155,
+                row -> row.lastPaidAt() == null ? null : row.lastPaidAt().toLocalDate()));
         table.getColumns().add(column("Tầng", 72, row -> Integer.toString(row.floor())));
         table.getColumns().add(column("Diện tích", 96, row -> row.areaM2().stripTrailingZeros().toPlainString() + " m²"));
         table.getColumns().add(column("Nhân khẩu", 100, row -> Integer.toString(row.residentCount())));

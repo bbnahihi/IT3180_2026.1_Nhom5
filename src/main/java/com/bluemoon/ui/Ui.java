@@ -47,6 +47,11 @@ final class Ui {
     private static final DateTimeFormatter DATE_INPUT = DateTimeFormatter.ofPattern("d/M/uuuu")
             .withResolverStyle(ResolverStyle.STRICT);
 
+    static {
+        // Unit prices retain fractional đồng. Settled amounts are already whole đồng.
+        CURRENCY.setMaximumFractionDigits(2);
+    }
+
     private Ui() {}
 
     static Label label(String value, String style) {
@@ -245,6 +250,14 @@ final class Ui {
         Region region = new Region();
         HBox.setHgrow(region, Priority.ALWAYS);
         return region;
+    }
+
+    static BigDecimal parseVnd(String input) {
+        String value = input == null ? "" : input.strip();
+        if (!value.matches("[0-9]{1,15}")) {
+            throw new IllegalArgumentException("Nhập số tiền nguyên VND bằng chữ số, không dùng dấu phân cách. Ví dụ 10000.");
+        }
+        return new BigDecimal(value);
     }
 
     static String money(BigDecimal value) {

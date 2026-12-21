@@ -33,10 +33,7 @@ public final class ContributionService {
 
     public void record(AppUser user, Contribution contribution) throws SQLException {
         AccessRules.requireRole(user, Role.ACCOUNTANT);
-        if (contribution == null || contribution.amount() == null || contribution.amount().signum() <= 0
-                || contribution.amount().stripTrailingZeros().scale() > 0) {
-            throw new IllegalArgumentException("Số tiền đóng góp phải là số nguyên VND dương.");
-        }
+        BillingRules.validatePaymentAmount(contribution == null ? null : contribution.amount());
         if (contribution.receivedOn() == null || contribution.receivedOn().isAfter(LocalDate.now(VIETNAM))) {
             throw new IllegalArgumentException("Ngày nhận không được lớn hơn ngày hiện tại.");
         }

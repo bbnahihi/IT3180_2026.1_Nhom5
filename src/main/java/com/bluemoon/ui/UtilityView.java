@@ -226,10 +226,9 @@ final class UtilityView extends VBox {
             event.consume();
             BigDecimal enteredAmount;
             try {
-                enteredAmount = new BigDecimal(amount.getText().trim());
-            } catch (NumberFormatException exception) {
-                Ui.error("Không lưu được hóa đơn tiện ích",
-                        new IllegalArgumentException("Số tiền phải là một số hợp lệ."));
+                enteredAmount = Ui.parseVnd(amount.getText());
+            } catch (IllegalArgumentException exception) {
+                Ui.error("Không lưu được hóa đơn tiện ích", exception);
                 return;
             }
             Apartment selectedApartment = apartment.getValue();
