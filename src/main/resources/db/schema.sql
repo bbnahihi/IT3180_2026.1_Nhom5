@@ -292,6 +292,7 @@ CREATE TABLE IF NOT EXISTS charges (
     quantity_snapshot DECIMAL(10, 2) NOT NULL,
     unit_price_snapshot DECIMAL(15, 2) NOT NULL,
     service_move_in_date_snapshot DATE NULL,
+    vehicle_days_snapshot INT UNSIGNED NULL,
     amount DECIMAL(15, 0) NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_charge_apartment_fee_period (apartment_id, fee_type_id, billing_period_id),
