@@ -200,7 +200,58 @@ class MySqlSprint2BillingTest {
     }
 
     @Test
-    void parkingCountsOnlyActiveVehiclesAndPreservesIssuedSnapshots() throws SQLException {
+    void supplementForLeapDayArrivalBillsOnlyTheRegisteredDay() throws SQLException {
+        var month = YearMonth.of(2092, 2);
+        var period = issue(month);
+        long home = addApartment(TEST_APARTMENT);
+        repository.saveApartment(new Apartment(home, TEST_APARTMENT, "HK-" + TEST_APARTMENT,
+                BigDecimal.valueOf(48), "QA Sprint 2", "0900000000", month.atDay(1),
+                com.bluemoon.model.Domain.OccupancyStatus.OCCUPIED, true, month.atEndOfMonth()));
+        vehicles.register(admin, home, VehicleType.MOTORCYCLE, "98QA-29101", month.atEndOfMonth());
+        vehicles.register(admin, home, VehicleType.CAR, "98QA-29102", month.atEndOfMonth());
+        var car = vehicles.list(admin).stream().filter(v -> v.apartmentId() == home && v.type() == VehicleType.CAR)
+                .findFirst().orElseThrow();
+        vehicles.deactivate(admin, car.id(), month.atEndOfMonth());
+        var billing = new BillingService(repository);
+        var preview = billing.previewSupplement(billingAccountant, period.id());
+        var published = billing.supplement(billingAccountant, period.id(), preview.token());
+        assertEquals(preview.totalAmount(), published.totalAmount());
+        var bike = charge(period, TEST_APARTMENT, "Phí gửi xe máy");
+        assertCharge(bike, CalculationBasis.PER_MOTORCYCLE, 1, 70_000, 2_414, ChargeStatus.UNPAID);
+        assertEquals(29, bike.vehicleDays().monthDays());
+        assertEquals(1, bike.vehicleDays().total());
+        assertCharge(charge(period, TEST_APARTMENT, "Phí gửi ô tô"), CalculationBasis.PER_CAR,
+                0, 1_200_000, 0, ChargeStatus.NO_CHARGE);
+        assertDebt(period, TEST_APARTMENT, 16_552 + 11_586 + 2_414, 0, 30_552);
+    }
+
+    @Test
+    void transferringOnApril30BillsOneDayToTheNewApartment() throws Exception {
+        long first = addApartment(TEST_APARTMENT);
+        long second = addApartment("Q3002");
+        String plate = "98QA-29103";
+        vehicles.register(admin, first, VehicleType.MOTORCYCLE, plate, APRIL.atDay(1));
+        var bike = vehicles.list(admin).stream().filter(v -> v.apartmentId() == first).findFirst().orElseThrow();
+        vehicles.deactivate(admin, bike.id(), APRIL.atEndOfMonth());
+        vehicles.register(admin, second, VehicleType.MOTORCYCLE, plate, APRIL.atEndOfMonth());
+
+        var period = issue(APRIL);
+        var previous = charge(period, TEST_APARTMENT, "Phí gửi xe máy");
+        var current = charge(period, "Q3002", "Phí gửi xe máy");
+        assertEquals(29, previous.vehicleDays().total());
+        assertEquals(67_667, previous.amount().intValueExact());
+        assertEquals(1, current.vehicleDays().total());
+        assertEquals(2_333, current.amount().intValueExact());
+        assertDebt(period, "Q3002", 818_333, 0, 818_333);
+        collections.recordPayment(billingAccountant, current.id(), BigDecimal.valueOf(2_333), "QA",
+                java.time.LocalDate.now(com.bluemoon.model.Domain.VIETNAM),
+                com.bluemoon.model.Domain.PaymentMethod.CASH, "QA-DEBT-" + current.id(), null);
+        assertEquals(ChargeStatus.PAID, charge(period, "Q3002", "Phí gửi xe máy").status());
+        assertDebt(period, "Q3002", 818_333, 2_333, 816_000);
+    }
+
+    @Test
+    void parkingCountsRegisteredDaysAndPreservesIssuedSnapshots() throws SQLException {
         long apartment = addApartment(TEST_APARTMENT);
         vehicles.register(admin, apartment, VehicleType.MOTORCYCLE, "98QA-29001", APRIL.atDay(1));
         vehicles.register(admin, apartment, VehicleType.MOTORCYCLE, "98QA-29002", APRIL.atEndOfMonth());
@@ -225,9 +276,11 @@ class MySqlSprint2BillingTest {
         var april = issue(APRIL);
         var motorcycle = charge(april, TEST_APARTMENT, "Phí gửi xe máy");
         var car = charge(april, TEST_APARTMENT, "Phí gửi ô tô");
-        assertCharge(motorcycle, CalculationBasis.PER_MOTORCYCLE, 2, 70_000, 140_000, ChargeStatus.UNPAID);
-        assertCharge(car, CalculationBasis.PER_CAR, 1, 1_200_000, 1_200_000, ChargeStatus.UNPAID);
-        assertDebt(april, TEST_APARTMENT, 2_156_000, 0, 2_156_000);
+        assertCharge(motorcycle, CalculationBasis.PER_MOTORCYCLE, 2, 70_000, 72_333, ChargeStatus.UNPAID);
+        assertEquals(31, motorcycle.vehicleDays().total());
+        assertCharge(car, CalculationBasis.PER_CAR, 1, 1_200_000, 760_000, ChargeStatus.UNPAID);
+        assertEquals(19, car.vehicleDays().total());
+        assertDebt(april, TEST_APARTMENT, 1_648_333, 0, 1_648_333);
 
         for (var vehicle : registrations) {
             if (vehicle.licensePlate().endsWith("29002")) {
@@ -240,9 +293,9 @@ class MySqlSprint2BillingTest {
         assertCharge(charge(may, TEST_APARTMENT, "Phí gửi ô tô"), CalculationBasis.PER_CAR,
                 0, 1_200_000, 0, ChargeStatus.NO_CHARGE);
         assertCharge(charge(april, TEST_APARTMENT, "Phí gửi xe máy"), CalculationBasis.PER_MOTORCYCLE,
-                2, 70_000, 140_000, ChargeStatus.UNPAID);
+                2, 70_000, 72_333, ChargeStatus.UNPAID);
         assertCharge(charge(april, TEST_APARTMENT, "Phí gửi ô tô"), CalculationBasis.PER_CAR,
-                1, 1_200_000, 1_200_000, ChargeStatus.UNPAID);
+                1, 1_200_000, 760_000, ChargeStatus.UNPAID);
     }
 
     @Test

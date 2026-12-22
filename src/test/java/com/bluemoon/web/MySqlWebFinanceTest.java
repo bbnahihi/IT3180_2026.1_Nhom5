@@ -18,6 +18,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -470,7 +471,60 @@ class MySqlWebFinanceTest {
                 assertEquals(9156750, outstanding);
             }
             repo.createUser("admin", BCrypt.hashpw(PASSWORD, BCrypt.gensalt(4)), "QA Admin", Role.ADMIN, null, "admin@example.test", null);
-            verifyNewHousehold(new Browser(staff.origin.getPort(), "admin"), staff, repo);
+            var admin = new Browser(staff.origin.getPort(), "admin");
+            verifyNewHousehold(admin, staff, repo);
+            verifyDailyParking(admin, staff, repo, new ResidentNoticeRepository(db));
+        }
+    }
+
+    private static void verifyDailyParking(Browser admin, Browser staff, AppRepository repo,
+                                           ResidentNoticeRepository notices) throws Exception {
+        staff.save("/fees/create", Map.of("code", "BIKE", "name", "Xe máy QA", "basis", "PER_MOTORCYCLE",
+                "price", "70000", "effectiveFrom", "2026-01-01"));
+        admin.save("/fees/create", Map.of("code", "CAR", "name", "Ô tô QA", "basis", "PER_CAR",
+                "price", "1000000", "effectiveFrom", "2026-01-01"));
+        var car = repo.listFeeTypes().stream().filter(f -> f.code().equals("CAR")).findFirst().orElseThrow();
+        staff.save("/fees/rate", Map.of("feeId", String.valueOf(car.id()), "price", "1200000",
+                "effectiveFrom", "2026-04-01"));
+        staff.save("/fees/rate", Map.of("feeId", String.valueOf(car.id()), "price", "1500000",
+                "effectiveFrom", "2026-04-15"));
+        admin.save("/vehicles/register", Map.of("apartmentId", "1", "type", "MOTORCYCLE", "plate", "29B1-12345", "registeredFrom", "2026-03-31"));
+        admin.save("/vehicles/register", Map.of("apartmentId", "1", "type", "MOTORCYCLE", "plate", "29B1-12346", "registeredFrom", "2026-04-30"));
+        admin.save("/vehicles/register", Map.of("apartmentId", "1", "type", "CAR", "plate", "30A-11223", "registeredFrom", "2026-03-31"));
+        var april = Map.of("period", "2026-04", "issueDate", "2026-04-01", "dueDate", "2026-05-15");
+        var old = staff.preview(april);
+        var vehicle = repo.listVehicles().stream().filter(v -> v.licensePlate().equals("30A-11223")).findFirst().orElseThrow();
+        admin.save("/vehicles/deactivate", Map.of("id", String.valueOf(vehicle.id()), "stoppedOn", "2026-04-09"));
+        admin.save("/vehicles/register", Map.of("apartmentId", "1", "type", "CAR", "plate", "30A-11223", "registeredFrom", "2026-04-20"));
+        staff.save("/billing/issue", old);
+        assertFalse(repo.listBillingPeriods().stream().anyMatch(p -> p.month() == 4), "Changed vehicle days invalidate the preview");
+        staff.issue(april);
+        var period = repo.listBillingPeriods().stream().filter(p -> p.month() == 4).findFirst().orElseThrow();
+        var charges = repo.listCharges(period.id(), "", 1L);
+        var bike = charges.stream().filter(c -> c.feeName().equals("Xe máy QA")).findFirst().orElseThrow();
+        var auto = charges.stream().filter(c -> c.feeName().equals("Ô tô QA")).findFirst().orElseThrow();
+        assertEquals(2, bike.quantity().intValueExact());
+        assertEquals(72333, bike.amount().intValueExact()); // 30 + 1 days
+        assertEquals(1, auto.quantity().intValueExact());
+        assertEquals(760000, auto.amount().intValueExact()); // 8 + 11 days, one plate
+        assertTrue(repo.listCharges(period.id(), "Xe máy QA", 2L).getFirst().amount().signum() == 0);
+        var current = repo.listVehicles().stream().filter(v -> v.active() && v.licensePlate().equals("30A-11223")).findFirst().orElseThrow();
+        admin.save("/vehicles/deactivate", Map.of("id", String.valueOf(current.id()), "stoppedOn", "2026-04-21"));
+        String print = staff.get("/billing/print?periodId=" + period.id());
+        assertTrue(print.contains("19 ngày gửi ô tô × 1.200.000 / 30 ngày"));
+        assertTrue(print.contains("31 ngày gửi xe máy × 70.000 / 30 ngày"));
+        assertTrue(staff.get("/billing/invoice?periodId=" + period.id() + "&apartmentId=1&format=csv").contains("19 ngày gửi ô tô"));
+        notices.send(period.id(), java.util.Set.of(1L), ResidentNotice.Kind.FEE_NOTICE, java.time.LocalDate.of(2026, 4, 30), 1);
+        assertTrue(notices.list(1L).stream().anyMatch(n -> n.body() != null && n.body().contains("19 ngày gửi ô tô × 1.200.000 / 30 ngày")));
+        staff.issue(Map.of("period", "2026-03", "issueDate", "2026-03-01", "dueDate", "2026-04-15"));
+        var march = repo.listBillingPeriods().stream().filter(p -> p.month() == 3).findFirst().orElseThrow();
+        assertEquals(32258, repo.listCharges(march.id(), "Ô tô QA", 1L).getFirst().amount().intValueExact());
+        assertEquals(2258, repo.listCharges(march.id(), "Xe máy QA", 1L).getFirst().amount().intValueExact());
+        String invoice = "/billing/invoice?periodId=" + march.id() + "&apartmentId=1";
+        for (String path : List.of(invoice, invoice + "&format=csv")) {
+            String body = staff.get(path);
+            assertTrue(body.contains("1 ngày gửi xe máy × 70.000 / 31 ngày = 2.258 VND"), path);
+            assertTrue(body.contains("1 ngày gửi ô tô × 1.000.000 / 31 ngày = 32.258 VND"), path);
         }
     }
 

@@ -362,7 +362,7 @@ async function check(browser, channel, i) {
                 await page.waitForURL(url => url.pathname === '/billing/preview');
                 const body = await page.locator('body').innerText();
                 assert.match(body, /Sẽ tạo 44 khoản/);
-                assert.match(body, /Tổng phải thu trước bù trừ 16\.042\.500/);
+                assert.match(body, /Tổng phải thu trước bù trừ 16\.044\.758/); // Includes 2,258 for B809 on Dec 31.
                 const submission = await page.locator('form[action="/billing/issue"]').evaluate(form => {
                     const button = form.querySelector('button');
                     let accepted = 0;
@@ -377,6 +377,13 @@ async function check(browser, channel, i) {
                 assert.match(issued, /^\d+$/);
                 const issuedLink = page.locator(`a[href="/billing?periodId=${issued}"]`);
                 assert.equal(await issuedLink.textContent(), 'Xem sổ 12/2026');
+                const statements = await page.context().newPage();
+                await statements.goto(`${origin}/billing/print?periodId=${issued}`);
+                const b809 = await statements.locator('.invoice').filter({ hasText: 'Căn hộ B809' }).innerText();
+                assert.ok(b809.includes('1 ngày gửi xe máy × 70.000 / 31 ngày = 2.258 VND'));
+                assert.ok(b809.includes('31 ngày gửi ô tô × 1.200.000 / 31 ngày = 1.200.000 VND'));
+                console.log(channel, 'B809 December statement verified for one motorcycle day and 31 car days');
+                await statements.close();
                 await page.getByText('Xóa kỳ thu', { exact: true }).click();
                 const cleanup = page.locator('form[action="/billing/delete"]');
                 assert.equal(await cleanup.locator('[name=periodId]').inputValue(), issued);

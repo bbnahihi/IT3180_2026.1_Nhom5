@@ -4,6 +4,7 @@ services:
     volumes: !override
       - ./src/main/resources/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./database/demo-data.sql:/docker-entrypoint-initdb.d/02-demo.sql:ro
+      - ./src/test/web/parking.sql:/docker-entrypoint-initdb.d/03-parking.sql:ro
     tmpfs: [/var/lib/mysql]
   proxy:
     ports: !override

@@ -2,6 +2,7 @@ package com.bluemoon.service;
 
 import com.bluemoon.model.Domain.CalculationBasis;
 import com.bluemoon.model.Domain.ChargeStatus;
+import com.bluemoon.model.Domain.VehicleDays;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -23,6 +24,34 @@ class BillingRulesTest {
     void calculatesAreaBasedFeeAndRoundsToWholeDong() {
         assertEquals(new BigDecimal("131250"), BillingRules.calculate(
                 CalculationBasis.PER_M2, new BigDecimal("52.5"), new BigDecimal("2500")));
+    }
+
+    @Test
+    void parkingUsesMonthlyPriceAndRoundsOnceAcrossVehicles() {
+        for (int monthDays = 28; monthDays <= 31; monthDays++) {
+            for (int total = 0; total <= 4 * monthDays; total++) {
+                long expected = (7000025L * total + 50L * monthDays) / (100L * monthDays);
+                assertEquals(BigDecimal.valueOf(expected), BillingRules.parkingFee(
+                        new BigDecimal("70000.25"), new VehicleDays(total, monthDays)));
+            }
+        }
+        assertEquals(BigDecimal.ONE, BillingRules.parkingFee(BigDecimal.ONE, new VehicleDays(15, 30)));
+        assertThrows(IllegalArgumentException.class, () -> BillingRules.calculate(
+                CalculationBasis.PER_CAR, BigDecimal.TEN, BigDecimal.ONE, 0, 0, 1));
+        assertThrows(IllegalArgumentException.class, () -> BillingRules.parkingFee(
+                new BigDecimal("9999999999999.99"), new VehicleDays(3030, 30)));
+    }
+
+    @Test
+    void parkingRequiresValidRegistrationDaysAndRate() {
+        assertThrows(IllegalArgumentException.class, () -> BillingRules.calculate(
+                CalculationBasis.PER_MOTORCYCLE, BigDecimal.TEN, BigDecimal.ONE, 0));
+        assertThrows(IllegalArgumentException.class, () -> new VehicleDays(-1, 30));
+        assertThrows(IllegalArgumentException.class, () -> new VehicleDays(1, 27));
+        assertThrows(IllegalArgumentException.class, () -> new VehicleDays(1, 32));
+        assertThrows(IllegalArgumentException.class, () -> BillingRules.parkingFee(BigDecimal.TEN, null));
+        assertThrows(IllegalArgumentException.class, () -> BillingRules.parkingFee(
+                BigDecimal.ONE.negate(), new VehicleDays(1, 30)));
     }
 
     @Test

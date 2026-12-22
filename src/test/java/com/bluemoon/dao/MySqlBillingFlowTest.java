@@ -375,6 +375,11 @@ class MySqlBillingFlowTest {
             assertEquals(8, dashboard.apartmentCount());
             simulateLegacyPayment(database, serviceCharge.id(), LocalDate.now().minusDays(1),
                     new BigDecimal("100000"), accountantId);
+            new DatabaseBootstrap(database).initialize();
+            var legacyBike = repository.listCharges(period.id(), "A101").stream()
+                    .filter(charge -> charge.id() == motorcycleCharge.id()).findFirst().orElseThrow();
+            assertNull(legacyBike.vehicleDays());
+            assertEquals(motorcycleCharge.amount(), legacyBike.amount());
             assertTrue(hasCheckConstraint(database, "payments", "chk_payment_applied"));
             var migratedReceipt = repository.listPayments("A101").getFirst();
             assertEquals("Chưa ghi nhận", migratedReceipt.payerName());
@@ -878,6 +883,7 @@ class MySqlBillingFlowTest {
                                               BigDecimal amount, long userId) throws Exception {
         try (Connection connection = database.openConnection()) {
             try (Statement alter = connection.createStatement()) {
+                alter.executeUpdate("ALTER TABLE charges DROP COLUMN vehicle_days_snapshot");
                 alter.executeUpdate("ALTER TABLE payments DROP CHECK chk_payment_applied,"
                         + " DROP COLUMN payer_name, DROP COLUMN applied_amount");
             }
