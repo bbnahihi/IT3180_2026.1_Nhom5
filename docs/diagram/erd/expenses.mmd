@@ -1,0 +1,52 @@
+---
+title: "Chi phí và nhà thầu"
+---
+erDiagram
+    direction LR
+    expenses {
+        BIGINT id PK
+        DATE expense_date
+        BIGINT revision
+        VARCHAR category "VARCHAR(100)"
+        VARCHAR description "VARCHAR(500)"
+        DECIMAL amount "DECIMAL(15,0)"
+        BIGINT recorded_by FK
+        TIMESTAMP created_at
+    }
+    expense_history {
+        BIGINT id PK
+        BIGINT expense_id FK
+        DATE before_date
+        VARCHAR before_category "VARCHAR(100)"
+        VARCHAR before_description "VARCHAR(500)"
+        DECIMAL before_amount "DECIMAL(15,0)"
+        DATE after_date
+        VARCHAR after_category "VARCHAR(100)"
+        VARCHAR after_description "VARCHAR(500)"
+        DECIMAL after_amount "DECIMAL(15,0)"
+        BIGINT edited_by FK
+        TIMESTAMP edited_at
+    }
+    contractors {
+        BIGINT id PK
+        VARCHAR name "VARCHAR(120)"
+        VARCHAR service "VARCHAR(100)"
+        VARCHAR phone "VARCHAR(20) ?"
+        BIGINT created_by FK
+    }
+    contractor_expenses {
+        BIGINT expense_id PK, FK
+        BIGINT contractor_id FK
+        BIGINT linked_by FK
+        TIMESTAMP linked_at
+    }
+    app_users {
+        BIGINT id PK
+    }
+    app_users ||..o{ expenses : "recorded_by"
+    expenses ||..o{ expense_history : "expense_id"
+    app_users ||..o{ expense_history : "edited_by"
+    app_users ||..o{ contractors : "created_by"
+    expenses ||--o| contractor_expenses : "expense_id"
+    contractors ||..o{ contractor_expenses : "contractor_id"
+    app_users ||..o{ contractor_expenses : "linked_by"

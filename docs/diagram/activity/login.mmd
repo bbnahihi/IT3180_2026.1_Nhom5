@@ -1,0 +1,19 @@
+---
+title: "Đăng nhập và mở phiên"
+---
+flowchart TD
+    start((●))
+    start --> s0("Nhập thông tin đăng nhập")
+    s0 --> s1("Chuẩn hóa định danh và tìm tài khoản")
+    s1 --> s2{"Tài khoản hợp lệ và không bị khóa?"}
+    s2 -->|Có| s3{"Mật khẩu đúng?"}
+    s3 -->|Có| s4{"Phiên còn hợp lệ?"}
+    s4 -->|Có| s5("Đặt lại bộ đếm đăng nhập sai")
+    s5 --> s6("Mở màn hình theo vai trò")
+    s6 --> finish((◉))
+    s2 -->|Không| err2("Từ chối đăng nhập")
+    err2 --> stop2((◉))
+    s3 -->|Không| err3("Ghi lần sai và kiểm tra ngưỡng khóa")
+    err3 --> stop3((◉))
+    s4 -->|Không| err4("Từ chối phiên đã hết hiệu lực")
+    err4 --> stop4((◉))

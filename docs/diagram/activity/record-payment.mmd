@@ -1,0 +1,19 @@
+---
+title: "Ghi nhận thanh toán"
+---
+flowchart TD
+    start((●))
+    start --> s0("Chọn khoản nợ và nhập thông tin phiếu thu")
+    s0 --> s1{"Thu vượt dư nợ?"}
+    s1 -->|Không| s2("Kiểm tra người nộp, ngày thu và mã giao dịch")
+    s2 --> s3("Khóa mã giao dịch và dòng công nợ")
+    s3 --> s4{"Mã mới, kỳ mở và số dư hợp lệ?"}
+    s4 -->|Có| s5("Lưu phiếu, gạch nợ và ghi có phần dư nếu có")
+    s5 --> s6("Ghi thông báo cho tài khoản cư dân và xác nhận giao dịch")
+    s6 --> s7("Trả biên lai và cập nhật công nợ")
+    s7 --> finish((◉))
+    s1 -->|Có| err1("Yêu cầu xác nhận phần tiền dư")
+    err1 -->|Đồng ý| s2
+    err1 -->|Sửa số tiền| s0
+    s4 -->|Không| err4("Hoàn tác và báo nguyên nhân")
+    err4 --> stop4((◉))

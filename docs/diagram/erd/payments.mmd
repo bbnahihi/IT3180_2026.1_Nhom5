@@ -1,0 +1,66 @@
+---
+title: "Thanh toán, điều chỉnh và tiền dư"
+---
+erDiagram
+    direction LR
+    payments {
+        BIGINT id PK
+        BIGINT charge_id FK
+        TIMESTAMP paid_at
+        TIMESTAMP recorded_at "?"
+        VARCHAR payer_name "VARCHAR(50)"
+        DECIMAL amount "DECIMAL(15,0)"
+        DECIMAL applied_amount "DECIMAL(15,0)"
+        ENUM method
+        VARCHAR reference "VARCHAR(120) ?"
+        VARCHAR reference_key UK "VARCHAR(120) ?"
+        VARCHAR note "VARCHAR(500) ?"
+        BIGINT recorded_by FK
+    }
+    payment_corrections {
+        BIGINT id PK
+        BIGINT payment_id FK
+        ENUM kind
+        DECIMAL cash_delta "DECIMAL(15,0)"
+        DECIMAL allocation_delta "DECIMAL(15,0)"
+        DATE effective_date
+        VARCHAR reason "VARCHAR(500)"
+        BIGINT recorded_by FK
+        TIMESTAMP recorded_at
+        VARCHAR idempotency_key UK "VARCHAR(120)"
+    }
+    payment_reference_locks {
+        VARCHAR reference_key PK "VARCHAR(120)"
+    }
+    apartment_credits {
+        BIGINT id PK
+        BIGINT apartment_id FK
+        BIGINT source_payment_id FK, UK
+        DECIMAL amount "DECIMAL(15,0)"
+        DECIMAL remaining_amount "DECIMAL(15,0)"
+        TIMESTAMP created_at
+    }
+    credit_applications {
+        BIGINT id PK
+        BIGINT credit_id FK
+        BIGINT charge_id FK
+        DECIMAL amount "DECIMAL(15,0)"
+        TIMESTAMP applied_at
+    }
+    charges {
+        BIGINT id PK
+    }
+    app_users {
+        BIGINT id PK
+    }
+    apartments {
+        BIGINT id PK
+    }
+    charges ||..o{ payments : "charge_id"
+    app_users ||..o{ payments : "recorded_by"
+    payments ||..o{ payment_corrections : "payment_id"
+    app_users ||..o{ payment_corrections : "recorded_by"
+    apartments ||..o{ apartment_credits : "apartment_id"
+    payments ||..o| apartment_credits : "source_payment_id"
+    apartment_credits ||..o{ credit_applications : "credit_id"
+    charges ||..o{ credit_applications : "charge_id"

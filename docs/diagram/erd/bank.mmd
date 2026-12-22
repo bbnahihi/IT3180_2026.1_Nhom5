@@ -1,0 +1,56 @@
+---
+title: "Báo chuyển khoản và đối soát ngân hàng"
+---
+erDiagram
+    direction LR
+    transfer_submissions {
+        BIGINT id PK
+        BIGINT charge_id FK
+        BIGINT submitted_by FK
+        VARCHAR payer_name "VARCHAR(50)"
+        DATE transferred_on
+        DECIMAL amount "DECIMAL(15,0)"
+        VARCHAR reference "VARCHAR(120)"
+        ENUM status
+        VARCHAR active_reference "VARCHAR(120) ?"
+        TIMESTAMP submitted_at
+        TIMESTAMP reviewed_at "?"
+        BIGINT reviewed_by FK "?"
+        VARCHAR review_note "VARCHAR(500) ?"
+        BIGINT payment_id FK, UK "?"
+    }
+    bank_transactions {
+        BIGINT id PK
+        VARCHAR reference "VARCHAR(120)"
+        VARCHAR reference_key UK "VARCHAR(120) ?"
+        DATE booked_on
+        DECIMAL amount "DECIMAL(15,0)"
+        VARCHAR payer_name "VARCHAR(50)"
+        VARCHAR description "VARCHAR(500)"
+        BIGINT imported_by FK
+        TIMESTAMP imported_at
+        BIGINT payment_id FK, UK "?"
+        BIGINT contribution_id FK, UK "?"
+        BIGINT matched_by FK "?"
+        TIMESTAMP matched_at "?"
+    }
+    contributions {
+        BIGINT id PK
+    }
+    app_users {
+        BIGINT id PK
+    }
+    payments {
+        BIGINT id PK
+    }
+    charges {
+        BIGINT id PK
+    }
+    contributions |o..o| bank_transactions : "contribution_id"
+    app_users ||..o{ bank_transactions : "imported_by"
+    app_users |o..o{ bank_transactions : "matched_by"
+    payments |o..o| bank_transactions : "payment_id"
+    charges ||..o{ transfer_submissions : "charge_id"
+    app_users ||..o{ transfer_submissions : "submitted_by"
+    app_users |o..o{ transfer_submissions : "reviewed_by"
+    payments |o..o| transfer_submissions : "payment_id"

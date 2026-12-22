@@ -1,0 +1,70 @@
+---
+title: "Căn hộ, phương tiện và khoản phải thu"
+---
+classDiagram
+    direction TB
+    class Apartment {
+        <<record>>
+        -Long id
+        -String code
+        -BigDecimal areaM2
+        -LocalDate householdMoveInDate
+    }
+    class Resident {
+        <<record>>
+        -Long id
+        -long apartmentId
+        -String fullName
+        -LocalDate moveOutDate
+    }
+    class Vehicle {
+        <<record>>
+        -long id
+        -long apartmentId
+        -VehicleType type
+        -LocalDate registeredFrom
+        -LocalDate stoppedOn
+    }
+    class BillingPeriod {
+        <<record>>
+        -long id
+        -int year
+        -int month
+        -LocalDate dueDate
+        -boolean closed
+    }
+    class ChargeSummary {
+        <<record>>
+        -long periodId
+        -long apartmentId
+        -CalculationBasis basis
+        -BigDecimal amount
+        -VehicleDays vehicleDays
+    }
+    class VehicleDays {
+        <<record>>
+        -int total
+        -int monthDays
+        +formula(basis, price) String
+    }
+    class FeeType {
+        <<record>>
+        -long id
+        -String code
+        -CalculationBasis basis
+        -BigDecimal unitPrice
+    }
+    class PaymentRecord {
+        <<record>>
+        -long id
+        -BigDecimal amount
+        -BigDecimal appliedAmount
+        -PaymentMethod method
+    }
+    Apartment "1" -- "0..*" Resident : cư trú
+    Apartment "1" -- "0..*" Vehicle : đăng ký
+    Apartment "1" -- "0..*" ChargeSummary : phải thu
+    BillingPeriod "1" -- "0..*" ChargeSummary : phát hành
+    ChargeSummary "1" -- "0..1" VehicleDays : ngày gửi
+    FeeType "1" -- "0..*" ChargeSummary : đơn giá
+    ChargeSummary "1" -- "0..*" PaymentRecord : thu tiền

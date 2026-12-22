@@ -1,0 +1,69 @@
+---
+title: "Đơn giá, hóa đơn và đóng góp"
+---
+erDiagram
+    direction LR
+    fee_types {
+        BIGINT id PK
+        VARCHAR code UK "VARCHAR(32)"
+        VARCHAR name "VARCHAR(120)"
+        BOOLEAN required
+        ENUM calculation_basis
+        BOOLEAN active
+        TIMESTAMP created_at
+    }
+    fee_rates {
+        BIGINT id PK
+        BIGINT fee_type_id FK
+        DECIMAL unit_price "DECIMAL(15,2)"
+        DATE effective_from
+        BIGINT created_by FK
+        TIMESTAMP created_at
+    }
+    utility_bills {
+        BIGINT id PK
+        SMALLINT period_year
+        TINYINT period_month "TINYINT UNSIGNED"
+        BIGINT apartment_id FK
+        ENUM utility_type
+        DECIMAL amount "DECIMAL(13,0)"
+        VARCHAR provider "VARCHAR(100)"
+        VARCHAR reference "VARCHAR(120) ?"
+        BIGINT recorded_by FK
+        TIMESTAMP created_at
+        TIMESTAMP updated_at
+    }
+    contribution_campaigns {
+        BIGINT fee_type_id PK, FK
+        DATE start_date
+        DATE end_date
+        BIGINT created_by FK
+        TIMESTAMP created_at
+    }
+    contributions {
+        BIGINT id PK
+        BIGINT fee_type_id FK
+        BIGINT apartment_id FK
+        DATE received_on
+        DECIMAL amount "DECIMAL(15,0)"
+        ENUM method
+        VARCHAR reference "VARCHAR(120) ?"
+        VARCHAR reference_key UK "VARCHAR(120) ?"
+        VARCHAR note "VARCHAR(500) ?"
+        BIGINT recorded_by FK
+    }
+    app_users {
+        BIGINT id PK
+    }
+    apartments {
+        BIGINT id PK
+    }
+    fee_types ||--o| contribution_campaigns : "fee_type_id"
+    app_users ||..o{ contribution_campaigns : "created_by"
+    fee_types ||..o{ fee_rates : "fee_type_id"
+    app_users ||..o{ fee_rates : "created_by"
+    apartments ||..o{ utility_bills : "apartment_id"
+    app_users ||..o{ utility_bills : "recorded_by"
+    fee_types ||..o{ contributions : "fee_type_id"
+    apartments ||..o{ contributions : "apartment_id"
+    app_users ||..o{ contributions : "recorded_by"

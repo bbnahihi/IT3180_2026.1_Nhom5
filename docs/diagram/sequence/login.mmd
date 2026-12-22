@@ -1,0 +1,25 @@
+---
+title: "Xác thực người dùng"
+---
+sequenceDiagram
+    autonumber
+    actor P0 as Người dùng
+    participant P1 as Giao diện
+    participant P2 as AuthService
+    participant P3 as AppRepository
+    participant P4 as BCrypt
+    P0->>P1: Gửi thông tin đăng nhập
+    P1->>P2: login(identifier, password)
+    P2->>P3: findLoginCredential(identifier)
+    P3-->>P2: Thông tin tài khoản và khóa
+    P2->>P4: checkpw() nếu tài khoản được phép đăng nhập
+    P4-->>P2: Kết quả đối chiếu mật khẩu
+    alt Mật khẩu đúng và phiên hợp lệ
+    P2->>P3: resetLoginFailures()
+    P2-->>P1: AppUser
+    P1-->>P0: Hiện trang theo vai trò
+    else Mật khẩu sai
+    P2->>P3: recordLoginFailure()
+    P2-->>P1: Từ chối hoặc báo tạm khóa
+    P1-->>P0: Hiển thị thông báo
+    end

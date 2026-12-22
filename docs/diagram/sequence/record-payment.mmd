@@ -1,0 +1,28 @@
+---
+title: "Ghi phiếu thu và báo cho cư dân"
+---
+sequenceDiagram
+    autonumber
+    actor P0 as Kế toán
+    participant P1 as Giao diện
+    participant P2 as CollectionService
+    participant P3 as AppRepository
+    participant P4 as MySQL
+    P0->>P1: Xác nhận số tiền và mã thu
+    P1->>P2: recordPayment()
+    P2->>P3: recordPayment() sau kiểm tra
+    P3->>P4: Khóa mã và kiểm tra trùng
+    P3->>P4: Khóa khoản thu, kiểm tra kỳ
+    P4-->>P3: Số dư hiện tại
+    alt Khoản thu hợp lệ
+    P3->>P4: INSERT payments
+    P3->>P4: Lưu tiền dư nếu có
+    P3->>P4: Lưu cảnh báo và COMMIT
+    P3-->>P2: PaymentReceipt
+    P2-->>P1: Tiền nhận, áp dụng và dư
+    P1-->>P0: Hiện biên lai
+    else Trùng mã, kỳ khóa hoặc số dư thay đổi
+    P3->>P4: ROLLBACK
+    P3-->>P2: Lỗi ghi sổ
+    P2-->>P1: Yêu cầu kiểm tra lại
+    end

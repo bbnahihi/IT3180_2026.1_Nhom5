@@ -1,0 +1,50 @@
+---
+title: "Phương tiện, khách và thẻ ra vào"
+---
+erDiagram
+    direction LR
+    vehicles {
+        BIGINT id PK
+        BIGINT apartment_id FK
+        ENUM vehicle_type
+        VARCHAR license_plate "VARCHAR(16)"
+        BOOLEAN active
+        VARCHAR active_license_plate UK "VARCHAR(16) ?"
+        BIGINT registered_by FK
+        TIMESTAMP registered_at
+        DATE registered_from "?"
+        DATE stopped_on "?"
+    }
+    overnight_guests {
+        BIGINT id PK
+        BIGINT apartment_id FK
+        BIGINT registered_by FK
+        VARCHAR guest_name "VARCHAR(120)"
+        DATE arrival
+        DATE departure
+        ENUM status
+        TIMESTAMP registered_at
+        BIGINT reviewed_by FK "?"
+        TIMESTAMP reviewed_at "?"
+    }
+    access_cards {
+        BIGINT id PK
+        BIGINT apartment_id FK
+        VARCHAR code UK "VARCHAR(40)"
+        ENUM status
+        BIGINT changed_by FK
+        TIMESTAMP updated_at
+    }
+    apartments {
+        BIGINT id PK
+    }
+    app_users {
+        BIGINT id PK
+    }
+    apartments ||..o{ vehicles : "apartment_id"
+    app_users ||..o{ vehicles : "registered_by"
+    apartments ||..o{ overnight_guests : "apartment_id"
+    app_users ||..o{ overnight_guests : "registered_by"
+    app_users |o..o{ overnight_guests : "reviewed_by"
+    apartments ||..o{ access_cards : "apartment_id"
+    app_users ||..o{ access_cards : "changed_by"

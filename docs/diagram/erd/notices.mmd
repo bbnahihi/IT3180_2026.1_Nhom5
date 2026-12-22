@@ -1,0 +1,72 @@
+---
+title: "Thông báo thu phí và cảnh báo"
+---
+erDiagram
+    direction LR
+    resident_notices {
+        BIGINT id PK
+        BIGINT billing_period_id FK
+        BIGINT apartment_id FK
+        VARCHAR apartment_code "VARCHAR(20)"
+        ENUM kind
+        VARCHAR delivery_key "VARCHAR(24)"
+        VARCHAR period_snapshot "VARCHAR(7) ?"
+        DATE due_date_snapshot "?"
+        MEDIUMTEXT body_snapshot "?"
+        DECIMAL amount "DECIMAL(15,0)"
+        BIGINT sent_by FK "?"
+        TIMESTAMP sent_at
+    }
+    resident_notice_emails {
+        BIGINT id PK
+        BIGINT notice_id FK
+        BIGINT recipient_id
+        VARCHAR address "VARCHAR(254)"
+        BIGINT queued_by
+        ENUM status
+        TIMESTAMP queued_at
+        TIMESTAMP finished_at "?"
+    }
+    emergency_notices {
+        BIGINT id PK
+        VARCHAR message "VARCHAR(1000)"
+        BIGINT sent_by FK
+        VARCHAR sender_name "VARCHAR(120)"
+        TIMESTAMP sent_at
+    }
+    emergency_notice_recipients {
+        BIGINT notice_id PK, FK
+        BIGINT recipient_id PK, FK
+        TIMESTAMP acknowledged_at "?"
+    }
+    pending_payment_alerts {
+        BIGINT recipient_id PK, FK
+        BIGINT payment_id PK, FK
+    }
+    reminder_schedule {
+        TINYINT id PK
+        BOOLEAN enabled
+        TINYINT interval_days "TINYINT UNSIGNED"
+        DATE last_run "?"
+    }
+    billing_periods {
+        BIGINT id PK
+    }
+    apartments {
+        BIGINT id PK
+    }
+    app_users {
+        BIGINT id PK
+    }
+    payments {
+        BIGINT id PK
+    }
+    billing_periods ||..o{ resident_notices : "billing_period_id"
+    apartments ||..o{ resident_notices : "apartment_id"
+    app_users |o..o{ resident_notices : "sent_by"
+    resident_notices ||..o{ resident_notice_emails : "notice_id"
+    app_users ||..o{ emergency_notices : "sent_by"
+    emergency_notices ||--o{ emergency_notice_recipients : "notice_id"
+    app_users ||--o{ emergency_notice_recipients : "recipient_id"
+    app_users ||--o{ pending_payment_alerts : "recipient_id"
+    payments ||--o{ pending_payment_alerts : "payment_id"

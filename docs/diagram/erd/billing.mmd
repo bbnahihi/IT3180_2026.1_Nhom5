@@ -1,0 +1,85 @@
+---
+title: "Kỳ thu, bảng kê và lãi chậm nộp"
+---
+erDiagram
+    direction LR
+    billing_periods {
+        BIGINT id PK
+        SMALLINT period_year
+        TINYINT period_month
+        DATE issue_date
+        DATE due_date
+        BIGINT created_by FK
+        TIMESTAMP created_at
+        BOOLEAN closed
+    }
+    billing_period_events {
+        BIGINT id PK
+        BIGINT billing_period_id FK
+        BOOLEAN closed
+        BIGINT changed_by FK
+        TIMESTAMP changed_at
+        VARCHAR reason "VARCHAR(255)"
+    }
+    charges {
+        BIGINT id PK
+        BIGINT billing_period_id FK
+        BIGINT apartment_id FK
+        BIGINT fee_type_id FK
+        VARCHAR apartment_code_snapshot "VARCHAR(20) ?"
+        VARCHAR household_name_snapshot "VARCHAR(120) ?"
+        ENUM calculation_basis_snapshot
+        DECIMAL quantity_snapshot "DECIMAL(10,2)"
+        DECIMAL unit_price_snapshot "DECIMAL(15,2)"
+        DATE service_move_in_date_snapshot "?"
+        INT vehicle_days_snapshot "INT UNSIGNED ?"
+        DECIMAL amount "DECIMAL(15,0)"
+        TIMESTAMP created_at
+    }
+    late_fee_policies {
+        BIGINT id PK
+        BIGINT fee_type_id FK
+        BOOLEAN enabled
+        BOOLEAN auto_on_issue
+        INT grace_days "?"
+        DECIMAL annual_percent "DECIMAL(9,6) ?"
+        DATE effective_from "?"
+        VARCHAR approval_reference "VARCHAR(255) ?"
+        BIGINT changed_by FK
+        TIMESTAMP changed_at
+    }
+    late_fee_decisions {
+        BIGINT source_charge_id PK, FK
+        BIGINT policy_id FK
+        DATE due_date
+        DATE as_of_date
+        DECIMAL principal "DECIMAL(15,0)"
+        INT interest_days
+        DECIMAL interest_amount "DECIMAL(20,0)"
+        BIGINT posted_charge_id FK, UK "?"
+        VARCHAR waiver_reason "VARCHAR(255) ?"
+        BIGINT decided_by FK
+        BOOLEAN automatic
+        TIMESTAMP decided_at "TIMESTAMP(6)"
+    }
+    app_users {
+        BIGINT id PK
+    }
+    apartments {
+        BIGINT id PK
+    }
+    fee_types {
+        BIGINT id PK
+    }
+    app_users ||..o{ billing_periods : "created_by"
+    billing_periods ||..o{ billing_period_events : "billing_period_id"
+    app_users ||..o{ billing_period_events : "changed_by"
+    billing_periods ||..o{ charges : "billing_period_id"
+    apartments ||..o{ charges : "apartment_id"
+    fee_types ||..o{ charges : "fee_type_id"
+    fee_types ||..o{ late_fee_policies : "fee_type_id"
+    app_users ||..o{ late_fee_policies : "changed_by"
+    charges ||--o| late_fee_decisions : "source_charge_id"
+    late_fee_policies ||..o{ late_fee_decisions : "policy_id"
+    charges |o..o| late_fee_decisions : "posted_charge_id"
+    app_users ||..o{ late_fee_decisions : "decided_by"

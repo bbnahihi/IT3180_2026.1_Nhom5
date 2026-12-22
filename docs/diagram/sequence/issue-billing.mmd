@@ -1,0 +1,30 @@
+---
+title: "Xem trước và phát hành kỳ thu"
+---
+sequenceDiagram
+    autonumber
+    actor P0 as Kế toán
+    participant P1 as Giao diện
+    participant P2 as BillingService
+    participant P3 as AppRepository
+    participant P4 as MySQL
+    P0->>P1: Chọn kỳ và hạn nộp
+    P1->>P2: preview()
+    P2->>P3: previewPeriod()
+    P3->>P4: Đọc đơn giá và ngày gửi xe
+    P3-->>P2: BillingPreview và mã xác nhận
+    P2-->>P1: Hiển thị số khoản và tổng tiền
+    P0->>P1: Xác nhận phát hành
+    P1->>P2: issue(..., preview)
+    P2->>P3: issuePeriod()
+    P3->>P4: Lập kỳ, lưu khoản thu và lãi
+    alt Dữ liệu khớp bản xem trước
+    P3->>P4: Bù trừ số dư và COMMIT
+    P3-->>P2: BillingPeriod
+    P2-->>P1: Kỳ thu đã phát hành
+    P1-->>P0: Mở bảng kê
+    else Bản xem trước đã thay đổi
+    P3->>P4: ROLLBACK
+    P3-->>P2: Báo dữ liệu thay đổi
+    P2-->>P1: Yêu cầu xem trước lại
+    end

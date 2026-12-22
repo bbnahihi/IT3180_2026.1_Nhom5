@@ -1,0 +1,319 @@
+---
+title: "Toàn bộ cơ sở dữ liệu"
+---
+erDiagram
+    direction LR
+    apartments {
+        BIGINT id PK
+        VARCHAR code UK "VARCHAR(20)"
+        VARCHAR household_code UK "VARCHAR(20)"
+        VARCHAR location "VARCHAR(255) ?"
+        DECIMAL area_m2 "DECIMAL(10,2)"
+        VARCHAR household_name "VARCHAR(120)"
+        VARCHAR contact_phone "VARCHAR(32)"
+        DATE move_in_date
+        DATE household_move_in_date "?"
+        ENUM occupancy_status
+        BOOLEAN active
+        TIMESTAMP created_at
+        TIMESTAMP updated_at
+    }
+    app_users {
+        BIGINT id PK
+        VARCHAR username UK "VARCHAR(64)"
+        VARCHAR password_hash "VARCHAR(100)"
+        VARCHAR display_name "VARCHAR(120)"
+        VARCHAR email UK "VARCHAR(254) ?"
+        VARCHAR phone UK "VARCHAR(20) ?"
+        ENUM role
+        BIGINT apartment_id FK "?"
+        BOOLEAN active
+        BIGINT session_version
+        TIMESTAMP created_at
+    }
+    account_login_state {
+        BIGINT user_id PK, FK
+    }
+    password_reset_events {
+        BIGINT id PK
+        BIGINT user_id FK
+    }
+    residents {
+        BIGINT id PK
+        BIGINT apartment_id FK
+    }
+    account_recovery {
+        BIGINT user_id PK, FK
+        BIGINT resident_id FK, UK
+    }
+    residence_changes {
+        BIGINT id PK
+        BIGINT resident_id FK
+        BIGINT recorded_by FK
+    }
+    vehicles {
+        BIGINT id PK
+        BIGINT apartment_id FK
+        BIGINT registered_by FK
+    }
+    fee_types {
+        BIGINT id PK
+    }
+    contribution_campaigns {
+        BIGINT fee_type_id PK, FK
+        BIGINT created_by FK
+    }
+    fee_rates {
+        BIGINT id PK
+        BIGINT fee_type_id FK
+        BIGINT created_by FK
+    }
+    utility_bills {
+        BIGINT id PK
+        BIGINT apartment_id FK
+        BIGINT recorded_by FK
+    }
+    resident_requests {
+        BIGINT id PK
+        BIGINT apartment_id FK
+        BIGINT created_by FK
+    }
+    billing_periods {
+        BIGINT id PK
+        BIGINT created_by FK
+    }
+    billing_period_events {
+        BIGINT id PK
+        BIGINT billing_period_id FK
+        BIGINT changed_by FK
+    }
+    resident_notices {
+        BIGINT id PK
+        BIGINT billing_period_id FK
+        BIGINT apartment_id FK
+        BIGINT sent_by FK "?"
+    }
+    resident_notice_emails {
+        BIGINT id PK
+        BIGINT notice_id FK
+    }
+    emergency_notices {
+        BIGINT id PK
+        BIGINT sent_by FK
+    }
+    emergency_notice_recipients {
+        BIGINT notice_id PK, FK
+        BIGINT recipient_id PK, FK
+    }
+    reminder_schedule {
+        TINYINT id PK
+    }
+    charges {
+        BIGINT id PK
+        BIGINT billing_period_id FK
+        BIGINT apartment_id FK
+        BIGINT fee_type_id FK
+    }
+    payments {
+        BIGINT id PK
+        BIGINT charge_id FK
+        BIGINT recorded_by FK
+    }
+    pending_payment_alerts {
+        BIGINT recipient_id PK, FK
+        BIGINT payment_id PK, FK
+    }
+    payment_corrections {
+        BIGINT id PK
+        BIGINT payment_id FK
+        BIGINT recorded_by FK
+    }
+    payment_reference_locks {
+        VARCHAR reference_key PK "VARCHAR(120)"
+    }
+    contributions {
+        BIGINT id PK
+        BIGINT fee_type_id FK
+        BIGINT apartment_id FK
+        BIGINT recorded_by FK
+    }
+    bank_transactions {
+        BIGINT id PK
+        BIGINT imported_by FK
+        BIGINT payment_id FK, UK "?"
+        BIGINT contribution_id FK, UK "?"
+        BIGINT matched_by FK "?"
+    }
+    expenses {
+        BIGINT id PK
+        BIGINT recorded_by FK
+    }
+    expense_history {
+        BIGINT id PK
+        BIGINT expense_id FK
+        BIGINT edited_by FK
+    }
+    transfer_submissions {
+        BIGINT id PK
+        BIGINT charge_id FK
+        BIGINT submitted_by FK
+        BIGINT reviewed_by FK "?"
+        BIGINT payment_id FK, UK "?"
+    }
+    apartment_credits {
+        BIGINT id PK
+        BIGINT apartment_id FK
+        BIGINT source_payment_id FK, UK
+    }
+    credit_applications {
+        BIGINT id PK
+        BIGINT credit_id FK
+        BIGINT charge_id FK
+    }
+    household_accounts {
+        BIGINT user_id PK, FK
+        BIGINT resident_id FK "?"
+        BIGINT created_by FK "?"
+    }
+    household_handovers {
+        BIGINT id PK
+        BIGINT apartment_id FK
+        BIGINT previous_head_id FK
+        BIGINT new_head_id FK
+        BIGINT recipient_id FK
+        BIGINT changed_by FK
+    }
+    maintenance_ratings {
+        BIGINT request_id PK, FK
+        BIGINT rated_by FK
+    }
+    overnight_guests {
+        BIGINT id PK
+        BIGINT apartment_id FK
+        BIGINT registered_by FK
+        BIGINT reviewed_by FK "?"
+    }
+    community_polls {
+        BIGINT id PK
+        BIGINT created_by FK
+        BIGINT closed_by FK "?"
+    }
+    community_poll_options {
+        BIGINT id PK
+        BIGINT poll_id FK
+    }
+    community_votes {
+        BIGINT poll_id PK, FK
+        BIGINT apartment_id PK, FK
+        BIGINT option_id FK
+    }
+    access_cards {
+        BIGINT id PK
+        BIGINT apartment_id FK
+        BIGINT changed_by FK
+    }
+    contractors {
+        BIGINT id PK
+        BIGINT created_by FK
+    }
+    contractor_expenses {
+        BIGINT expense_id PK, FK
+        BIGINT contractor_id FK
+        BIGINT linked_by FK
+    }
+    late_fee_policies {
+        BIGINT id PK
+        BIGINT fee_type_id FK
+        BIGINT changed_by FK
+    }
+    late_fee_decisions {
+        BIGINT source_charge_id PK, FK
+        BIGINT policy_id FK
+        BIGINT posted_charge_id FK, UK "?"
+        BIGINT decided_by FK
+    }
+    apartments |o..o{ app_users : "apartment_id"
+    app_users ||--o| account_login_state : "user_id"
+    app_users ||..o{ password_reset_events : "user_id"
+    apartments ||..o{ residents : "apartment_id"
+    app_users ||--o| account_recovery : "user_id"
+    residents ||..o| account_recovery : "resident_id"
+    residents ||..o{ residence_changes : "resident_id"
+    app_users ||..o{ residence_changes : "recorded_by"
+    apartments ||..o{ vehicles : "apartment_id"
+    app_users ||..o{ vehicles : "registered_by"
+    fee_types ||--o| contribution_campaigns : "fee_type_id"
+    app_users ||..o{ contribution_campaigns : "created_by"
+    fee_types ||..o{ fee_rates : "fee_type_id"
+    app_users ||..o{ fee_rates : "created_by"
+    apartments ||..o{ utility_bills : "apartment_id"
+    app_users ||..o{ utility_bills : "recorded_by"
+    apartments ||..o{ resident_requests : "apartment_id"
+    app_users ||..o{ resident_requests : "created_by"
+    app_users ||..o{ billing_periods : "created_by"
+    billing_periods ||..o{ billing_period_events : "billing_period_id"
+    app_users ||..o{ billing_period_events : "changed_by"
+    billing_periods ||..o{ resident_notices : "billing_period_id"
+    apartments ||..o{ resident_notices : "apartment_id"
+    app_users |o..o{ resident_notices : "sent_by"
+    resident_notices ||..o{ resident_notice_emails : "notice_id"
+    app_users ||..o{ emergency_notices : "sent_by"
+    emergency_notices ||--o{ emergency_notice_recipients : "notice_id"
+    app_users ||--o{ emergency_notice_recipients : "recipient_id"
+    billing_periods ||..o{ charges : "billing_period_id"
+    apartments ||..o{ charges : "apartment_id"
+    fee_types ||..o{ charges : "fee_type_id"
+    charges ||..o{ payments : "charge_id"
+    app_users ||..o{ payments : "recorded_by"
+    app_users ||--o{ pending_payment_alerts : "recipient_id"
+    payments ||--o{ pending_payment_alerts : "payment_id"
+    payments ||..o{ payment_corrections : "payment_id"
+    app_users ||..o{ payment_corrections : "recorded_by"
+    fee_types ||..o{ contributions : "fee_type_id"
+    apartments ||..o{ contributions : "apartment_id"
+    app_users ||..o{ contributions : "recorded_by"
+    contributions |o..o| bank_transactions : "contribution_id"
+    app_users ||..o{ bank_transactions : "imported_by"
+    app_users |o..o{ bank_transactions : "matched_by"
+    payments |o..o| bank_transactions : "payment_id"
+    app_users ||..o{ expenses : "recorded_by"
+    expenses ||..o{ expense_history : "expense_id"
+    app_users ||..o{ expense_history : "edited_by"
+    charges ||..o{ transfer_submissions : "charge_id"
+    app_users ||..o{ transfer_submissions : "submitted_by"
+    app_users |o..o{ transfer_submissions : "reviewed_by"
+    payments |o..o| transfer_submissions : "payment_id"
+    apartments ||..o{ apartment_credits : "apartment_id"
+    payments ||..o| apartment_credits : "source_payment_id"
+    apartment_credits ||..o{ credit_applications : "credit_id"
+    charges ||..o{ credit_applications : "charge_id"
+    app_users ||--o| household_accounts : "user_id"
+    residents |o..o{ household_accounts : "resident_id"
+    app_users |o..o{ household_accounts : "created_by"
+    apartments ||..o{ household_handovers : "apartment_id"
+    residents ||..o{ household_handovers : "previous_head_id"
+    residents ||..o{ household_handovers : "new_head_id"
+    app_users ||..o{ household_handovers : "recipient_id"
+    app_users ||..o{ household_handovers : "changed_by"
+    resident_requests ||--o| maintenance_ratings : "request_id"
+    app_users ||..o{ maintenance_ratings : "rated_by"
+    apartments ||..o{ overnight_guests : "apartment_id"
+    app_users ||..o{ overnight_guests : "registered_by"
+    app_users |o..o{ overnight_guests : "reviewed_by"
+    app_users ||..o{ community_polls : "created_by"
+    app_users |o..o{ community_polls : "closed_by"
+    community_polls ||..o{ community_poll_options : "poll_id"
+    community_poll_options ||..o{ community_votes : "poll_id, option_id"
+    apartments ||--o{ community_votes : "apartment_id"
+    apartments ||..o{ access_cards : "apartment_id"
+    app_users ||..o{ access_cards : "changed_by"
+    app_users ||..o{ contractors : "created_by"
+    expenses ||--o| contractor_expenses : "expense_id"
+    contractors ||..o{ contractor_expenses : "contractor_id"
+    app_users ||..o{ contractor_expenses : "linked_by"
+    fee_types ||..o{ late_fee_policies : "fee_type_id"
+    app_users ||..o{ late_fee_policies : "changed_by"
+    charges ||--o| late_fee_decisions : "source_charge_id"
+    late_fee_policies ||..o{ late_fee_decisions : "policy_id"
+    charges |o..o| late_fee_decisions : "posted_charge_id"
+    app_users ||..o{ late_fee_decisions : "decided_by"

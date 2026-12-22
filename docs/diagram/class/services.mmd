@@ -1,0 +1,55 @@
+---
+title: "Dịch vụ và lớp truy cập dữ liệu"
+---
+classDiagram
+    direction TB
+    class AuthService {
+        <<service>>
+        -AppRepository repository
+        +login() AppUser
+    }
+    class VehicleService {
+        <<service>>
+        -AppRepository repository
+        +register() void
+        +deactivate() void
+    }
+    class BillingService {
+        <<service>>
+        -AppRepository repository
+        +preview() BillingPreview
+        +issue() BillingPeriod
+        +supplement() BillingPreview
+    }
+    class CollectionService {
+        <<service>>
+        -AppRepository repository
+        +recordPayment() PaymentReceipt
+        +correctPayment() PaymentCorrection
+    }
+    class AppRepository {
+        <<repository>>
+        -Database database
+        +previewPeriod() BillingPreview
+        +issuePeriod() BillingPeriod
+        +recordPayment() PaymentReceipt
+        +registerVehicle() void
+    }
+    class Database {
+        <<JDBC>>
+        -String url
+        +openConnection() Connection
+    }
+    class BillingRules {
+        <<utility>>
+        +parkingFee() BigDecimal
+        +calculate() BigDecimal
+        +validatePayment() void
+        +status() ChargeStatus
+    }
+    AuthService --> AppRepository
+    VehicleService --> AppRepository
+    BillingService --> AppRepository
+    CollectionService --> AppRepository
+    AppRepository --> Database : kết nối
+    AppRepository ..> BillingRules : tính phí

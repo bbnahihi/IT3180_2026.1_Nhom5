@@ -1,0 +1,50 @@
+---
+title: "Tài khoản và khôi phục truy cập"
+---
+erDiagram
+    direction LR
+    app_users {
+        BIGINT id PK
+        VARCHAR username UK "VARCHAR(64)"
+        VARCHAR password_hash "VARCHAR(100)"
+        VARCHAR display_name "VARCHAR(120)"
+        VARCHAR email UK "VARCHAR(254) ?"
+        VARCHAR phone UK "VARCHAR(20) ?"
+        ENUM role
+        BIGINT apartment_id FK "?"
+        BOOLEAN active
+        BIGINT session_version
+        TIMESTAMP created_at
+    }
+    account_login_state {
+        BIGINT user_id PK, FK
+        TINYINT failed_attempts "TINYINT UNSIGNED"
+        DATETIME locked_until "?"
+    }
+    password_reset_events {
+        BIGINT id PK
+        BIGINT user_id FK
+        VARCHAR administrator_username "VARCHAR(64) ?"
+        TIMESTAMP reset_at
+    }
+    account_recovery {
+        BIGINT user_id PK, FK
+        BIGINT resident_id FK, UK
+        VARCHAR verified_national_id "VARCHAR(12)"
+        VARCHAR verified_phone "VARCHAR(20)"
+        CHAR challenge_id UK "CHAR(36) ?"
+        BINARY otp_mac "BINARY(32) ?"
+        TIMESTAMP requested_at "?"
+        TINYINT failed_attempts "TINYINT UNSIGNED"
+    }
+    apartments {
+        BIGINT id PK
+    }
+    residents {
+        BIGINT id PK
+    }
+    apartments |o..o{ app_users : "apartment_id"
+    app_users ||--o| account_login_state : "user_id"
+    app_users ||..o{ password_reset_events : "user_id"
+    app_users ||--o| account_recovery : "user_id"
+    residents ||..o| account_recovery : "resident_id"

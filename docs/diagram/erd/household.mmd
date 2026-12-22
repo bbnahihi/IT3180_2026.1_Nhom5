@@ -1,0 +1,78 @@
+---
+title: "Căn hộ, cư trú và bàn giao chủ hộ"
+---
+erDiagram
+    direction LR
+    apartments {
+        BIGINT id PK
+        VARCHAR code UK "VARCHAR(20)"
+        VARCHAR household_code UK "VARCHAR(20)"
+        VARCHAR location "VARCHAR(255) ?"
+        DECIMAL area_m2 "DECIMAL(10,2)"
+        VARCHAR household_name "VARCHAR(120)"
+        VARCHAR contact_phone "VARCHAR(32)"
+        DATE move_in_date
+        DATE household_move_in_date "?"
+        ENUM occupancy_status
+        BOOLEAN active
+        TIMESTAMP created_at
+        TIMESTAMP updated_at
+    }
+    residents {
+        BIGINT id PK
+        BIGINT apartment_id FK
+        VARCHAR full_name "VARCHAR(50)"
+        DATE date_of_birth
+        ENUM gender
+        VARCHAR national_id "VARCHAR(12) ?"
+        ENUM relationship
+        DATE move_in_date
+        DATE move_out_date "?"
+        BIGINT head_apartment_id UK "?"
+        VARCHAR active_national_id UK "VARCHAR(12) ?"
+        TIMESTAMP created_at
+    }
+    residence_changes {
+        BIGINT id PK
+        BIGINT resident_id FK
+        ENUM status
+        DATE start_date
+        DATE end_date "?"
+        VARCHAR reason "VARCHAR(500)"
+        BIGINT recorded_by FK
+        TIMESTAMP recorded_at
+    }
+    household_accounts {
+        BIGINT user_id PK, FK
+        BIGINT resident_id FK "?"
+        BIGINT created_by FK "?"
+        TIMESTAMP linked_at
+        TIMESTAMP revoked_at "?"
+        BIGINT current_resident_id UK "?"
+    }
+    household_handovers {
+        BIGINT id PK
+        BIGINT apartment_id FK
+        BIGINT previous_head_id FK
+        BIGINT new_head_id FK
+        BIGINT recipient_id FK
+        BIGINT changed_by FK
+        TIMESTAMP changed_at
+        BIGINT last_payment
+        BIGINT last_contribution
+        BIGINT last_notice
+    }
+    app_users {
+        BIGINT id PK
+    }
+    apartments ||..o{ residents : "apartment_id"
+    residents ||..o{ residence_changes : "resident_id"
+    app_users ||..o{ residence_changes : "recorded_by"
+    app_users ||--o| household_accounts : "user_id"
+    residents |o..o{ household_accounts : "resident_id"
+    app_users |o..o{ household_accounts : "created_by"
+    apartments ||..o{ household_handovers : "apartment_id"
+    residents ||..o{ household_handovers : "previous_head_id"
+    residents ||..o{ household_handovers : "new_head_id"
+    app_users ||..o{ household_handovers : "recipient_id"
+    app_users ||..o{ household_handovers : "changed_by"

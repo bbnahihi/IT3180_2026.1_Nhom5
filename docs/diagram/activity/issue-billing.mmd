@@ -1,0 +1,18 @@
+---
+title: "Phát hành kỳ thu tháng"
+---
+flowchart TD
+    start((●))
+    start --> s0("Chọn kỳ thu và yêu cầu xem trước")
+    s0 --> s1{"Kỳ và đơn giá hợp lệ?"}
+    s1 -->|Có| s2("Tính phí, tiện ích và lãi áp dụng. Hiện bản xem trước")
+    s2 --> s3("Kế toán xác nhận phát hành")
+    s3 --> s4("Mở giao dịch, lập kỳ và tính lại các khoản thu")
+    s4 --> s5{"Khớp với bản xem trước?"}
+    s5 -->|Có| s6("Bù trừ tiền dư đủ điều kiện và xác nhận giao dịch")
+    s6 --> s7("Mở bảng kê theo từng căn hộ")
+    s7 --> finish((◉))
+    s1 -->|Không| err1("Báo kỳ hoặc đơn giá không hợp lệ")
+    err1 --> s0
+    s5 -->|Không| err5("Hoàn tác giao dịch và yêu cầu xem trước lại")
+    err5 --> s0

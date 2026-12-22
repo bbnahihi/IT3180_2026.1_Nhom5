@@ -1,0 +1,31 @@
+---
+title: "Máy trạm và dịch vụ Docker"
+---
+flowchart TB
+    subgraph A["Desktop · compose.yaml"]
+        direction LR
+        desk["«device»  Máy trạm<br/>Java 25 · JavaFX<br/>BlueMoonApplication"]
+        my["«container»  mysql<br/>MySQL 8.4 · 3306"]
+        data["«volume»<br/>bluemoon-nhom5-data"]
+        desk -->|"JDBC · 127.0.0.1:3307"| my
+        my -->|"/var/lib/mysql"| data
+    end
+    subgraph B["Web · compose.web.yaml"]
+        direction LR
+        browser["«device»<br/>Trình duyệt"]
+        proxy["«container»  proxy<br/>Caddy 2<br/>HTTPS · Basic Auth"]
+        app["«container»  app<br/>Java 25 · WebApp<br/>HTTP 8090"]
+        db["«container»  db<br/>MySQL 8.4 · 3306<br/>Volume web-data"]
+        browser -->|"HTTPS 8443 → 443"| proxy
+        proxy -->|"HTTP · 8090"| app
+        app -->|"JDBC · 3306"| db
+    end
+    subgraph C["Tùy chọn · compose.tunnel.yaml"]
+        direction LR
+        cf["«external»<br/>Cloudflare"]
+        agent["«container»<br/>cloudflared"]
+        origin["«origin»  proxy<br/>Caddy · HTTP 80<br/>Dùng lại proxy của web"]
+        cf -->|"Tunnel"| agent
+        agent -->|"HTTP · proxy:80"| origin
+    end
+    A ~~~ B ~~~ C

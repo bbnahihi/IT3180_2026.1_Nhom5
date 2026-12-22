@@ -1,0 +1,23 @@
+---
+title: "Thành phần phần mềm"
+---
+flowchart TB
+    fx["«component»<br/>JavaFX<br/>BlueMoonApplication · MainShell"]
+    web["«component»<br/>Web HTTP<br/>WebApp · các lớp Pages"]
+    core["«component»<br/>Dịch vụ nghiệp vụ<br/>Tài khoản, căn hộ, phương tiện, cộng đồng<br/>Kỳ thu, công nợ, thu chi và thông báo"]
+    rules["«component»<br/>Quy tắc dùng chung<br/>AccessRules · BillingRules"]
+    domain["«component»<br/>Mô hình miền<br/>Domain · ResidentNotice"]
+    repo["«component»<br/>Truy cập dữ liệu<br/>AppRepository và các repository chuyên biệt"]
+    conn["«component»<br/>Kết nối JDBC<br/>Database · MySQL Connector/J"]
+    db(["MySQL 8.4<br/>bluemoon"])
+    boot["«component»<br/>Khởi tạo lược đồ<br/>DatabaseBootstrap"]
+    fx -.-> core
+    web -.-> core
+    core -.-> rules
+    core -.-> domain
+    core -.-> repo
+    repo -.-> conn
+    repo -.-> rules
+    repo -.-> domain
+    conn -.-> db
+    boot -.-> conn

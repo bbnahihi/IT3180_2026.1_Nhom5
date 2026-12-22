@@ -1,0 +1,60 @@
+---
+title: "Phản ánh, đánh giá và biểu quyết"
+---
+erDiagram
+    direction LR
+    resident_requests {
+        BIGINT id PK
+        BIGINT apartment_id FK
+        VARCHAR reporter_name "VARCHAR(120)"
+        ENUM category
+        VARCHAR subject "VARCHAR(120)"
+        VARCHAR description "VARCHAR(1500)"
+        ENUM status
+        VARCHAR handling_note "VARCHAR(1000) ?"
+        BIGINT created_by FK
+        TIMESTAMP created_at
+        TIMESTAMP updated_at
+        BIGINT revision
+    }
+    maintenance_ratings {
+        BIGINT request_id PK, FK
+        BIGINT rated_by FK
+        TINYINT stars
+        VARCHAR feedback "VARCHAR(500)"
+        TIMESTAMP rated_at
+    }
+    community_polls {
+        BIGINT id PK
+        VARCHAR question "VARCHAR(240)"
+        BIGINT created_by FK
+        TIMESTAMP created_at
+        BIGINT closed_by FK "?"
+        TIMESTAMP closed_at "?"
+    }
+    community_poll_options {
+        BIGINT id PK
+        BIGINT poll_id FK
+        VARCHAR label "VARCHAR(120)"
+    }
+    community_votes {
+        BIGINT poll_id PK, FK
+        BIGINT apartment_id PK, FK
+        BIGINT option_id FK
+        TIMESTAMP voted_at
+    }
+    apartments {
+        BIGINT id PK
+    }
+    app_users {
+        BIGINT id PK
+    }
+    apartments ||..o{ resident_requests : "apartment_id"
+    app_users ||..o{ resident_requests : "created_by"
+    resident_requests ||--o| maintenance_ratings : "request_id"
+    app_users ||..o{ maintenance_ratings : "rated_by"
+    app_users ||..o{ community_polls : "created_by"
+    app_users |o..o{ community_polls : "closed_by"
+    community_polls ||..o{ community_poll_options : "poll_id"
+    community_poll_options ||..o{ community_votes : "poll_id, option_id"
+    apartments ||--o{ community_votes : "apartment_id"
