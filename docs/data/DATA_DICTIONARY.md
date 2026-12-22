@@ -21,7 +21,7 @@ Tài liệu giải thích mục đích các bảng trong database. Tên cột, k
 | `fee_rates` | Đơn giá và ngày bắt đầu áp dụng cho khoản thu. | Một khoản thu không có hai đơn giá cùng ngày hiệu lực. |
 | `utility_bills` | Hóa đơn điện, nước hoặc internet theo căn và tháng. | Mỗi căn có tối đa một hóa đơn cho cùng tháng và loại tiện ích. |
 | `billing_periods` | Tháng thu, ngày phát hành, hạn nộp và người tạo. | Mỗi tháng/năm chỉ có một kỳ; một kỳ có nhiều bảng kê. |
-| `charges` | Khoản phải thu của căn hộ trong kỳ, gồm cách tính, số lượng, đơn giá và số tiền lúc phát hành. | Gắn với kỳ, căn hộ và loại phí; đây là đối tượng được thanh toán. |
+| `charges` | Khoản phải thu của căn hộ trong kỳ, gồm cách tính, số lượng, đơn giá và số tiền lúc phát hành. | Với phí xe, `quantity_snapshot` lưu số biển số khác nhau, `vehicle_days_snapshot` lưu tổng số ngày gửi cùng loại. Giá trị `0` là không có ngày gửi. Giá trị `NULL` dành cho khoản khác và phí xe cũ tính trọn tháng. |
 
 Các trường `_snapshot` trong `charges` lưu dữ liệu dùng để tính tiền lúc phát hành, không phải bản chụp toàn bộ hồ sơ căn hộ. Mã căn và tên hộ vẫn đọc từ hồ sơ hiện tại khi hiển thị.
 

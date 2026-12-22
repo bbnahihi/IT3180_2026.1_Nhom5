@@ -56,7 +56,7 @@ Người liên hệ được quản lý trong hồ sơ căn hộ (`apartments.ho
 |---|---|
 | Theo diện tích (`PER_M2`) | Diện tích × đơn giá |
 | Theo nhân khẩu (`PER_RESIDENT`) | Số nhân khẩu chưa chuyển đi tại lần phát hành × đơn giá |
-| Theo xe máy/ô tô (`PER_MOTORCYCLE`, `PER_CAR`) | Số biển số khác nhau theo căn hộ và loại xe có ít nhất một ngày đăng ký trong tháng × đơn giá tháng. Tính ngày bắt đầu, loại trừ ngày ngừng. |
+| Theo xe máy/ô tô (`PER_MOTORCYCLE`, `PER_CAR`) | Tổng số ngày gửi của từng xe cùng loại trong căn × đơn giá tháng cho một xe ÷ số ngày lịch của tháng thu. Tính ngày bắt đầu, loại trừ ngày ngừng. |
 | Theo căn (`FIXED`) | Đơn giá cố định |
 | Theo hóa đơn (`EXTERNAL_BILL`) | Số tiền nhập trên hóa đơn nhà cung cấp của căn/kỳ |
 | Tự nguyện (`VOLUNTARY`) | Ghi số thực nhận, không phát hành công nợ |
@@ -64,6 +64,14 @@ Người liên hệ được quản lý trong hồ sơ căn hộ (`apartments.ho
 Phí định kỳ làm tròn đến đồng bằng `HALF_UP`. Phí theo số người hoặc số xe bằng 0 khi số lượng bằng 0. Bảng kê giữ dòng 0 đồng với trạng thái Không phát sinh để đối chiếu cách tính. Các dòng này không được tính vào số khoản đã thu hoặc còn nợ. Biến động thường trú, tạm trú và tạm vắng hiện chỉ lưu lịch sử.
 
 Lúc phát hành, code lấy các căn có `active=TRUE` và các khoản thu có `active=TRUE`, `required=TRUE`. Cờ này độc lập với tình trạng căn hộ trống/đang ở/cho thuê. Hóa đơn tiện ích đã nhập cho tháng đó vẫn vào kỳ, kể cả khi các khoản phí định kỳ khác bị tắt.
+
+### Phí xe theo ngày đăng ký (PB-029)
+
+Với mỗi lần đăng ký, chỉ tính các ngày thuộc tháng thu. Nếu chưa có ngày ngừng, tính đến hết tháng. Một xe ngừng rồi đăng ký lại chỉ tính các ngày có đăng ký. Xe chuyển căn trong tháng tính riêng cho từng căn. Cộng số ngày của các xe cùng loại trong một căn trước khi nhân đơn giá tháng, chia số ngày lịch của tháng và làm tròn một lần đến đồng.
+
+Ví dụ tháng 4 có một xe máy gửi đủ tháng và một xe bắt đầu ngày 30/04. Tổng cộng 31 ngày gửi, tiền phí là `31 × 70.000 ÷ 30 = 72.333 đồng`. Một ô tô ngừng từ ngày 09/04 rồi đăng ký lại ngày 20/04 có 8 + 11 = 19 ngày gửi, tiền phí là `19 × 1.200.000 ÷ 30 = 760.000 đồng`.
+
+Phát hành bổ sung dùng cùng công thức. Đổi ngày đăng ký làm thay đổi số ngày tính phí thì kế toán phải xem trước lại. Bảng kê cũ giữ nguyên số tiền và cách tính tại lúc phát hành.
 
 ### Ngày chốt đơn giá (R-03)
 

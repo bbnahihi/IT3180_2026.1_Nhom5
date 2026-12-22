@@ -15,7 +15,7 @@ Chọn phần hướng dẫn dành cho [Ban quản trị](#ban-quản-trị), [K
 
 1. Mở **Căn hộ**, thêm căn hộ và thông tin liên hệ.
 2. Mở **Nhân khẩu**, thêm cư dân vào đúng căn hộ rồi chọn chủ hộ.
-3. Mở **Phương tiện**, chọn căn hộ, loại xe và **Ngày bắt đầu**. Khi xe ngừng gửi, chọn **Ngừng đăng ký** và nhập ngày đầu tiên xe không còn gửi. Cả hai ngày đều tính theo giờ Việt Nam và không được sau hôm nay. Xe gửi ít nhất một ngày trong tháng được tính một lần phí tháng cho mỗi căn hộ và loại xe. Ví dụ, xe đăng ký ngày 31/01 và ngừng từ 01/02 chỉ tính phí tháng 1, kể cả khi kế toán phát hành kỳ tháng 1 muộn. Các kỳ đã phát hành giữ nguyên.
+3. Mở **Phương tiện**, chọn căn hộ, loại xe và **Ngày bắt đầu**. Khi xe ngừng gửi, chọn **Ngừng đăng ký** và nhập ngày đầu tiên xe không còn gửi. Cả hai ngày đều tính theo giờ Việt Nam và không được sau hôm nay. BlueMoon tự tính phí từng loại xe theo ngày đăng ký. Ví dụ, xe máy đăng ký ngày 31/01 và ngừng từ 01/02 chỉ tính 1 ngày trong tháng 1. Với đơn giá 70.000 đồng/tháng, số tiền là 70.000 ÷ 31 ≈ 2.258 đồng. Tháng 2 không phát sinh phí cho xe này. Các kỳ đã phát hành giữ nguyên.
 
 Dữ liệu bị từ chối thì sửa theo nội dung báo lỗi rồi lưu lại.
 

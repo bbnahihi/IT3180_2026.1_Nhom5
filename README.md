@@ -107,7 +107,7 @@ Docker chạy `cloudflared`, Caddy, Java và MySQL. Lưu lượng đi qua tunnel
 
 ## Quy trình thu phí và đối soát
 
-1. **Lập kỳ thu.** Ban quản trị cập nhật ngày chuyển đến và đơn giá. Kế toán nhập hóa đơn tiện ích rồi [xem trước và phát hành kỳ thu](docs/user-guide/USER_GUIDE.md#chuẩn-bị-và-phát-hành-kỳ-thu). Trong tháng chuyển đến, BlueMoon tính phí quản lý và dịch vụ theo m² dựa trên số ngày thực ở.
+1. **Lập kỳ thu.** Ban quản trị cập nhật ngày chuyển đến và đơn giá. Kế toán nhập hóa đơn tiện ích rồi [xem trước và phát hành kỳ thu](docs/user-guide/USER_GUIDE.md#chuẩn-bị-và-phát-hành-kỳ-thu). Trong tháng chuyển đến, BlueMoon tính phí quản lý và dịch vụ theo m² dựa trên số ngày thực ở. Phí gửi xe máy và ô tô tính theo số ngày đăng ký của từng xe trong tháng.
 2. **Gửi bảng kê.** Kế toán kiểm tra số tiền còn phải thu sau khi trừ tiền nộp trước, bổ sung căn mới và in thông báo cho từng căn hoặc cả kỳ.
 3. **[Ghi nhận thanh toán](docs/user-guide/USER_GUIDE.md#ghi-nhận-thanh-toán).** Cư dân kiểm tra công nợ và báo chuyển khoản. Kế toán kiểm tra tiền vào rồi xác nhận. Trong **Lịch sử thu**, kế toán xuất biên lai PDF hoặc tải danh sách phiếu thu dạng CSV.
 4. **[Đối soát sao kê](docs/user-guide/USER_GUIDE.md#nhập-và-đối-chiếu-sao-kê).** Kế toán nhập CSV và kiểm tra chênh lệch. Với giao dịch đã có phiếu thu, đối chiếu số phiếu và chọn **Ghép với phiếu đã thu** khi BlueMoon đưa ra gợi ý. Mỗi khoản tiền chỉ ghi nhận một lần.
