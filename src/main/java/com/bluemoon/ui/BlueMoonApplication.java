@@ -1,6 +1,6 @@
 package com.bluemoon.ui;
 
-import com.bluemoon.config.Database;
+import com.bluemoon.config.DatabaseProvider;
 import com.bluemoon.config.DatabaseBootstrap;
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.dao.BankTransactionRepository;
@@ -45,7 +45,7 @@ public final class BlueMoonApplication extends Application {
     @Override
     public void start(Stage stage) {
         this.stage = stage;
-        Database database = new Database();
+        var database = DatabaseProvider.INSTANCE.getDatabase();
         if (Boolean.parseBoolean(System.getenv("BLUEMOON_DESKTOP_DEMO_OTP"))) {
             demoRecovery = RecoveryService.localDemo(database);
             recovery = RecoveryClient.localDemo(demoRecovery);
@@ -80,7 +80,7 @@ public final class BlueMoonApplication extends Application {
 
     private void connect() {
         setRoot(new ConnectionView("Đang kết nối cơ sở dữ liệu…", "", null));
-        Database database = new Database();
+        var database = services.database();
         AppRepository repository = new AppRepository(database);
         Task<Boolean> task = new Task<>() {
             @Override

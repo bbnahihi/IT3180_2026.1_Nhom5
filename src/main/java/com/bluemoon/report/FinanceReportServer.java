@@ -1,7 +1,7 @@
 package com.bluemoon.report;
 
 import static com.bluemoon.model.Domain.VIETNAM;
-import com.bluemoon.config.Database;
+import com.bluemoon.config.DatabaseProvider;
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.dao.ExpenseRepository;
 import com.bluemoon.model.AnnualFeeEntry;
@@ -375,7 +375,7 @@ public final class FinanceReportServer implements AutoCloseable {
     }
 
     public static void main(String[] args) throws Exception {
-        var database = new Database();
+        var database = DatabaseProvider.INSTANCE.getDatabase();
         var repository = new AppRepository(database);
         int port = Integer.parseInt(System.getenv().getOrDefault("BLUEMOON_REPORT_PORT", "8092"));
         URI origin = URI.create(System.getenv().getOrDefault("BLUEMOON_REPORT_ORIGIN", ""));

@@ -1,6 +1,7 @@
 package com.bluemoon.web;
 
 import com.bluemoon.config.Database;
+import com.bluemoon.config.DatabaseProvider;
 import com.bluemoon.config.DatabaseBootstrap;
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.dao.ResidentNoticeRepository;
@@ -380,7 +381,7 @@ public final class WebApp implements AutoCloseable {
     }
 
     public static void main(String[] args) throws Exception {
-        var database = new Database();
+        var database = DatabaseProvider.INSTANCE.getDatabase();
         new DatabaseBootstrap(database).initialize();
         int port = Integer.parseInt(System.getenv().getOrDefault("BLUEMOON_WEB_PORT", "8090"));
         boolean demo = "true".equalsIgnoreCase(System.getenv("BLUEMOON_WEB_DEMO_OTP"));

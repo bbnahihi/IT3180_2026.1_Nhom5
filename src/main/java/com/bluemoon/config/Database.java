@@ -11,10 +11,6 @@ public final class Database {
     private final String username;
     private final String password;
 
-    public Database() {
-        this(System.getenv());
-    }
-
     Database(Map<String, String> env) {
         String profile = env.getOrDefault("BLUEMOON_PROFILE", "demo").strip();
         boolean production = "production".equalsIgnoreCase(profile);

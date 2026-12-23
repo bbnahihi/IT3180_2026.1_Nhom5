@@ -1,6 +1,6 @@
 package com.bluemoon.recovery;
 
-import com.bluemoon.config.Database;
+import com.bluemoon.config.DatabaseProvider;
 import com.bluemoon.config.DatabaseBootstrap;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -125,7 +125,7 @@ public final class RecoveryServer implements AutoCloseable {
         }
         if (key.length < 32) throw new IllegalStateException("BLUEMOON_RECOVERY_HMAC_KEY must contain at least 32 Base64-encoded bytes.");
         var sender = new TwilioSmsSender();
-        var database = new Database();
+        var database = DatabaseProvider.INSTANCE.getDatabase();
         new DatabaseBootstrap(database).initialize();
         var recovery = new RecoveryService(database, key, sender);
         int port = Integer.parseInt(System.getenv().getOrDefault("BLUEMOON_RECOVERY_PORT", "8091"));

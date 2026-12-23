@@ -1,6 +1,6 @@
 package com.bluemoon.notification;
 
-import com.bluemoon.config.Database;
+import com.bluemoon.config.DatabaseProvider;
 import com.bluemoon.config.DatabaseBootstrap;
 import com.bluemoon.dao.ResidentNoticeRepository;
 import com.bluemoon.model.ResidentNotice.EmailDelivery;
@@ -36,7 +36,7 @@ public final class NoticeEmailWorker {
             throw new IllegalStateException("BLUEMOON_SMTP_FROM phải là một địa chỉ email hợp lệ.");
         }
         Session session = smtpSession(host, port);
-        var database = new Database();
+        var database = DatabaseProvider.INSTANCE.getDatabase();
         new DatabaseBootstrap(database).initialize();
         var repository = new ResidentNoticeRepository(database);
         var logger = System.getLogger(NoticeEmailWorker.class.getName());
