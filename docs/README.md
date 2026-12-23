@@ -16,6 +16,13 @@
 - [Docker và Cloudflare Named Tunnel](operations/NAMED_TUNNEL.md) cho bản demo dùng tên miền cố định, gồm cách kiểm tra kết nối, sao lưu và quay lui.
 - [Kiểm thử trên môi trường riêng](qa/QA.md) và [kịch bản đối soát trước khi chốt sổ](qa/QA.md#kiểm-tra-đối-soát-ngân-hàng).
 
+## Thiết kế
+
+- [Wireframe](wireframe/README.md) trình bày bố cục và các bước thao tác theo vai trò.
+- [Prototype](prototype/README.md) gồm mẫu HTML/CSS, ảnh màn hình và quy chuẩn giao diện.
+- [Sơ đồ draw.io và Mermaid](diagram/BlueMoon.md) mô tả nghiệp vụ, kiến trúc và cơ sở dữ liệu.
+- [Singleton, Strategy và Observer](guides/DESIGN_PATTERNS.md) giải thích cách ứng dụng sử dụng từng mẫu và vị trí mã nguồn.
+
 ## Phát triển và nghiệm thu
 
 - [Đặc tả yêu cầu](srs/REQUIREMENTS.md) và [quy tắc nghiệp vụ](guides/NGHIEP_VU.md)

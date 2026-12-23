@@ -1,6 +1,6 @@
 package com.bluemoon.ui;
 
-import com.bluemoon.config.Database;
+import com.bluemoon.config.DatabaseProvider;
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.dao.ExpenseRepository;
 import com.bluemoon.model.Domain.*;
@@ -42,7 +42,7 @@ class DesktopAcceptanceTest {
     private AppServices isolatedServices() {
         assertEquals(System.getenv("BLUEMOON_IT_DB_URL"), System.getenv("BLUEMOON_DB_URL"));
         assertTrue(System.getenv("BLUEMOON_DB_URL").startsWith("jdbc:mysql://127.0.0.1:"));
-        var db = new Database();
+        var db = DatabaseProvider.INSTANCE.getDatabase();
         var repo = new AppRepository(db);
         return new AppServices(db, null, null, new ApartmentService(repo), new ResidentService(repo), new FeeService(repo),
                 new BillingService(repo), new CollectionService(repo), null, null, null, null,
@@ -134,7 +134,7 @@ class DesktopAcceptanceTest {
     @Test
     void billingTableSortsAcrossYearsAndByNumericCounts() throws Exception {
         var services = isolatedServices();
-        var staff = new AppRepository(new Database()).findLoginCredential("le.thu.ngan").user();
+        var staff = new AppRepository(DatabaseProvider.INSTANCE.getDatabase()).findLoginCredential("le.thu.ngan").user();
         showView(() -> new BillingView(services, staff, id -> {}));
         try {
             waitFor(() -> !root().lookup(".table-view").isDisabled());
@@ -162,7 +162,7 @@ class DesktopAcceptanceTest {
     @Test
     void chargeAndRateTablesSortDatesAndAmountsByValue() throws Exception {
         var services = isolatedServices();
-        var staff = new AppRepository(new Database()).findLoginCredential("le.thu.ngan").user();
+        var staff = new AppRepository(DatabaseProvider.INSTANCE.getDatabase()).findLoginCredential("le.thu.ngan").user();
         var december = LocalDate.of(2026, 12, 31);
         var january = december.plusDays(1);
         var low = new FeeType(1, "A", "QA", true, CalculationBasis.FIXED, new BigDecimal("2.25"), december, true);
@@ -201,7 +201,7 @@ class DesktopAcceptanceTest {
     @Test
     void accountantCanPreviewAndIssueWithoutLeavingAnUnownedModal() throws Exception {
         var services = isolatedServices();
-        var repo = new AppRepository(new Database());
+        var repo = new AppRepository(DatabaseProvider.INSTANCE.getDatabase());
         var staff = repo.findLoginCredential("le.thu.ngan").user();
         var month = YearMonth.of(2097, 8);
         assertTrue(repo.listBillingPeriods().stream().noneMatch(p -> p.year() == 2097 && p.month() == 8));
@@ -254,7 +254,7 @@ class DesktopAcceptanceTest {
     @Test
     void overpaymentReturnsToLedgerWithoutAnotherModal() throws Exception {
         var services = isolatedServices();
-        var db = new Database();
+        var db = DatabaseProvider.INSTANCE.getDatabase();
         var repo = new AppRepository(db);
         var staff = repo.findLoginCredential("le.thu.ngan").user();
         var reference = "QA-UI-" + java.util.UUID.randomUUID();
@@ -399,7 +399,7 @@ class DesktopAcceptanceTest {
     void roleNavigationAtSupportedSizes() throws Exception {
         assertEquals(System.getenv("BLUEMOON_IT_DB_URL"), System.getenv("BLUEMOON_DB_URL"));
         assertTrue(System.getenv("BLUEMOON_DB_URL").startsWith("jdbc:mysql://127.0.0.1:"));
-        var repo = new AppRepository(new Database());
+        var repo = new AppRepository(DatabaseProvider.INSTANCE.getDatabase());
         long apartment = repo.listApartments().stream().filter(a -> a.code().equals("A101")).findFirst().orElseThrow().id();
         String password = UUID.randomUUID().toString();
         var hash = BCrypt.hashpw(password, BCrypt.gensalt(4));
@@ -608,7 +608,7 @@ class DesktopAcceptanceTest {
         var charge = collections.charges(resident, null, "").stream()
                 .filter(c -> c.apartmentId() == apartment && c.balance().signum() > 0).findFirst().orElseThrow();
         String reference = "QA-POPUP-" + UUID.randomUUID();
-        var db = new Database();
+        var db = DatabaseProvider.INSTANCE.getDatabase();
         try {
             collections.recordPayment(staff, charge.id(), java.math.BigDecimal.ONE, "QA", java.time.LocalDate.now(),
                     com.bluemoon.model.Domain.PaymentMethod.CASH, reference, "");
