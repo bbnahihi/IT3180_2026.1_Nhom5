@@ -1,6 +1,6 @@
 # Sơ đồ BlueMoon
 
-[Mở bộ draw.io gồm 22 trang](BlueMoon.drawio) · Mã nguồn đối chiếu `a7b08a0`
+[Mở bộ draw.io gồm 22 trang](BlueMoon.drawio) · [Mẫu thiết kế trong mã nguồn](../guides/DESIGN_PATTERNS.md)
 
 Trong diagrams.net, chọn **File → Open from → Device** rồi chọn tệp `.drawio`. Các hình và đường nối đều chỉnh sửa được. Với Mermaid, mở từng tệp `.mmd` trong trình soạn thảo có hỗ trợ Mermaid 11 hoặc xem trực tiếp các mục bên dưới.
 
@@ -311,6 +311,13 @@ classDiagram
         -String url
         +openConnection() Connection
     }
+    class DatabaseProvider {
+        <<singleton>>
+        +DatabaseProvider INSTANCE
+        -Database database
+        +getDatabase() Database
+    }
+    DatabaseProvider --> Database : cấu hình mặc định
     class BillingRules {
         <<utility>>
         +parkingFee() BigDecimal

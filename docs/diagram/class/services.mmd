@@ -40,6 +40,13 @@ classDiagram
         -String url
         +openConnection() Connection
     }
+    class DatabaseProvider {
+        <<singleton>>
+        +DatabaseProvider INSTANCE
+        -Database database
+        +getDatabase() Database
+    }
+    DatabaseProvider --> Database : cấu hình mặc định
     class BillingRules {
         <<utility>>
         +parkingFee() BigDecimal
