@@ -79,6 +79,30 @@ $env:BLUEMOON_WEB_DEMO_OTP = 'true'
 
 Mở **[http://127.0.0.1:8090](http://127.0.0.1:8090)** trên cùng máy và đăng nhập bằng [tài khoản mẫu](#tài-khoản-mẫu). Khi kế toán ghi phiếu thu trên desktop, cư dân xem số tiền còn nợ trên web sau khi tải lại trang.
 
+### Demo mở rộng với 118 căn hộ
+
+Bộ [dữ liệu giả lập mở rộng](database/demo-expanded.sql) gồm 117 căn đang sử dụng, 1 căn trống, 322 cư dân, 209 hồ sơ xe và 39 yêu cầu. Ba kỳ từ tháng 9 đến tháng 11/2026 có 2.358 khoản phải thu, 2.016 phiếu thu, 1.670 dòng sao kê đã ghép, 61 khoản đóng góp và 18 khoản chi. Kỳ tháng 12 để nhóm tự phát hành.
+
+Mở PowerShell mới tại thư mục dự án, dùng Docker Compose 2.24.4 trở lên và JDK 25. [Cấu hình demo](compose.demo.yaml) nạp dữ liệu gốc rồi bổ sung dữ liệu mở rộng vào volume riêng ở lần khởi tạo đầu tiên. MySQL demo dùng cổng `3308`. Cơ sở dữ liệu mặc định ở cổng `3307` vẫn giữ nguyên.
+
+```powershell
+docker compose -f compose.demo.yaml up -d --wait
+$env:BLUEMOON_DB_URL = 'jdbc:mysql://127.0.0.1:3308/bluemoon'
+$env:BLUEMOON_WEB_PORT = '8091'
+.\mvnw.cmd '-Dbluemoon.mainClass=com.bluemoon.web.WebApp' javafx:run
+```
+
+Mở **[http://127.0.0.1:8091](http://127.0.0.1:8091)** với [tài khoản mẫu](#tài-khoản-mẫu). Để chạy desktop cùng bộ dữ liệu, đặt `BLUEMOON_DB_URL` như trên trong cửa sổ PowerShell khác và chạy `.\mvnw.cmd javafx:run`.
+
+| Tình huống | Dữ liệu để đối chiếu |
+|---|---|
+| Tra cứu nhân khẩu | Căn A613 có bốn người. Căn A204 có một lần tạm vắng trong tháng 11. |
+| Tính phí theo ngày | Đăng ký thêm một xe máy cho B809 từ 16/12/2026 rồi xem trước kỳ 12. Có 800 khoản cho 117 căn, tổng 300.356.323 đ. Sau khi phát hành, riêng xe máy B809 là 36.129 đ. |
+| Thu nợ và đối soát | A101 còn 380.000 đ phí dịch vụ kỳ 11. Có thể thu 150.000 đ tiền mặt rồi đối chiếu 230.000 đ còn lại bằng sao kê CSV giả lập. |
+| Xem báo cáo | Tháng 9, 10, 11 có sẵn giao dịch và chi phí. Tháng 12 bắt đầu với dòng tiền bằng 0. |
+
+Các hồ sơ bổ sung dùng tên và thông tin liên hệ hư cấu. Chỉ sử dụng trong môi trường demo cục bộ. Khi kết thúc, dừng ứng dụng rồi chạy `docker compose -f compose.demo.yaml stop`. Những thay đổi trong buổi demo được giữ cho lần mở sau. Đóng cửa sổ PowerShell để trở về cấu hình mặc định trong phiên mới.
+
 ### Chạy web HTTPS độc lập
 
 ```powershell

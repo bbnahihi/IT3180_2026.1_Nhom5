@@ -1,0 +1,25 @@
+# Separate MySQL instance for rehearsals. Requires Docker Compose 2.24.4+.
+name: bluemoon-demo
+services:
+  mysql:
+    extends:
+      file: compose.yaml
+      service: mysql
+    container_name: bluemoon-demo-mysql
+    hostname: bluemoon-demo-mysql
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+    ports: !override
+      - '127.0.0.1:3308:3306'
+    volumes: !override
+      - demo-expanded:/var/lib/mysql
+      - ./src/main/resources/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/demo-data.sql:/docker-entrypoint-initdb.d/02-demo-data.sql:ro
+      - ./database/demo-expanded.sql:/docker-entrypoint-initdb.d/03-demo-expanded.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -u\"$$MYSQL_USER\" -N -s bluemoon -e 'SELECT 1 FROM apartments LIMIT 1' | grep -qx 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+volumes:
+  demo-expanded:
