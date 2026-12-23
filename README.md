@@ -30,6 +30,7 @@
 
 | Phiên bản | Dữ liệu và tài khoản |
 | :--- | :--- |
+| [Desktop + web trên Windows](#mở-desktop-và-web-bằng-một-lệnh) | Chạy `start.cmd` để mở cả hai với 118 căn hộ và tài khoản cho từng cư dân. |
 | [Desktop trên Windows](#chạy-ứng-dụng-desktop) | Có sẵn căn hộ, kỳ thu và ba tài khoản mẫu khi khởi tạo MySQL lần đầu. |
 | [Web cục bộ](#chạy-web-dùng-chung-dữ-liệu-desktop) | Dùng chung tài khoản, bảng kê và phiếu thu với desktop. |
 | [Web HTTPS độc lập](#chạy-web-https-độc-lập) | Dùng MySQL riêng. Bạn tạo quản trị viên đầu tiên tại `/setup`. |
@@ -46,6 +47,18 @@ docker compose version
 ```
 
 Chạy các lệnh tiếp theo từ thư mục dự án. **Desktop và web cục bộ** dùng JDK 25 trên máy. Kiểm tra phiên bản bằng `.\mvnw.cmd -version`. Nếu máy có nhiều bản Java, đặt `JAVA_HOME` trỏ tới thư mục JDK 25 trong cửa sổ PowerShell đang dùng. **Web HTTPS độc lập và Cloudflare Tunnel** chạy Java trong Docker.
+
+### Mở desktop và web bằng một lệnh
+
+Trên Windows, cài Docker Desktop (Compose 2.24.4 trở lên) và JDK 25. Tại thư mục dự án, nhấp đúp `start.cmd` hoặc chạy trong PowerShell
+
+```powershell
+.\start.cmd
+```
+
+Lệnh này tìm JDK 25 trong `.tools\jdk25\jdk-25*`, sau đó dùng `JAVA_HOME` hoặc `PATH` nếu cần. Lệnh tự khởi động Docker Desktop trên các phiên bản hỗ trợ `docker desktop start`, chờ MySQL demo sẵn sàng rồi mở cửa sổ JavaFX và trình duyệt. Web dùng [http://127.0.0.1:8091](http://127.0.0.1:8091). Nếu cổng này đang bận, ứng dụng chọn cổng trống và in đường dẫn cạnh `BlueMoon Web` trong cửa sổ lệnh.
+
+Cả hai dùng chung [dữ liệu 118 căn hộ](#demo-mở-rộng-với-118-căn-hộ) trên cổng `3308` và OTP mô phỏng. Tải lại trang sau khi thao tác ở cửa sổ kia. **Đóng cửa sổ JavaFX để dừng cả hai.** MySQL giữ lại dữ liệu. Để dừng riêng MySQL demo, chạy `docker compose -f compose.demo.yaml stop`.
 
 ### Chạy ứng dụng desktop
 
@@ -83,7 +96,19 @@ Mở **[http://127.0.0.1:8090](http://127.0.0.1:8090)** trên cùng máy và đ�
 
 Bộ [dữ liệu giả lập mở rộng](database/demo-expanded.sql) gồm 117 căn đang sử dụng, 1 căn trống, 322 cư dân, 209 hồ sơ xe và 39 yêu cầu. Ba kỳ từ tháng 9 đến tháng 11/2026 có 2.358 khoản phải thu, 2.016 phiếu thu, 1.670 dòng sao kê đã ghép, 61 khoản đóng góp và 18 khoản chi. Kỳ tháng 12 để nhóm tự phát hành.
 
-Mở PowerShell mới tại thư mục dự án, dùng Docker Compose 2.24.4 trở lên và JDK 25. [Cấu hình demo](compose.demo.yaml) nạp dữ liệu gốc rồi bổ sung dữ liệu mở rộng vào volume riêng ở lần khởi tạo đầu tiên. MySQL demo dùng cổng `3308`. Cơ sở dữ liệu mặc định ở cổng `3307` vẫn giữ nguyên.
+Dùng `.\start.cmd` để [mở cả hai giao diện](#mở-desktop-và-web-bằng-một-lệnh). [Cấu hình demo](compose.demo.yaml) nạp dữ liệu vào volume riêng ở lần khởi tạo đầu tiên. MySQL demo dùng cổng `3308`. Cơ sở dữ liệu mặc định ở cổng `3307` vẫn giữ nguyên.
+
+**Đăng nhập với từng cư dân.** Bộ demo có 322 tài khoản cư dân, một quản trị viên và một kế toán. Ba [tài khoản mẫu](#tài-khoản-mẫu) giữ nguyên, gồm cả chủ hộ A101. Các tài khoản cư dân bổ sung dùng mật khẩu ban đầu ở dòng **Cư dân** trong bảng trên.
+
+| Hồ sơ | Tên đăng nhập | Email mẫu |
+|---|---|---|
+| Chủ hộ A110 | `a110` | `a110@example.test` |
+| Thành viên thứ hai A110 | `a110.2` | `a110.2@example.test` |
+| Thành viên thứ hai A101 | `a101.2` | `a101.2@example.test` |
+
+Tra cứu mã căn viết thường, thêm `.2`, `.3`… cho các thành viên theo [danh sách tài khoản](database/demo-accounts.sql). Tài khoản mới chỉ có quyền cư dân, liên kết với hồ sơ tương ứng. Email dùng miền thử nghiệm. Việc cấp tài khoản không xác minh danh tính hoặc kích hoạt nhận OTP. Nếu đã có dữ liệu demo, chạy `.\start.cmd` một lần để bổ sung tài khoản còn thiếu mà vẫn giữ mật khẩu, trạng thái khóa và dữ liệu đã nhập.
+
+Để **chỉ chạy web** với bộ mở rộng, mở PowerShell tại thư mục dự án và chạy
 
 ```powershell
 docker compose -f compose.demo.yaml up -d --wait

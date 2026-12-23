@@ -5,12 +5,37 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.regex.Pattern;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DemoDataSqlTest {
     private static final Path DEMO_DATA = Path.of("database", "demo-data.sql");
+
+    @Test
+    void expandedLoginsCoverEachDemoResidentOnce() throws IOException {
+        String base = Files.readString(DEMO_DATA);
+        String expanded = Files.readString(Path.of("database", "demo-expanded.sql"));
+        String accounts = Files.readString(Path.of("database", "demo-accounts.sql"));
+        var people = new HashSet<String>();
+        var rows = Pattern.compile("'([ABC]\\d+)'(?: AS code)?, '([^']+)'(?: AS full_name)?, '(\\d{4}-\\d{2}-\\d{2})'")
+                .matcher(base.substring(base.indexOf("INSERT INTO residents"), base.indexOf(';', base.indexOf("INSERT INTO residents")))
+                        + expanded.substring(expanded.indexOf("INSERT INTO demo_person"), expanded.indexOf("INSERT INTO residents")));
+        while (rows.find()) people.add(rows.group(1) + "/" + rows.group(2) + "/" + rows.group(3));
+        assertEquals(322, people.size());
+        assertTrue(people.remove("A101/Nguyễn Minh An/1985-03-12")); // Existing resident login.
+        var logins = new HashSet<String>();
+        var entries = Pattern.compile("'(([abc]\\d+)(?:\\.\\d+)?)', '([^']+)', '(\\d{4}-\\d{2}-\\d{2})'").matcher(accounts);
+        while (entries.find()) {
+            assertTrue(logins.add(entries.group(1)));
+            assertTrue(people.remove(entries.group(2).toUpperCase(java.util.Locale.ROOT) + "/"
+                    + entries.group(3) + "/" + entries.group(4)));
+        }
+        assertTrue(people.isEmpty(), "Missing resident logins");
+    }
 
     @Test
     void demoDataContainsApartmentsAcrossSeveralFloors() throws IOException {

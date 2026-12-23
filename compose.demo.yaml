@@ -16,6 +16,8 @@ services:
       - ./src/main/resources/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./database/demo-data.sql:/docker-entrypoint-initdb.d/02-demo-data.sql:ro
       - ./database/demo-expanded.sql:/docker-entrypoint-initdb.d/03-demo-expanded.sql:ro
+      - ./src/main/resources/db/household.sql:/docker-entrypoint-initdb.d/04-household.sql:ro
+      - ./database/demo-accounts.sql:/docker-entrypoint-initdb.d/05-demo-accounts.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -u\"$$MYSQL_USER\" -N -s bluemoon -e 'SELECT 1 FROM apartments LIMIT 1' | grep -qx 1"]
       interval: 3s

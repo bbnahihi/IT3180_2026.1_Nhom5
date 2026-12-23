@@ -27,6 +27,7 @@ import com.bluemoon.service.ResidenceChangeService;
 import com.bluemoon.service.TransferService;
 import com.bluemoon.service.VehicleService;
 import com.bluemoon.service.UtilityService;
+import com.bluemoon.web.WebApp;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
@@ -40,6 +41,7 @@ public final class BlueMoonApplication extends Application {
     private AppTheme theme;
     private RecoveryService demoRecovery;
     private RecoveryClient recovery;
+    private WebApp web;
     private java.util.concurrent.ScheduledExecutorService reminderScheduler;
 
     @Override
@@ -90,7 +92,16 @@ public final class BlueMoonApplication extends Application {
             }
         };
         task.setOnSucceeded(event -> {
-            startReminderScheduler();
+            if (Boolean.parseBoolean(System.getenv("BLUEMOON_WITH_WEB"))) {
+                try {
+                    startLocalWeb(); // WebApp already schedules reminders for this database.
+                } catch (java.io.IOException failure) {
+                    setRoot(new ConnectionView("Không mở được web cục bộ", failure.getMessage(), this::connect));
+                    return;
+                }
+            } else {
+                startReminderScheduler();
+            }
             setRoot(task.getValue() ? new LoginView(services, recovery, this::openApp, theme.switchButton())
                     : new InitialAdminView(services.accounts(), this::openApp, theme.switchButton()));
         });
@@ -99,6 +110,18 @@ public final class BlueMoonApplication extends Application {
         Thread thread = new Thread(task, "bluemoon-database-bootstrap");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    private void startLocalWeb() throws java.io.IOException {
+        boolean demo = Boolean.parseBoolean(System.getenv("BLUEMOON_WEB_DEMO_OTP"));
+        try {
+            web = new WebApp(services.database(), 8091, demo);
+        } catch (java.net.BindException busy) {
+            web = new WebApp(services.database(), 0, demo);
+        }
+        String url = "http://127.0.0.1:" + web.start();
+        System.out.println("BlueMoon Web: " + url);
+        getHostServices().showDocument(url);
     }
 
     private void startReminderScheduler() {
@@ -116,6 +139,7 @@ public final class BlueMoonApplication extends Application {
 
     @Override
     public void stop() {
+        if (web != null) web.close();
         if (reminderScheduler != null) reminderScheduler.shutdownNow();
         if (demoRecovery != null) demoRecovery.close();
         if (theme != null) theme.close();
