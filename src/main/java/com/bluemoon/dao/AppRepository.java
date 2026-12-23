@@ -1419,10 +1419,22 @@ public final class AppRepository {
                 }
             }
         }
-        if (inputs.isEmpty()) throw new IllegalStateException(supplementId == null
-                ? "Cần có ít nhất một căn hộ đang hoạt động và một khoản thu bắt buộc."
-                : "Không có căn mới chuyển đến trong tháng cần phát hành bổ sung. Kiểm tra ngày hộ thực tế chuyển đến.");
-        var homes = inputs.stream().map(ChargeInput::apartmentId).collect(java.util.stream.Collectors.toSet());
+        // Eligible homes come from the apartments, not from periodic fees: those can all be switched off.
+        var homes = new java.util.HashSet<Long>();
+        try (var query = connection.prepareStatement("""
+                SELECT a.id FROM apartments a WHERE a.active = TRUE
+                  AND (a.household_move_in_date IS NULL OR a.household_move_in_date < ?)
+                  AND (? IS NULL OR (a.household_move_in_date >= ? AND NOT EXISTS
+                      (SELECT 1 FROM charges c WHERE c.billing_period_id = ? AND c.apartment_id = a.id)))
+                """)) {
+            query.setObject(1, firstDay.plusMonths(1));
+            query.setObject(2, supplementId, Types.BIGINT);
+            query.setObject(3, firstDay);
+            query.setObject(4, supplementId, Types.BIGINT);
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) homes.add(rows.getLong(1));
+            }
+        }
         try (var query = connection.prepareStatement("""
                 SELECT b.apartment_id, b.amount, b.utility_type, f.id AS fee_id, a.code, a.household_name
                 FROM utility_bills b JOIN apartments a ON a.id = b.apartment_id
@@ -1445,6 +1457,9 @@ public final class AppRepository {
                 }
             }
         }
+        if (inputs.isEmpty()) throw new IllegalStateException(supplementId == null
+                ? "Cần có ít nhất một căn hộ đang hoạt động và một khoản thu bắt buộc hoặc hóa đơn tiện ích."
+                : "Không có căn mới chuyển đến trong tháng cần phát hành bổ sung. Kiểm tra ngày hộ thực tế chuyển đến.");
         var total = inputs.stream().map(ChargeInput::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
         var codes = inputs.stream().map(ChargeInput::apartmentCode).distinct().toList();
         String key = supplementId + "/" + issueDate + "/" + dueDate + "/" + inputs;
@@ -2188,10 +2203,12 @@ public final class AppRepository {
                              OR CONCAT('PT-', pm.id) = UPPER(?))
                 %2$s
                 ORDER BY pm.paid_at DESC, pm.id DESC
-                """.formatted(householdSnapshot(apartmentId), day == null ? "" : """
-                AND pm.paid_at >= ? AND pm.paid_at < ?
+                """.formatted(householdSnapshot(apartmentId),
+                (day == null ? "" : "AND pm.paid_at >= ? AND pm.paid_at < ?\n")
+                // Dashboard feeds (one day, or the newest few) show received money; the full history keeps voided receipts.
+                + (day == null && maxRows == 0 ? "" : """
                 AND NOT EXISTS (SELECT 1 FROM payment_corrections pc WHERE pc.payment_id = pm.id AND pc.kind = 'VOID')
-                """);
+                """));
         List<PaymentRecord> payments = new ArrayList<>();
         String term = search == null ? "" : search.trim();
         String pattern = "%" + term + "%";

@@ -23,6 +23,19 @@ final class PeriodLock {
         }
     }
 
+    // Same shared lock as requireOpenCharge, for callers that can leave the row pending instead of failing.
+    static boolean isChargeOpen(Connection connection, long chargeId) throws SQLException {
+        try (var query = connection.prepareStatement("""
+                SELECT p.closed FROM billing_periods p
+                JOIN charges c ON c.billing_period_id = p.id WHERE c.id = ? FOR SHARE OF p
+                """)) {
+            query.setLong(1, chargeId);
+            try (var rows = query.executeQuery()) {
+                return rows.next() && !rows.getBoolean(1);
+            }
+        }
+    }
+
     static void requireOpenCharge(Connection connection, long chargeId) throws SQLException {
         try (var query = connection.prepareStatement("""
                 SELECT p.period_month, p.period_year, p.closed FROM billing_periods p

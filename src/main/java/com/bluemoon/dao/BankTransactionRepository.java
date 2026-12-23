@@ -198,7 +198,9 @@ public final class BankTransactionRepository {
                 Long chargeId = chargeFromDescription(input.description());
                 if (chargeId != null) {
                     var ledger = AppRepository.lockChargeLedger(connection, chargeId);
-                    if (ledger != null && input.amount().compareTo(ledger.balance()) <= 0
+                    // A closed charge stays pending; throwing here would roll back every other line in the file.
+                    if (ledger != null && PeriodLock.isChargeOpen(connection, chargeId)
+                            && input.amount().compareTo(ledger.balance()) <= 0
                             && !hasRelatedSubmission(connection, input, chargeId)) {
                         long payment = post(connection, input, accountantId, chargeId, ledger.balance());
                         link(connection, id, accountantId, payment, null);
