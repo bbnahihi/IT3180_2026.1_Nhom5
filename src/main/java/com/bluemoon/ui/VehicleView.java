@@ -30,7 +30,7 @@ final class VehicleView extends VBox {
     private final AppServices services;
     private final AppUser user;
     private final TextField search = Ui.textField("Tìm biển số, căn hộ hoặc liên hệ");
-    private final TableView<Vehicle> table = Ui.table();
+    private final PagedTable<Vehicle> table = new PagedTable<>();
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
     private final Label actionStatus = Ui.label("", "muted");
@@ -80,11 +80,11 @@ final class VehicleView extends VBox {
         if (busy.get()) return;
         String term = search.getText() == null ? "" : search.getText().trim();
         busy.set(true);
-        table.getItems().clear();
+        table.clearRows();
         tableStatus.setText("Đang tải danh sách phương tiện…");
         Ui.runInBackground(() -> services.vehicles().list(user, term), vehicles -> {
             tableStatus.setText(term.isEmpty() ? "Chưa có phương tiện đăng ký." : "Không tìm thấy phương tiện phù hợp.");
-            table.getItems().setAll(vehicles);
+            table.setRows(vehicles);
             busy.set(false);
         }, failure -> {
             tableStatus.setText("Không tải được danh sách phương tiện. Bấm Làm mới để thử lại.");

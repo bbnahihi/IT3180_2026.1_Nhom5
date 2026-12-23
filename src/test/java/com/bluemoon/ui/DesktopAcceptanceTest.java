@@ -140,13 +140,13 @@ class DesktopAcceptanceTest {
             waitFor(() -> !root().lookup(".table-view").isDisabled());
             fx(() -> {
                 @SuppressWarnings("unchecked")
-                var table = (TableView<BillingPeriod>) root().lookup(".table-view");
+                var table = (PagedTable<BillingPeriod>) root().lookup(".table-view");
                 var december = LocalDate.of(2026, 12, 31);
                 var january = december.plusDays(1);
                 var first = new BillingPeriod(1, 2026, 12, december, december, 2, java.math.BigDecimal.TEN, false);
                 var second = new BillingPeriod(2, 2027, 1, january, january, 10, java.math.BigDecimal.TEN, false);
                 for (var column : table.getColumns().subList(0, 4)) {
-                    table.getItems().setAll(second, first);
+                    table.setRows(List.of(second, first));
                     table.getSortOrder().setAll(List.of(column));
                     assertEquals(first, table.getItems().getFirst(), column.getText());
                     column.setSortType(TableColumn.SortType.DESCENDING);
@@ -173,6 +173,12 @@ class DesktopAcceptanceTest {
             boolean rates = ascendingOrder("Đơn giá gần nhất", low, high);
             fx(() -> { stage.getScene().setRoot(new ChargesView(services, staff)); return null; });
             waitFor(() -> !((TableView<?>) root().lookup(".table-view")).getItems().isEmpty());
+            fx(() -> {
+                var charges = (PagedTable<?>) root().lookup(".table-view");
+                assertEquals(Math.min(25, charges.allRows().size()), charges.getItems().size());
+                assertTrue(charges.pager.isVisible());
+                return null;
+            });
             var first = sampleCharge("12/2026", december);
             var second = sampleCharge("01/2027", january);
             assertAll(() -> assertTrue(rates, "Đơn giá"),
@@ -538,28 +544,30 @@ class DesktopAcceptanceTest {
                                     edit.ifPresent(b -> assertTrue(b.localToScene(b.getBoundsInLocal()).getMaxX() <= width - 32,
                                             name + " hidden apartment edit button"));
                                     var floor = assertInstanceOf(ComboBox.class, root().lookup(".combo-box"));
-                                    var table = (TableView<?>) root().lookup(".table-view");
+                                    var table = (PagedTable<?>) root().lookup(".table-view");
                                     var areas = table.lookupAll(".table-cell").stream().filter(TableCell.class::isInstance)
                                             .map(TableCell.class::cast).filter(c -> !c.isEmpty() && c.getText() != null
                                                     && c.getText().endsWith(" m²")).toList();
                                     assertFalse(areas.isEmpty(), name);
                                     assertTrue(areas.stream().noneMatch(Labeled::isTextTruncated), name + " clipped apartment area");
-                                    int count = table.getItems().size();
+                                    int count = table.allRows().size();
+                                    assertEquals(Math.min(25, count), table.getItems().size());
                                     floor.getSelectionModel().select(1);
                                     assertFalse(table.getItems().isEmpty());
-                                    assertTrue(table.getItems().size() < count);
-                                    assertTrue(table.getItems().stream().allMatch(item ->
+                                    assertTrue(table.allRows().size() < count);
+                                    assertTrue(table.allRows().stream().allMatch(item ->
                                             ((com.bluemoon.model.Domain.Apartment) item).floor() == 1));
                                     var map = root().lookupAll(".button").stream().filter(Button.class::isInstance)
                                             .map(Button.class::cast).filter(b -> "Sơ đồ theo tầng".equals(b.getText())).findFirst().orElseThrow();
                                     map.fire();
                                     var units = root().lookupAll(".floor-unit");
-                                    assertEquals(table.getItems().size(), units.size());
+                                    assertEquals(table.allRows().size(), units.size());
                                     assertTrue(units.stream().anyMatch(n -> n instanceof Labeled l && l.getText().startsWith("A101")));
                                     assertTrue(units.stream().allMatch(n -> (n instanceof Button) == (role == Role.ADMIN)));
                                     map.fire();
                                     floor.getSelectionModel().selectFirst();
-                                    assertEquals(count, table.getItems().size());
+                                    assertEquals(count, table.allRows().size());
+                                    assertEquals(Math.min(25, count), table.getItems().size());
                                 }
                                 if (button.getText().equals("Kỳ thu")) {
                                     var cells = root().lookupAll(".table-cell").stream().filter(TableCell.class::isInstance)

@@ -20,7 +20,6 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
-import javafx.scene.control.SelectionMode;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -43,12 +42,12 @@ final class ResidentNoticeView extends VBox {
     private final AppUser user;
     private final VBox content = new VBox(12);
     private final Label feedback = Ui.label("", "muted");
-    private final TableView<ResidentNotice> history = Ui.table();
-    private final TableView<EmailAttempt> emailHistory = Ui.table();
-    private final TableView<Emergency> emergencies = Ui.table();
+    private final PagedTable<ResidentNotice> history = new PagedTable<>();
+    private final PagedTable<EmailAttempt> emailHistory = new PagedTable<>();
+    private final PagedTable<Emergency> emergencies = new PagedTable<>();
     private final ComboBox<BillingPeriod> periods = new ComboBox<>();
     private final ComboBox<String> kinds = new ComboBox<>();
-    private final TableView<Target> targets = Ui.table();
+    private final PagedTable<Target> targets = new PagedTable<>();
     private final CheckBox scheduleEnabled = new CheckBox("Bật nhắc nợ định kỳ");
     private final Spinner<Integer> days = new Spinner<>(1, 30, 7);
     private final Label scheduleStatus = Ui.label("", "muted");
@@ -140,7 +139,7 @@ final class ResidentNoticeView extends VBox {
 
     private void loadEmergencies(String message) {
         run("Đang tải cảnh báo…", () -> services.notices().emergencies(user), rows -> {
-            emergencies.getItems().setAll(rows);
+            emergencies.setRows(rows);
             feedback.setText(message);
         });
     }
@@ -203,12 +202,12 @@ final class ResidentNoticeView extends VBox {
         kinds.getStyleClass().add("bm-input");
         var email = new CheckBox("Mô phỏng email");
         email.disableProperty().bind(kinds.getSelectionModel().selectedIndexProperty().isNotEqualTo(0));
-        periods.setOnAction(event -> targets.getItems().clear());
+        periods.setOnAction(event -> targets.clearRows());
         kinds.setOnAction(event -> {
             email.setSelected(false);
-            targets.getItems().clear();
+            targets.clearRows();
         });
-        targets.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        var selected = targets.enableMultipleSelection();
         targets.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_NEXT_COLUMN);
         targets.setPlaceholder(Ui.empty("Không có căn hộ phù hợp. Hãy kiểm tra kỳ thu hoặc loại thông báo."));
         targets.getColumns().add(Ui.textColumn("Căn hộ", 80, 100, Target::apartmentCode));
@@ -220,11 +219,10 @@ final class ResidentNoticeView extends VBox {
         load.disableProperty().bind(periods.valueProperty().isNull());
         load.setOnAction(event -> loadTargets(""));
         var selectAll = Ui.button("Chọn tất cả", false);
-        selectAll.setOnAction(event -> targets.getSelectionModel().selectAll());
+        selectAll.setOnAction(event -> targets.selectAllRows());
         var send = Ui.button("Gửi trong ứng dụng", true);
         send.textProperty().bind(javafx.beans.binding.Bindings.when(email.selectedProperty())
                 .then("Gửi thông báo").otherwise("Gửi trong ứng dụng"));
-        var selected = targets.getSelectionModel().getSelectedItems();
         send.disableProperty().bind(javafx.beans.binding.Bindings.isEmpty(selected));
         send.setOnAction(event -> {
             var period = periods.getValue();
@@ -259,8 +257,7 @@ final class ResidentNoticeView extends VBox {
         long periodId = periods.getValue().id();
         Kind kind = selectedKind();
         run("Đang tải căn hộ…", () -> services.notices().targets(user, periodId, kind), rows -> {
-            targets.getSelectionModel().clearSelection();
-            targets.getItems().setAll(rows);
+            targets.setRows(rows);
             feedback.setText(message + rows.size() + " căn hộ phù hợp với kỳ thu và loại thông báo.");
         });
     }
@@ -293,7 +290,7 @@ final class ResidentNoticeView extends VBox {
 
     private void loadHistory(String message) {
         run("Đang tải thông báo…", () -> services.notices().list(user), rows -> {
-            history.getItems().setAll(rows);
+            history.setRows(rows);
             feedback.setText(message + rows.size() + " thông báo trong ứng dụng.");
         });
     }
@@ -317,7 +314,7 @@ final class ResidentNoticeView extends VBox {
 
     private void loadEmailHistory() {
         run("Đang tải lịch sử email…", () -> services.notices().emailHistory(user), rows -> {
-            emailHistory.getItems().setAll(rows);
+            emailHistory.setRows(rows);
             feedback.setText("");
         });
     }

@@ -39,7 +39,7 @@ final class BankReconciliationView extends VBox {
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label varianceNotes = Ui.label("", "muted");
     private final Label varianceDifference = Ui.label("", "section-title");
-    private final TableView<BankVariance.Item> exceptions = Ui.table();
+    private final PagedTable<BankVariance.Item> exceptions = new PagedTable<>();
 
     BankReconciliationView(AppServices services, AppUser user) {
         this.services = services;
@@ -162,7 +162,7 @@ final class BankReconciliationView extends VBox {
     private void clearVariance() {
         varianceDifference.setText("Chọn tháng rồi bấm Kiểm tra chênh lệch.");
         varianceNotes.setText("");
-        exceptions.getItems().clear();
+        exceptions.clearRows();
         exceptions.setPlaceholder(Ui.empty("Chưa có kết quả."));
     }
 
@@ -170,7 +170,7 @@ final class BankReconciliationView extends VBox {
         String month = "Tháng %02d/%d".formatted(result.month().getMonthValue(), result.month().getYear());
         varianceNotes.setText(result.importedCount() + " giao dịch sao kê đã nhập · " + Ui.money(result.importedTotal())
                 + "\n" + result.recognizedCount() + " khoản chuyển khoản đã ghi nhận · " + Ui.money(result.recognizedTotal()));
-        exceptions.getItems().setAll(result.exceptions());
+        exceptions.setRows(result.exceptions());
         exceptions.setPlaceholder(Ui.empty("Không có giao dịch cần kiểm tra trong dữ liệu của tháng."));
         if (result.difference().isEmpty()) {
             varianceDifference.setText(month + " · Chưa có dòng sao kê để so sánh");

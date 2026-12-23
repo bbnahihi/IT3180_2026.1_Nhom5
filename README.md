@@ -119,6 +119,8 @@ $env:BLUEMOON_WEB_PORT = '8091'
 
 Mở **[http://127.0.0.1:8091](http://127.0.0.1:8091)** với [tài khoản mẫu](#tài-khoản-mẫu). Để chạy desktop cùng bộ dữ liệu, đặt `BLUEMOON_DB_URL` như trên trong cửa sổ PowerShell khác và chạy `.\mvnw.cmd javafx:run`.
 
+Các tab danh sách dùng **25 dòng mỗi trang**. Chọn **Trang trước** hoặc **Trang sau** như ở mục **Nhân khẩu**. Khi xuất CSV hoặc Excel, tệp gồm toàn bộ kết quả theo bộ lọc. Ở **Lịch sử thu**, bạn có thể chọn phiếu ở nhiều trang để tải chung một tệp PDF.
+
 | Tình huống | Dữ liệu để đối chiếu |
 |---|---|
 | Tra cứu nhân khẩu | Căn A613 có bốn người. Căn A204 có một lần tạm vắng trong tháng 11. |

@@ -13,8 +13,6 @@ import com.bluemoon.model.ResidentNotice;
 import com.bluemoon.service.BillingRules;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
-import javafx.collections.FXCollections;
-import javafx.collections.transformation.SortedList;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
@@ -53,19 +51,12 @@ final class ChargesView extends VBox {
     private final ComboBox<String> periodFilter = new ComboBox<>();
     private final Map<String, Long> periodIds = new HashMap<>();
     private final javafx.scene.control.TextField search = Ui.textField("Tìm mã căn, người liên hệ, khoản thu");
-    private final TableView<ChargeSummary> table = Ui.table();
+    private final PagedTable<ChargeSummary> table = new PagedTable<>();
     private final Button printAll = Ui.button("In cả kỳ", false);
     private final Button exportCsv = Ui.button("Xuất CSV", false);
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
-    private static final int PAGE_SIZE = 6;
     private final Label tableStatus = Ui.label("", "muted");
     private final Label creditStatus = Ui.inlineStatus();
-    private final javafx.collections.ObservableList<ChargeSummary> rows = FXCollections.observableArrayList();
-    private final SortedList<ChargeSummary> sortedRows = new SortedList<>(rows);
-    private final HBox pager = new HBox();
-    private final Label pageTotal = Ui.label("", "bm-money-strong");
-    private int pageIndex;
-
     ChargesView(AppServices services, AppUser user) {
         this(services, user, null);
     }
@@ -92,7 +83,7 @@ final class ChargesView extends VBox {
         printAll.setDisable(true);
         printAll.setOnAction(event -> printAllNotices(printAll));
         exportCsv.setDisable(true);
-        exportCsv.setOnAction(event -> exportVisibleRows());
+        exportCsv.setOnAction(event -> exportResults());
         table.setPlaceholder(Ui.empty(tableStatus));
         periodFilter.valueProperty().addListener((observable, oldValue, value) -> {
             printAll.setDisable(value == null || periodIds.get(value) == null);
@@ -112,27 +103,19 @@ final class ChargesView extends VBox {
             if (user.role() != Role.RESIDENT) toolbar.getChildren().add(printAll);
             toolbar.getChildren().add(exportCsv);
         }
-        toolbar.getStyleClass().add("bm-toolbar");
         toolbar.disableProperty().bind(loading);
         table.disableProperty().bind(loading);
-        pager.getStyleClass().add("bm-pager");
+        var pageTotal = Ui.label("", "bm-money-strong");
+        pageTotal.textProperty().bind(javafx.beans.binding.Bindings.createStringBinding(this::pageTotal, table.getItems()));
         var totals = new HBox(pageTotal);
         totals.getStyleClass().add("bm-table-total");
-        totals.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(rows));
+        totals.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(table.getItems()));
         totals.managedProperty().bind(totals.visibleProperty());
-        VBox card = new VBox(toolbar, table, totals, pager);
-        card.getStyleClass().add("bm-card");
-        table.getStyleClass().add("bm-table-embedded");
+        var card = Ui.tableCard(table, toolbar);
+        card.getChildren().add(card.getChildren().indexOf(table.pager), totals);
         if (!description.isBlank()) getChildren().add(AuthLayout.wrapped(description, "bm-muted"));
         getChildren().addAll(creditStatus, card);
-        table.setPrefHeight(42 + PAGE_SIZE * (user.role() == Role.RESIDENT ? 50 : 44));
         configureTable();
-        sortedRows.comparatorProperty().bind(table.comparatorProperty());
-        table.setSortPolicy(ignored -> {
-            showPage(0);
-            return true;
-        });
-        showPage(0);
         refresh();
     }
 
@@ -230,51 +213,14 @@ final class ChargesView extends VBox {
         return item;
     }
 
-    private void showPage(int requestedIndex) {
-        int total = sortedRows.size();
-        int pageCount = Math.max(1, (total + PAGE_SIZE - 1) / PAGE_SIZE);
-        pageIndex = Math.clamp(requestedIndex, 0, pageCount - 1);
-        int start = pageIndex * PAGE_SIZE;
-        int end = Math.min(start + PAGE_SIZE, total);
-        var visibleRows = sortedRows.subList(start, end);
-        table.getItems().setAll(visibleRows);
-        if (!visibleRows.isEmpty()) table.scrollTo(0);
+    private String pageTotal() {
+        var visibleRows = table.getItems();
         BigDecimal balance = visibleRows.stream().map(ChargeSummary::balance).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal due = visibleRows.stream().map(ChargeSummary::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal paid = visibleRows.stream().map(ChargeSummary::paid).reduce(BigDecimal.ZERO, BigDecimal::add);
-        pageTotal.setText(paymentPage ? "Tổng còn nợ trên trang  " + Ui.money(balance)
+        return paymentPage ? "Tổng còn nợ trên trang  " + Ui.money(balance)
                 : "Tổng trên trang  ·  Phải thu " + Ui.money(due) + "  ·  Đã thu " + Ui.money(paid)
-                        + "  ·  Còn nợ " + Ui.money(balance));
-        pager.setVisible(total > 0);
-        pager.setManaged(total > 0);
-        pager.getChildren().setAll(Ui.label("Hiển thị " + (start + 1) + "–" + end + " trong " + total + " khoản thu", "bm-muted"),
-                Ui.spacer(), pageButton("chevron-left", "Trang trước", pageIndex - 1, pageIndex == 0));
-        int firstButton = Math.clamp(pageIndex - 1, 0, Math.max(0, pageCount - 3));
-        for (int index = firstButton; index < Math.min(pageCount, firstButton + 3); index++) {
-            pager.getChildren().add(pageButton(null, Integer.toString(index + 1), index, index == pageIndex));
-        }
-        pager.getChildren().add(pageButton("chevron-right", "Trang sau", pageIndex + 1, pageIndex == pageCount - 1));
-    }
-
-    private Button pageButton(String icon, String title, int target, boolean unavailable) {
-        Button button = new Button(icon == null ? title : "");
-        button.getStyleClass().add("bm-page");
-        if (icon != null) {
-            button.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("fth-" + icon));
-            button.setAccessibleText(title);
-            button.setTooltip(new Tooltip(title));
-            button.getStyleClass().add("nav");
-            button.setDisable(unavailable);
-        } else if (unavailable) {
-            button.getStyleClass().add("current");
-            button.setAccessibleText("Trang hiện tại " + title);
-        }
-        if (!unavailable) button.setOnAction(event -> {
-            showPage(target);
-            pager.getChildren().stream().filter(node -> node.getStyleClass().contains("current"))
-                    .findFirst().ifPresent(javafx.scene.Node::requestFocus);
-        });
-        return button;
+                        + "  ·  Còn nợ " + Ui.money(balance);
     }
 
     private void refresh() {
@@ -302,8 +248,7 @@ final class ChargesView extends VBox {
         Long periodId = periodIds.get(periodFilter.getValue());
         String term = search.getText();
         loading.set(true);
-        rows.clear();
-        showPage(0);
+        table.clearRows();
         tableStatus.setText("Đang tải khoản phải thu…");
         Ui.runInBackground(() -> {
             var charges = services.collections().charges(user, periodId, term);
@@ -311,8 +256,7 @@ final class ChargesView extends VBox {
             return charges.stream().filter(charge -> charge.balance().signum() > 0).toList();
         }, charges -> {
             tableStatus.setText(paymentPage ? "Không có khoản còn nợ phù hợp." : "Không có khoản phải thu phù hợp.");
-            rows.setAll(charges);
-            showPage(0);
+            table.setRows(charges);
             exportCsv.setDisable(charges.isEmpty());
             loading.set(false);
         }, failure -> showLoadFailure("Không tải được bảng kê."));
@@ -324,12 +268,12 @@ final class ChargesView extends VBox {
         loading.set(false);
     }
 
-    private void exportVisibleRows() {
-        if (sortedRows.isEmpty()) return;
+    private void exportResults() {
+        if (table.allRows().isEmpty()) return;
         String period = periodFilter.getValue();
         String fileName = periodIds.containsKey(period) ? "bang-ke-" + period.replace('/', '-') + ".csv"
                 : "bang-ke-phai-thu.csv";
-        List<List<String>> rows = sortedRows.stream().map(charge -> List.of(
+        List<List<String>> rows = table.allRows().stream().map(charge -> List.of(
                 charge.period(), charge.apartmentCode(), charge.householdName(), charge.feeName(),
                 formula(charge), charge.quantity().stripTrailingZeros().toPlainString(),
                 charge.unitPrice().toPlainString(), charge.amount().toPlainString(), charge.paid().toPlainString(),
@@ -340,8 +284,7 @@ final class ChargesView extends VBox {
     }
 
     private void showStatement(ChargeSummary selected, List<ChargeSummary> items) {
-        TableView<ChargeSummary> statement = Ui.table();
-        statement.setPrefHeight(240);
+        var statement = new PagedTable<ChargeSummary>(10);
         statement.setPlaceholder(Ui.empty("Không có khoản thu trong kỳ."));
         statement.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         statement.getColumns().add(column("Khoản thu", FeeNoticePrinter::transferDescription));
@@ -349,7 +292,7 @@ final class ChargesView extends VBox {
         statement.getColumns().add(Ui.moneyColumn("Phải thu", charge -> charge.amount()));
         statement.getColumns().add(Ui.moneyColumn("Đã thanh toán", charge -> charge.paid()));
         statement.getColumns().add(Ui.moneyColumn("Còn nợ", charge -> charge.balance()));
-        statement.getItems().setAll(items);
+        statement.setRows(items);
         statement.setSelectionModel(null);
         BigDecimal total = items.stream().map(ChargeSummary::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal paid = items.stream().map(ChargeSummary::paid).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -368,7 +311,7 @@ final class ChargesView extends VBox {
         Label bank = Ui.label(FeeNoticePrinter.bankInformation(), "muted");
         Label transfer = Ui.label(ResidentNotice.TRANSFER_GUIDANCE, "muted");
         transfer.setWrapText(true);
-        VBox content = new VBox(12, title, due, profile, statement, totals, bank, transfer,
+        VBox content = new VBox(12, title, due, profile, statement.inDialog(240), totals, bank, transfer,
                 Ui.label("Có thể nộp tại Văn phòng Ban quản trị (Tầng 1).", "muted"));
         content.setPadding(new Insets(8, 0, 2, 0));
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
@@ -381,8 +324,7 @@ final class ChargesView extends VBox {
     }
 
     private void showPaymentDetails(ChargeSummary charge, List<PaymentApplication> items) {
-        TableView<PaymentApplication> table = Ui.table();
-        table.setPrefHeight(210);
+        var table = new PagedTable<PaymentApplication>(10);
         table.setPlaceholder(Ui.empty("Chưa có giao dịch cho khoản thu này."));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         var dateTime = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
@@ -398,12 +340,12 @@ final class ChargesView extends VBox {
         table.getColumns().add(column("Mã giao dịch", item -> item.reference() == null ? "—" : item.reference()));
         table.getColumns().get(2).setPrefWidth(120);
         table.getColumns().get(3).setPrefWidth(110);
-        table.getItems().setAll(items);
+        table.setRows(items);
         table.setSelectionModel(null);
         BigDecimal applied = items.stream().map(PaymentApplication::appliedAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         Label totals = Ui.label("Đã cấn trừ " + Ui.money(applied) + " / " + Ui.money(charge.amount())
                 + "  ·  Còn nợ " + Ui.money(charge.amount().subtract(applied)), "section-title");
-        VBox content = new VBox(12, table, totals);
+        VBox content = new VBox(12, table.inDialog(210), totals);
         content.setPadding(new Insets(8, 0, 2, 0));
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setTitle("Giao dịch của khoản thu");

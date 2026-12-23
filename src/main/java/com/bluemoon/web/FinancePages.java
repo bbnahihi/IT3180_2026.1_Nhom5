@@ -44,7 +44,6 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import static com.bluemoon.model.Domain.VIETNAM;
-import static com.bluemoon.web.BillingPages.PAGE_SIZE;
 import static com.bluemoon.web.BillingPages.pageIndex;
 import static com.bluemoon.web.BillingPages.pager;
 import static com.bluemoon.web.WebHtml.*;
@@ -150,8 +149,8 @@ public final class FinancePages {
                 """ + area("csv", "Nội dung CSV", "", true)))
                 + section("Giao dịch sao kê", getForm("/bank", "Lọc giao dịch", hidden("filtered", "on")
                         + check("pending", "Chỉ hiện giao dịch chưa ghép", pending))
-                        + table("Giao dịch sao kê", List.of("Ngày", "Mã giao dịch", "Người chuyển", "Số tiền", "Nội dung", "Đối chiếu"), rows)
-                        + pager(v, "/bank", "page", page, transactions.total(), "filtered", "pending"));
+                        + pager(v, "/bank", "page", page, transactions.total(), "filtered", "pending")
+                        + fixedTable("Giao dịch sao kê", List.of("Ngày", "Mã giao dịch", "Người chuyển", "Số tiền", "Nội dung", "Đối chiếu"), rows));
     }
 
     private static String matchEffect(BigDecimal amount, BigDecimal balance) {
@@ -512,8 +511,9 @@ public final class FinancePages {
                         + select("kind", "Loại thông báo", kind, SEND_KINDS, true));
         var targets = notices.targets(v.user(), period, kind);
         if (targets.isEmpty()) return filters + "<p>Không có căn hộ phù hợp với kỳ thu và loại thông báo này.</p>";
-        // Leave room for CSRF and other fields in WebApp's 128-field limit.
-        int pageSize = 100;
+        // Keep selections across browser pages when the form fits WebApp's 128-field limit.
+        // Larger sets use server pages and the existing send-to-all action.
+        int pageSize = targets.size() <= 120 ? 120 : PAGE_SIZE;
         int last = (targets.size() - 1) / pageSize + 1;
         int page = v.get("page").isBlank() ? 1 : Math.clamp(integer(v.get("page"), "Chọn số trang hợp lệ."), 1, last);
         int start = (page - 1) * pageSize;
@@ -521,13 +521,14 @@ public final class FinancePages {
                 .map(target -> List.of(text(target.apartmentCode()), text(target.householdName()),
                         text(money(target.amount())), check(recipientKey(target), "Gửi đến " + target.apartmentCode(), false)))
                 .toList();
+        String label = "Căn hộ nhận thông báo";
+        var headers = List.of("Căn hộ", "Người liên hệ", "Số tiền", "Chọn người nhận");
         return filters + "<p>" + targets.size() + " căn hộ phù hợp với kỳ thu và loại thông báo.</p>"
+                + (last == 1 ? "" : pager(v, "/notices", "page", page - 1, targets.size(), "period", "kind"))
                 + v.form("/notices/send", "Gửi thông báo", hidden("period", period) + hidden("kind", kind)
                 + check("all", "Gửi đến tất cả căn hộ phù hợp (mọi trang)", false)
-                + table("Căn hộ nhận thông báo", List.of("Căn hộ", "Người liên hệ", "Số tiền", "Chọn người nhận"), rows)
-                + (kind == Kind.FEE_NOTICE ? check("email", "Mô phỏng gửi kèm email (không gửi thật)", false) : ""))
-                + (last == 1 ? "" : getForm("/notices", "Đến trang", hidden("period", period) + hidden("kind", kind)
-                        + input("page", "Trang người nhận (từ 1 đến " + last + ")", "number", page, true)));
+                + (last == 1 ? table(label, headers, rows) : fixedTable(label, headers, rows))
+                + (kind == Kind.FEE_NOTICE ? check("email", "Mô phỏng gửi kèm email (không gửi thật)", false) : ""));
     }
 
     private void sendNotice(WebApp.View v) throws Exception {

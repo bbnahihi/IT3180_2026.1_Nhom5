@@ -53,6 +53,7 @@ import static com.bluemoon.model.Domain.Role.ACCOUNTANT;
 import static com.bluemoon.model.Domain.VIETNAM;
 import static com.bluemoon.model.Domain.Role.ADMIN;
 import static com.bluemoon.model.Domain.Role.RESIDENT;
+import static com.bluemoon.web.WebHtml.PAGE_SIZE;
 import static com.bluemoon.web.WebHtml.area;
 import static com.bluemoon.web.WebHtml.details;
 import static com.bluemoon.web.WebHtml.enums;
@@ -65,8 +66,6 @@ import static com.bluemoon.web.WebHtml.table;
 import static com.bluemoon.web.WebHtml.text;
 
 public final class BillingPages {
-    static final int PAGE_SIZE = 25;
-    private static final int CHARGE_PAGE_SIZE = 6;
     private static final Map<CalculationBasis, String> BASES = enums(CalculationBasis.class);
     private static final Map<ChargeStatus, String> CHARGE_STATUSES = enums(ChargeStatus.class);
     private static final Map<UtilityType, String> UTILITY_TYPES = enums(UtilityType.class);
@@ -241,7 +240,7 @@ public final class BillingPages {
                 + "<button type=\"submit\" class=\"primary\">Tìm kiếm</button>"
                 + (collecting ? "" : "<button type=\"submit\" name=\"format\" value=\"csv\">Xuất CSV</button>") + "</form>";
         int page = pageIndex(v, "page");
-        var charges = collection.charges(v.user(), periodId, v.get("q"), new AppRepository.PageRequest(page, CHARGE_PAGE_SIZE), collecting, order);
+        var charges = collection.charges(v.user(), periodId, v.get("q"), new AppRepository.PageRequest(page, PAGE_SIZE), collecting, order);
         String intro = "";
         if (collecting) {
             intro = resident ? "<p>Chọn khoản còn nợ để xem mã QR hoặc báo chuyển khoản.</p>"
@@ -261,22 +260,9 @@ public final class BillingPages {
         String base = path + "?periodId=" + (periodId == null ? "" : periodId)
                 + "&q=" + java.net.URLEncoder.encode(v.get("q"), java.nio.charset.StandardCharsets.UTF_8);
         return intro + "<section class=\"panel charges\">" + filters
+                + pager(v, path, "page", page, charges.total(), "periodId", "q", "sort", "desc")
                 + chargeTable(v.user(), rows, collecting ? ChargeTable.COLLECTION : ChargeTable.STATEMENT, base, order)
-                + totals + chargePager(v, path, page, charges.total()) + "</section>";
-    }
-
-    private static String chargePager(WebApp.View v, String path, int index, long total) {
-        if (total == 0 && index == 0) return "";
-        long offset = (long) index * CHARGE_PAGE_SIZE;
-        long last = Math.max(1, (total + CHARGE_PAGE_SIZE - 1) / CHARGE_PAGE_SIZE);
-        String range = offset >= total ? "Trang này đã trống" : "Hiển thị " + (offset + 1) + "–" + Math.min(total, offset + CHARGE_PAGE_SIZE);
-        return "<form class=\"charge-pager\" method=\"get\" action=\"" + text(path) + "\">"
-                + hidden("periodId", v.get("periodId")) + hidden("q", v.get("q"))
-                + hidden("sort", v.get("sort")) + hidden("desc", v.get("desc"))
-                + "<span>" + range + " · " + total + " kết quả</span>"
-                + (index > 0 ? "<button name=\"page\" value=\"" + Math.min(index, last) + "\">Trang trước</button>" : "")
-                + (offset < total ? (index + 1L) + " / " + last : "")
-                + (index + 1L < last ? "<button name=\"page\" value=\"" + (index + 2L) + "\">Trang sau</button>" : "") + "</form>";
+                + totals + "</section>";
     }
 
     private static BillingPeriod period(List<BillingPeriod> periods, long id) {
@@ -383,7 +369,8 @@ public final class BillingPages {
             return section(title, "<p>Sẽ tạo " + preview.chargeCount() + " khoản cho " + preview.apartments().size()
                     + " căn hộ. Hạn nộp %1$td/%1$tm/%1$tY.</p>".formatted(due)
                     + "<p><strong>Tổng phải thu trước bù trừ " + money(preview.totalAmount()) + "</strong></p>"
-                    + (id == null ? "" : "<p>Căn hộ bổ sung gồm " + text(String.join(", ", preview.apartments())) + ".</p>")
+                    + (id == null ? "" : "<h3>Căn hộ bổ sung</h3><ul class=\"floor\"" + WebHtml.PAGINATE + " aria-label=\"Căn hộ bổ sung\">"
+                            + preview.apartments().stream().map(code -> "<li>" + text(code) + "</li>").collect(Collectors.joining()) + "</ul>")
                     + v.form(id == null ? "/billing/issue" : "/billing/supplement", title,
                             fields + hidden("preview", preview.token())) + back);
         } catch (IllegalStateException | IllegalArgumentException e) {
@@ -446,7 +433,7 @@ public final class BillingPages {
         var headers = collecting ? List.of("Căn hộ", "Khoản thu và cách tính", "Kỳ", "Còn nợ", "Hạn nộp", "Thao tác")
                 : invoice ? List.of("Kỳ", "Căn hộ", "Khoản thu và cách tính", "Hạn nộp", "Phải thu", "Đã thu", "Còn nợ", "Trạng thái", "Thao tác")
                 : List.of("Căn hộ", "Thao tác", "Khoản thu và cách tính", "Kỳ", "Phải thu", "Đã thu", "Còn nợ", "Trạng thái", "Hạn nộp");
-        return table(label, headers, charges.stream().map(c -> {
+        return WebHtml.fixedTable(label, headers, charges.stream().map(c -> {
             String apartment = text(c.apartmentCode());
             var actions = new ArrayList<String>();
             if (!invoice) {
@@ -571,11 +558,12 @@ public final class BillingPages {
         String summary = "<p>Toàn bộ kết quả: phải thu " + money(total.totalDue()) + ", đã thu " + money(total.paid())
                 + ", còn nợ " + money(total.balance()) + ".</p><p>Đã thu đủ " + total.complete() + "/" + total.billed()
                 + " lượt hộ phát sinh phí, còn nợ " + total.outstanding() + " lượt hộ.</p>";
-        return section("Công nợ theo hộ", filter + summary + table("Công nợ theo hộ và kỳ thu", headers,
+        return section("Công nợ theo hộ", filter + summary
+                + pager(v, "/debts", "page", page, total.total(), "periodId", "q", "floorFrom", "floorTo", "status", "overdue")
+                + WebHtml.fixedTable("Công nợ theo hộ và kỳ thu", headers,
                 debts.rows().stream().map(d -> List.of(text(d.period()), text(d.apartmentCode()), text(d.householdName()), text(d.floor()),
                         text(d.dueDate()), money(d.totalDue()), money(d.paid()), money(d.balance()), money(d.creditBalance()),
-                        text(CHARGE_STATUSES.get(d.status()) + (d.isOverdue(today, 0) ? " · Quá hạn" : "")))).toList())
-                + pager(v, "/debts", "page", page, total.total(), "periodId", "q", "floorFrom", "floorTo", "status", "overdue"));
+                        text(CHARGE_STATUSES.get(d.status()) + (d.isOverdue(today, 0) ? " · Quá hạn" : "")))).toList()));
     }
 
     private String payments(WebApp.View v) throws SQLException, IOException {
@@ -679,7 +667,7 @@ public final class BillingPages {
         }
         String download = "<p><a href=\"/payments/receipt?paymentId=" + paymentId
                 + "&amp;format=pdf\">Tải biên lai PDF</a></p>";
-        String html = section("Phiếu thu #" + payment.id(), download + table("Chi tiết phiếu thu PT-" + paymentId, List.of("Nội dung", "Chi tiết"), List.of(
+        String html = section("Phiếu thu #" + payment.id(), download + WebHtml.fixedTable("Chi tiết phiếu thu PT-" + paymentId, List.of("Nội dung", "Chi tiết"), List.of(
                 List.of("Căn hộ", text(payment.apartmentCode())), List.of("Chủ hộ", text(payment.householdName())),
                 List.of("Khoản thu", text(payment.feeName())), List.of("Kỳ thu", text(payment.period())),
                 List.of("Người nộp", text(payment.payerName())), List.of("Ngày thu", text(payment.paidAt().toLocalDate())),
@@ -880,13 +868,15 @@ public final class BillingPages {
     }
 
     static String pager(WebApp.View v, String path, String key, int index, long total, String... filters) {
-        long last = Math.max(1, (total + PAGE_SIZE - 1) / PAGE_SIZE);
-        if (last == 1 && index == 0) return "";
-        var fields = new StringBuilder();
-        for (String name : filters) if (!v.get(name).isBlank()) fields.append(hidden(name, v.get(name)));
-        return "<form method=\"get\" action=\"" + text(path) + "\">" + fields
-                + input(key, "Trang từ 1 đến " + last + ", " + total + " kết quả", "number", Math.min(index + 1L, last), true)
-                + "<button type=\"submit\">Đến trang</button></form>";
+        if (total == 0 && index == 0) return "";
+        var query = new StringBuilder(path);
+        for (String name : filters) {
+            if (!v.get(name).isBlank()) {
+                query.append(query.length() == path.length() ? '?' : '&').append(name).append('=')
+                        .append(java.net.URLEncoder.encode(v.get(name), java.nio.charset.StandardCharsets.UTF_8));
+            }
+        }
+        return WebHtml.pageLinks(query.toString(), key, index + 1L, total, total + " kết quả", "");
     }
 
     private static String filter(String path, String fields) {

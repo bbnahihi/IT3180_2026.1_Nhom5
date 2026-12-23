@@ -199,7 +199,8 @@ final class DashboardView extends VBox {
         }
         bar.getStyleClass().add("dashboard-toolbar");
 
-        TableView<HouseholdDebt> table = dashboardTable(title.getText());
+        TableView<HouseholdDebt> table = Ui.table();
+        configureDashboardTable(table, title.getText());
         var apartment = identityColumn("Căn hộ", HouseholdDebt::apartmentCode, HouseholdDebt::householdName, true);
         var balance = Ui.<HouseholdDebt>moneyColumn(accountant ? "Còn nợ" : "Còn nợ / Số dư",
                 debt -> debt.balance().signum() > 0 ? debt.balance() : debt.creditBalance().negate());
@@ -227,8 +228,8 @@ final class DashboardView extends VBox {
         var empty = Ui.label("", "bm-muted");
         table.setPlaceholder(Ui.empty(empty));
         var range = Ui.label("", "bm-caption");
-        var previous = pagerButton("chevron-left", "Trang trước");
-        var next = pagerButton("chevron-right", "Trang sau");
+        var previous = Ui.pagerButton("chevron-left", "Trang trước");
+        var next = Ui.pagerButton("chevron-right", "Trang sau");
         var footer = row(range, Ui.spacer());
         if (navigation.openDebts() != null) footer.getChildren().add(link("Công nợ theo hộ", navigation.openDebts()));
         footer.getChildren().addAll(previous, next);
@@ -295,7 +296,7 @@ final class DashboardView extends VBox {
         }
         var apartment = data.apartment();
         String area = apartment.areaM2() == null ? "" : " · " + NumberFormat.getNumberInstance(VIETNAMESE).format(apartment.areaM2()) + " m²";
-        var profile = Ui.label("Căn hộ " + apartment.code() + area + " · " + data.residents() + " nhân khẩu", "bm-muted");
+        var profile = Ui.label("Căn hộ " + apartment.code() + area + " · " + data.residents() + " hồ sơ nhân khẩu được xem", "bm-muted");
         profile.getStyleClass().add("dashboard-resident-profile");
         context.getChildren().setAll(profile);
         if (navigation.newRequest() != null) {
@@ -359,7 +360,8 @@ final class DashboardView extends VBox {
             panel.getChildren().add(Ui.empty("Chưa có khoản thu để hiển thị."));
             return panel;
         }
-        TableView<ChargeSummary> table = dashboardTable("Chi tiết khoản thu của kỳ");
+        var table = new PagedTable<ChargeSummary>(BILL_VISIBLE_ROWS);
+        configureDashboardTable(table, "Chi tiết khoản thu của kỳ");
         table.getStyleClass().add("dashboard-bill-table");
         table.setFixedCellSize(40);
         var fee = identityColumn("Khoản thu", ChargeSummary::feeName, ChargesView::formula, false);
@@ -368,11 +370,11 @@ final class DashboardView extends VBox {
         table.getColumns().add(fee);
         table.getColumns().add(amount);
         table.getColumns().forEach(column -> column.setSortable(false));
-        table.getItems().setAll(data.charges());
+        table.setRows(data.charges());
         setTableHeight(table, Math.min(BILL_VISIBLE_ROWS, data.charges().size()));
         var total = moneyLine("Tổng cộng", sum(data.charges(), ChargeSummary::amount));
         total.getStyleClass().add("dashboard-total");
-        panel.getChildren().addAll(table, total);
+        panel.getChildren().addAll(table, total, table.pager);
         return panel;
     }
 
@@ -517,14 +519,6 @@ final class DashboardView extends VBox {
         return button;
     }
 
-    private static Button pagerButton(String icon, String title) {
-        var button = new Button("", new FontIcon("fth-" + icon));
-        button.getStyleClass().addAll("bm-page", "nav");
-        button.setAccessibleText(title);
-        button.setTooltip(new Tooltip(title));
-        return button;
-    }
-
     private static Hyperlink link(String title, Runnable handler) {
         var link = new Hyperlink(title);
         link.getStyleClass().add("bm-link");
@@ -626,13 +620,11 @@ final class DashboardView extends VBox {
         return column;
     }
 
-    private static <T> TableView<T> dashboardTable(String title) {
-        TableView<T> table = Ui.table();
+    private static void configureDashboardTable(TableView<?> table, String title) {
         table.getStyleClass().addAll("bm-table-embedded", "dashboard-table");
         table.setAccessibleText(title);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setFixedCellSize(ROW_HEIGHT);
-        return table;
     }
 
     private static void setTableHeight(TableView<?> table, int rows) {

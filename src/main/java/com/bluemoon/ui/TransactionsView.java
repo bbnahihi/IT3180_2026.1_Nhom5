@@ -14,7 +14,6 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
-import javafx.scene.control.SelectionMode;
 import javafx.scene.control.TextFormatter;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.VBox;
@@ -28,7 +27,7 @@ final class TransactionsView extends VBox {
     private final AppServices services;
     private final AppUser user;
     private final javafx.scene.control.TextField search = Ui.textField("Tìm phiếu thu hoặc giao dịch");
-    private final TableView<PaymentRecord> table = Ui.table();
+    private final PagedTable<PaymentRecord> table = new PagedTable<>();
     private final javafx.scene.control.Button exportCsv = Ui.button("Xuất CSV", false);
     private final BooleanProperty loading = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("Chưa có giao dịch phù hợp.", "muted");
@@ -42,10 +41,9 @@ final class TransactionsView extends VBox {
         search.setPrefWidth(300);
         search.setOnAction(event -> load());
         exportCsv.setDisable(true);
-        exportCsv.setOnAction(event -> exportVisibleRows());
+        exportCsv.setOnAction(event -> exportResults());
         table.setPlaceholder(Ui.empty(tableStatus));
-        table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-        var selection = table.getSelectionModel().getSelectedItems();
+        var selection = table.enableMultipleSelection();
         var selectedCount = Bindings.size(selection);
         var downloadReceipt = Ui.button("Xuất PDF biên lai", false);
         downloadReceipt.disableProperty().bind(selectedCount.isNotEqualTo(1));
@@ -150,12 +148,11 @@ final class TransactionsView extends VBox {
     private void load() {
         String term = search.getText();
         loading.set(true);
-        table.getSelectionModel().clearSelection();
-        table.getItems().clear();
+        table.clearRows();
         tableStatus.setText("Đang tải lịch sử thu…");
         Ui.runInBackground(() -> services.collections().payments(user, term), rows -> {
             tableStatus.setText("Chưa có giao dịch phù hợp.");
-            table.getItems().setAll(rows);
+            table.setRows(rows);
             exportCsv.setDisable(rows.isEmpty());
             loading.set(false);
         }, failure -> {
@@ -182,9 +179,9 @@ final class TransactionsView extends VBox {
         Thread.ofPlatform().daemon().name("bluemoon-receipt-print").start(task);
     }
 
-    private void exportVisibleRows() {
-        if (table.getItems().isEmpty()) return;
-        List<List<String>> rows = table.getItems().stream().map(payment -> List.of(
+    private void exportResults() {
+        if (table.allRows().isEmpty()) return;
+        List<List<String>> rows = table.allRows().stream().map(payment -> List.of(
                 Ui.date(payment.paidAt().toLocalDate()), payment.apartmentCode(), payment.householdName(),
                 payment.payerName(), payment.feeName(), payment.period(), payment.amount().toPlainString(),
                 payment.appliedAmount().toPlainString(), payment.amount().subtract(payment.appliedAmount()).toPlainString(),

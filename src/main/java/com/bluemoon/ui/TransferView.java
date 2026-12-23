@@ -33,7 +33,7 @@ import java.util.List;
 final class TransferView extends VBox {
     private final TransferService service;
     private final AppUser user;
-    private final TableView<TransferSubmission> table = Ui.table();
+    private final PagedTable<TransferSubmission> table = new PagedTable<>();
     private final ComboBox<String> statusFilter = new ComboBox<>();
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
@@ -187,7 +187,7 @@ final class TransferView extends VBox {
     private void load() {
         loading.set(true);
         submissions = List.of();
-        table.getItems().clear();
+        table.clearRows();
         tableStatus.setText("Đang tải chuyển khoản…");
         Ui.runInBackground(() -> service.list(user), rows -> {
             submissions = rows;
@@ -202,7 +202,7 @@ final class TransferView extends VBox {
 
     private void applyFilter() {
         String filter = statusFilter.getValue();
-        table.getItems().setAll(submissions.stream().filter(row -> "Tất cả".equals(filter) || label(row.status()).equals(filter)).toList());
+        table.setRows(submissions.stream().filter(row -> "Tất cả".equals(filter) || label(row.status()).equals(filter)).toList());
     }
 
     private void review(TransferSubmission row) {

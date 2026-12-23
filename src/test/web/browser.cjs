@@ -13,6 +13,45 @@ const accounts = [...fs.readFileSync(path.join(root, 'README.md'), 'utf8')
 assert.equal(accounts.length, 3);
 assert.equal(process.env.WEB_ORIGIN, origin);
 
+async function checkPagination(browser) {
+    const page = await browser.newPage({ viewport: { width: 360, height: 700 } });
+    try {
+        const asset = ext => fs.readFileSync(path.join(root, `src/main/resources/web/bluemoon.${ext}`), 'utf8');
+        const rows = Array.from({ length: 51 }, (_, i) => `<tr><td><input type="checkbox" form="receipts" name="receipt_${i + 1}"></td></tr>`);
+        const floor = n => `<div><h3>Tầng ${n}</h3><ul class="floor">${'<li>Căn hộ</li>'.repeat(14)}</ul></div>`;
+        await page.setContent(`<!doctype html><style>${asset('css')}</style><script>${asset('js')}</script>
+            <form id="receipts"></form>
+            <div data-paginate="25" class="table-wrap" aria-label="Phiếu thu" tabindex="0"><table class="stack"><tbody>${rows.join('')}</tbody></table></div>
+            <div data-paginate="25" class="floor-plan" aria-label="Sơ đồ">${floor(1)}${floor(2)}</div>
+            <div class="table-wrap"><table><tbody>${'<tr><td>Đã phân trang</td></tr>'.repeat(25)}</tbody></table></div>
+            <ul data-paginate="25">${'<li>Đủ một trang</li>'.repeat(25)}</ul>`);
+        const pager = page.getByRole('navigation', { name: 'Phân trang Phiếu thu' });
+        const visible = page.locator('table.stack tr:visible');
+        assert.equal(await page.locator('.list-pager').count(), 3);
+        assert.equal(await page.locator('.list-pager').last().innerText(), 'Trang 1/1, 25 kết quả');
+        assert.equal(await visible.count(), 25);
+        assert.ok(await pager.getByText('Trang trước').isHidden());
+        await page.locator('[name=receipt_1]').check();
+        await pager.getByText('Trang sau').click();
+        assert.equal(await pager.getByRole('status').innerText(), 'Trang 2/3, 51 kết quả');
+        await pager.getByText('Trang sau').click();
+        assert.equal(await visible.count(), 1);
+        assert.ok(await pager.getByText('Trang sau').isHidden());
+        await page.locator('[name=receipt_51]').check();
+        assert.deepEqual(await page.locator('#receipts').evaluate(form => [...new FormData(form).keys()]), ['receipt_1', 'receipt_51']);
+        await pager.getByText('Trang trước').click();
+        await page.getByRole('navigation', { name: 'Phân trang Sơ đồ' }).getByText('Trang sau').click();
+        assert.equal(await page.locator('.floor li:visible').count(), 3);
+        assert.equal(await page.locator('h3:visible').innerText(), 'Tầng 2');
+        assert.equal(await visible.count(), 25);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await page.emulateMedia({ media: 'print' });
+        assert.equal(await visible.count(), 51);
+        assert.equal(await page.locator('.floor li:visible').count(), 28);
+        assert.equal(await page.locator('.list-pager:visible').count(), 0);
+    } finally { await page.close(); }
+}
+
 async function checkAlertDuringDraft(browser, page, channel) {
     await page.goto(origin + '/requests?new=1#request-editor');
     const draft = page.locator('#request-editor input[name=subject]');
@@ -275,11 +314,9 @@ async function check(browser, channel, i) {
         }
         if (route === '/charges' || route === '/collection') {
             if (role !== 'resident') {
-                assert.equal(await page.locator('tbody tr').count(), 6);
-                await page.getByRole('button', {name:'Trang sau'}).click();
-                await page.waitForURL(url => url.searchParams.get('page') === '2');
-                await page.getByRole('button', {name:'Trang trước'}).click();
-                await page.waitForURL(url => url.searchParams.get('page') === '1');
+                const rows = await page.locator('tbody tr').count();
+                assert.ok(rows > 6 && rows <= 25);
+                assert.ok((await page.locator('.list-pager').innerText()).startsWith('Trang 1/1,'));
             }
             await page.evaluate(() => document.fonts.ready);
             assert.ok(await page.locator('.table-wrap:has(th .sort)').evaluate(w => w.scrollWidth <= w.clientWidth + 1), route);
@@ -469,6 +506,7 @@ async function check(browser, channel, i) {
     for (const channel of ['chrome', 'msedge']) {
         const browser = await chromium.launch({ channel });
         try {
+            await checkPagination(browser);
             const guest = await browser.newContext({ ignoreHTTPSErrors: true });
             assert.equal((await guest.request.get(origin + '/login')).status(), 401);
             await guest.close();

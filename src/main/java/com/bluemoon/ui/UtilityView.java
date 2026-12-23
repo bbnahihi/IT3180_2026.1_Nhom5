@@ -37,7 +37,7 @@ final class UtilityView extends VBox {
     private final AppServices services;
     private final AppUser user;
     private final TextField search = Ui.textField("Tìm căn hộ, nhà cung cấp hoặc mã đối chiếu");
-    private final TableView<UtilityBill> table = Ui.table();
+    private final PagedTable<UtilityBill> table = new PagedTable<>();
     private final Button exportCsv = Ui.button("Xuất CSV", false);
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
@@ -51,7 +51,7 @@ final class UtilityView extends VBox {
         Button refresh = Ui.button("Làm mới", false);
         refresh.setOnAction(event -> load());
         exportCsv.setDisable(true);
-        exportCsv.setOnAction(event -> exportVisibleRows());
+        exportCsv.setOnAction(event -> exportResults());
         search.setAccessibleText(search.getPromptText());
         search.setPrefWidth(320);
         search.setOnAction(event -> load());
@@ -100,7 +100,7 @@ final class UtilityView extends VBox {
         String term = search.getText() == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
         busy.set(true);
         actionStatus.setText("");
-        table.getItems().clear();
+        table.clearRows();
         exportCsv.setDisable(true);
         tableStatus.setText("Đang tải hóa đơn tiện ích…");
         Ui.runInBackground(() -> services.utilities().list(user).stream()
@@ -110,7 +110,7 @@ final class UtilityView extends VBox {
                 .toList(), bills -> {
             tableStatus.setText(term.isEmpty() ? "Chưa có hóa đơn tiện ích."
                     : "Không tìm thấy hóa đơn tiện ích phù hợp.");
-            table.getItems().setAll(bills);
+            table.setRows(bills);
             exportCsv.setDisable(bills.isEmpty());
             busy.set(false);
         }, failure -> {
@@ -119,9 +119,9 @@ final class UtilityView extends VBox {
         });
     }
 
-    private void exportVisibleRows() {
-        if (table.getItems().isEmpty()) return;
-        List<List<String>> rows = table.getItems().stream().map(bill -> List.of(
+    private void exportResults() {
+        if (table.allRows().isEmpty()) return;
+        List<List<String>> rows = table.allRows().stream().map(bill -> List.of(
                 "%02d/%d".formatted(bill.month(), bill.year()), bill.apartmentCode(), typeName(bill.type()),
                 bill.provider(), bill.amount().toPlainString(), bill.reference() == null ? "—" : bill.reference(),
                 bill.issued() ? "Đã phát hành" : "Chưa phát hành")).toList();

@@ -29,7 +29,7 @@ import java.util.List;
 final class FeeView extends VBox {
     private final AppServices services;
     private final AppUser user;
-    private final TableView<FeeType> table = Ui.table();
+    private final PagedTable<FeeType> table = new PagedTable<>();
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
     private final Label actionStatus = Ui.label("", "muted");
@@ -94,11 +94,11 @@ final class FeeView extends VBox {
         if (busy.get()) return;
         busy.set(true);
         actionStatus.setText("");
-        table.getItems().clear();
+        table.clearRows();
         tableStatus.setText("Đang tải khoản thu…");
         Ui.runInBackground(() -> services.fees().list(user), fees -> {
             tableStatus.setText("Chưa có khoản thu. Chọn Thêm khoản thu để bắt đầu.");
-            table.getItems().setAll(fees);
+            table.setRows(fees);
             busy.set(false);
         }, failure -> {
             tableStatus.setText("Không tải được khoản thu. Bấm Làm mới để thử lại.");

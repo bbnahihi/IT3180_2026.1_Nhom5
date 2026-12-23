@@ -35,5 +35,7 @@ class WebOriginTest {
         String markup = WebHtml.table("Thu & chi", List.of("Ngày"), List.of(List.of("2026")));
         assertTrue(markup.contains("aria-label=\"Thu &amp; chi\""));
         assertFalse(markup.contains("Bảng dữ liệu"));
+        assertTrue(markup.contains("data-paginate"));
+        assertFalse(WebHtml.fixedTable("Trang thu", List.of("Ngày"), List.of(List.of("2026"))).contains("data-paginate"));
     }
 }

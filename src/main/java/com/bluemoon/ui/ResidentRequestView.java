@@ -35,7 +35,7 @@ final class ResidentRequestView extends VBox {
     private final AppUser user;
     private final TextField search = Ui.textField("Tìm theo mã căn hoặc tiêu đề");
     private final ComboBox<RequestStatus> statusFilter = new ComboBox<>();
-    private final TableView<ResidentRequest> table = Ui.table();
+    private final PagedTable<ResidentRequest> table = new PagedTable<>();
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
     private final Label actionStatus = Ui.label("", "muted");
@@ -124,7 +124,7 @@ final class ResidentRequestView extends VBox {
         String term = search.getText() == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
         RequestStatus selectedStatus = statusFilter.getValue();
         busy.set(true);
-        table.getItems().clear();
+        table.clearRows();
         tableStatus.setText("Đang tải yêu cầu cư dân…");
         Ui.runInBackground(() -> services.residentRequests().list(user).stream()
                 .filter(request -> selectedStatus == null || request.status() == selectedStatus)
@@ -134,7 +134,7 @@ final class ResidentRequestView extends VBox {
                         || request.description().toLowerCase(Locale.ROOT).contains(term))
                 .toList(), requests -> {
             tableStatus.setText("Chưa có yêu cầu phù hợp.");
-            table.getItems().setAll(requests);
+            table.setRows(requests);
             busy.set(false);
             if (afterLoad != null) afterLoad.run();
         }, failure -> {

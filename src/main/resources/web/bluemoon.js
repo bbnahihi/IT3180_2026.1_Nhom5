@@ -35,6 +35,51 @@ window.addEventListener('pageshow', () => {
     for (const restore of pending.values()) restore();
     pending.clear();
 });
+function paginate(scope) {
+    for (const list of scope.querySelectorAll('[data-paginate]')) {
+        const size = Number(list.dataset.paginate);
+        if (!Number.isInteger(size) || size < 1) continue;
+        const items = list.querySelectorAll(list.classList.contains('table-wrap') ? ':scope > table > tbody > tr' : 'li');
+        if (!items.length || items.length === 1 && items[0].querySelector('td.empty')) continue;
+        const pages = Math.ceil(items.length / size);
+        const nav = document.createElement('p');
+        nav.setAttribute('role', 'navigation');
+        nav.className = 'list-pager screen-only';
+        nav.setAttribute('aria-label', 'Phân trang ' + list.getAttribute('aria-label'));
+        const status = document.createElement('span');
+        status.setAttribute('role', 'status');
+        const previous = document.createElement('button');
+        const next = document.createElement('button');
+        previous.type = next.type = 'button';
+        previous.textContent = 'Trang trước';
+        next.textContent = 'Trang sau';
+        let current = 0;
+        const beforePrevious = document.createTextNode('');
+        const beforeNext = document.createTextNode('');
+        nav.append(status, beforePrevious, previous, beforeNext, next);
+        list.before(nav);
+        function show(index, focus = true) {
+            const start = index * size;
+            const end = Math.min(start + size, items.length);
+            // Keep form controls attached and hide rows only on screen so print includes every page.
+            items.forEach((item, i) => item.classList.toggle('page-hidden', i < start || i >= end));
+            current = index;
+            status.textContent = `Trang ${index + 1}/${pages}, ${items.length} kết quả`;
+            previous.hidden = index === 0;
+            next.hidden = index === pages - 1;
+            beforePrevious.data = previous.hidden ? '' : '. ';
+            beforeNext.data = next.hidden ? '' : '. ';
+            if (focus) {
+                if (previous.hidden || next.hidden) (next.hidden ? previous : next).focus({ preventScroll: true });
+                nav.scrollIntoView({ block: 'nearest' });
+            }
+        }
+        previous.onclick = () => show(current - 1);
+        next.onclick = () => show(current + 1);
+        show(0, false);
+    }
+}
+
 function liveSearch(input) {
     const form = input.form;
     const panel = form.closest('section');
@@ -61,6 +106,7 @@ function liveSearch(input) {
                 const cursor = input.selectionStart;
                 next.replaceWith(form);
                 panel.replaceChildren(...result.childNodes);
+                paginate(panel);
                 history.replaceState(null, '', url);
                 if (focused) {
                     input.focus({ preventScroll: true });
@@ -189,6 +235,7 @@ function watchNotices(emergency, payment) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    paginate(document);
     if (['/dashboard', '/charges', '/collection', '/billing', '/debts', '/bank'].includes(location.pathname)) {
         document.querySelectorAll('input[type=search][name=q]').forEach(liveSearch);
     }

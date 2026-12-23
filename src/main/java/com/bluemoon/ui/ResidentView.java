@@ -416,9 +416,8 @@ final class ResidentView extends VBox {
 
     private void showDetailsDialog(Apartment apartment, ApartmentDetails details) {
         List<Resident> residents = details.residents();
-        TableView<Resident> members = Ui.table();
+        var members = new PagedTable<Resident>(10);
         members.setPlaceholder(Ui.empty("Chưa có nhân khẩu trong căn hộ này."));
-        members.setPrefHeight(210);
         members.setSelectionModel(null);
         members.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         members.getColumns().add(Ui.textColumn("Họ tên", 128, 168, Resident::fullName));
@@ -430,7 +429,7 @@ final class ResidentView extends VBox {
         members.getColumns().add(Ui.textColumn("CCCD / CMND", 104, 116,
                 resident -> resident.nationalId() == null ? "" : resident.nationalId()));
         members.getColumns().add(Ui.dateColumn("Chuyển đến", 88, 100, resident -> resident.moveInDate()));
-        members.getItems().setAll(residents);
+        members.setRows(residents);
         String headName = residents.stream().filter(resident -> resident.relationship() == HouseholdRelationship.HEAD)
                 .map(Resident::fullName).findFirst().orElse(user.role() == Role.RESIDENT
                         ? "Thông tin cư dân" : "Chưa đăng ký chủ hộ");
@@ -441,7 +440,7 @@ final class ResidentView extends VBox {
         Label phone = Ui.label("Liên hệ " + apartment.contactPhone() + " · Nhận nhà " + Ui.date(apartment.moveInDate()), "muted");
         Label debt = Ui.label(details.period() == null ? "Chưa có kỳ thu"
                 : "Công nợ kỳ " + details.period().label() + ": " + Ui.money(details.balance()), "section-title");
-        VBox content = new VBox(12, title, summary, phone, members, debt);
+        VBox content = new VBox(12, title, summary, phone, members.inDialog(210), debt);
         content.setPadding(new Insets(8, 0, 2, 0));
         Alert dialog = new Alert(Alert.AlertType.INFORMATION);
         dialog.setTitle("Hồ sơ căn hộ");
@@ -489,13 +488,24 @@ final class ResidentView extends VBox {
 final class ResultPager extends HBox {
     static final int SIZE = 25;
     private final Label label = Ui.label("", "bm-muted");
-    private final Button previous = Ui.button("Trang trước", false);
-    private final Button next = Ui.button("Trang sau", false);
+    private final Button previous;
+    private final Button next;
+    private final int pageSize;
+    private final boolean compact;
     private int index;
     private long pages;
 
     ResultPager(java.util.function.IntConsumer load) {
+        this(load, SIZE);
+    }
+
+    ResultPager(java.util.function.IntConsumer load, int pageSize) {
         super(10);
+        this.pageSize = pageSize;
+        compact = pageSize != SIZE;
+        previous = compact ? Ui.pagerButton("chevron-left", "Trang trước") : Ui.button("Trang trước", false);
+        next = compact ? Ui.pagerButton("chevron-right", "Trang sau") : Ui.button("Trang sau", false);
+        if (compact) setStyle("-fx-padding: 4 12;");
         setAlignment(Pos.CENTER_LEFT);
         getStyleClass().add("bm-pager");
         getChildren().addAll(label, Ui.spacer(), previous, next);
@@ -511,9 +521,14 @@ final class ResultPager extends HBox {
 
     void show(int index, long total) {
         this.index = index;
-        pages = Math.max(1, (total + SIZE - 1) / SIZE);
+        pages = Math.max(1, (total + pageSize - 1) / pageSize);
         previous.setDisable(index == 0);
         next.setDisable(index + 1 >= pages);
-        label.setText("Trang " + (index + 1) + "/" + pages + " · " + SIZE + " dòng/trang · Tổng " + total + " dòng");
+        label.setText("Trang " + (index + 1) + "/" + pages + " · "
+                + (compact ? "" : pageSize + " dòng/trang · Tổng ") + total + " dòng");
+        if (compact) {
+            setVisible(total > pageSize);
+            setManaged(isVisible());
+        }
     }
 }

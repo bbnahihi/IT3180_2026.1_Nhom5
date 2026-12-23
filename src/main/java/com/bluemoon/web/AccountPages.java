@@ -199,7 +199,7 @@ final class AccountPages {
             var home = homes.getFirst();
             html.append("<small>Căn hộ ").append(text(home.code()));
             if (home.areaM2() != null) html.append(" · ").append(NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN")).format(home.areaM2())).append(" m²");
-            html.append(" · ").append(new ResidentService(repository).list(user, home.id()).size()).append(" nhân khẩu</small>");
+            html.append(" · ").append(new ResidentService(repository).list(user, home.id()).size()).append(" hồ sơ nhân khẩu được xem</small>");
         }
         if (period == null) return html.append("<p>Chưa có kỳ thu để hiển thị.</p>")
                 .append(resident ? residentRequests(v) : "").append("</div>").toString();
@@ -286,7 +286,7 @@ final class AccountPages {
                     + "<form action=\"/dashboard\">" + hidden("periodId", id)
                     + "<input type=\"search\" name=\"q\" aria-label=\"Tìm căn hộ theo mã hoặc tên hộ\" placeholder=\"Tìm căn hộ…\" value=\""
                     + text(query) + "\"></form>" + record + "</div>"
-                    + table(title, List.of("Căn hộ", accountant ? "Còn nợ" : "Còn nợ / Số dư", "Trạng thái"), debtRows) + pages
+                    + fixedTable(title, List.of("Căn hộ", accountant ? "Còn nợ" : "Còn nợ / Số dư", "Trạng thái"), debtRows) + pages
                     + "<a href=\"/debts?periodId=" + id + "&amp;overdue=" + (accountant ? "open" : "follow-up") + "\">Công nợ theo hộ</a></section>";
             html.append("<div class=\"columns staff\">").append(detail);
         }

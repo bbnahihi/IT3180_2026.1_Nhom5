@@ -11,6 +11,17 @@ import java.util.function.Function;
 final class WebHtml {
     private WebHtml() {}
 
+    static final int PAGE_SIZE = 25;
+    static final String PAGINATE = " data-paginate=\"" + PAGE_SIZE + "\"";
+
+    static String pageLinks(String query, String key, long page, long total, String count, String extra) {
+        long pages = Math.max(1, Math.ceilDiv(total, PAGE_SIZE));
+        String base = text(query + (query.contains("?") ? "&" : "?") + key + "=");
+        return "<p class=\"list-pager screen-only\">Trang " + page + "/" + pages + ", " + count
+                + (page > 1 ? ". <a href=\"" + base + Math.min(page - 1, pages) + "\">Trang trước</a>" : "")
+                + (page < pages ? ". <a href=\"" + base + (page + 1) + "\">Trang sau</a>" : "") + extra + "</p>";
+    }
+
     static final java.time.format.DateTimeFormatter DAY = java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu");
 
     static String text(Object value) {
@@ -119,23 +130,33 @@ final class WebHtml {
     }
 
     static String table(String label, List<String> headers, List<List<String>> rows) {
-        return table(label, headers, rows, WebHtml::column);
+        return table(label, headers, rows, null);
+    }
+
+    static String table(String label, List<String> headers, List<List<String>> rows, String emptyMessage) {
+        return table(label, headers, rows, WebHtml::column, emptyMessage, true);
     }
 
     static String column(String header) {
         return "<th scope=\"col\">" + text(header) + "</th>";
     }
 
-    static String table(String label, List<String> headers, List<List<String>> rows, Function<String, String> heading) {
-        return table(label, headers, rows, heading, null);
+    // A server page or a single document must stay together on screen.
+    static String fixedTable(String label, List<String> headers, List<List<String>> rows) {
+        return fixedTable(label, headers, rows, WebHtml::column);
     }
 
-    static String table(String label, List<String> headers, List<List<String>> rows, Function<String, String> heading,
-                        String emptyMessage) {
+    static String fixedTable(String label, List<String> headers, List<List<String>> rows, Function<String, String> heading) {
+        return table(label, headers, rows, heading, null, false);
+    }
+
+    private static String table(String label, List<String> headers, List<List<String>> rows, Function<String, String> heading,
+                                String emptyMessage, boolean paginate) {
         if (rows.isEmpty() && emptyMessage == null) return "<p class=\"empty\">Chưa có dữ liệu phù hợp.</p>";
         boolean stack = headers.size() >= 6;
         var html = new StringBuilder("<div class=\"table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"")
-                .append(text(label)).append("\"><table").append(stack ? " class=\"stack\"" : "")
+                .append(text(label)).append('"').append(paginate ? PAGINATE : "")
+                .append("><table").append(stack ? " class=\"stack\"" : "")
                 .append(" aria-label=\"").append(text(label)).append("\"><thead><tr>");
         for (String header : headers) html.append(heading.apply(header));
         html.append("</tr></thead><tbody>");

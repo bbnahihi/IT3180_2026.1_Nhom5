@@ -46,8 +46,7 @@ final class PaymentCorrectionDialog {
         pane.setPrefWidth(700);
         pane.getButtonTypes().add(close);
         if (user.role() == Role.ACCOUNTANT) pane.getButtonTypes().addFirst(record);
-        var table = Ui.<PaymentCorrection>table();
-        table.setPrefHeight(220);
+        var table = new PagedTable<PaymentCorrection>(10);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Thao tác", value -> label(value.kind())));
         table.getColumns().add(column("Ngày hạch toán", value -> Ui.date(value.effectiveDate())));
@@ -76,7 +75,7 @@ final class PaymentCorrectionDialog {
                 "xu-ly-phieu-thu-" + payment.id() + ".csv",
                 List.of("Mã phiếu", "Mã xử lý", "Thao tác", "Ngày hạch toán", "Thay đổi tiền thu (VND)",
                         "Thay đổi cấn trừ (VND)", "Lý do", "Mã tài khoản", "Thời điểm ghi sổ"),
-                table.getItems().stream().map(row -> List.of("PT-" + payment.id(), Long.toString(row.id()),
+                table.allRows().stream().map(row -> List.of("PT-" + payment.id(), Long.toString(row.id()),
                         label(row.kind()), Ui.date(row.effectiveDate()), row.cashDelta().toPlainString(),
                         row.allocationDelta().toPlainString(), row.reason(), Long.toString(row.recordedBy()),
                         row.recordedAt().format(RECORDED_AT))).toList()));
@@ -84,11 +83,11 @@ final class PaymentCorrectionDialog {
         Runnable load = () -> {
             refresh.setDisable(true);
             if (recordButton != null) recordButton.setDisable(true);
-            table.getItems().clear();
+            table.clearRows();
             empty.setText("Đang tải lịch sử xử lý…");
             Ui.runInBackground(() -> service.paymentCorrections(user, payment.id()), history -> {
                 empty.setText("Phiếu thu chưa có lần xử lý nào.");
-                table.getItems().setAll(history);
+                table.setRows(history);
                 if (!history.isEmpty()) table.getSelectionModel().selectFirst();
                 if (recordButton != null) recordButton.setDisable(history.stream().anyMatch(value -> value.kind() == Kind.VOID));
                 refresh.setDisable(false);
@@ -104,7 +103,7 @@ final class PaymentCorrectionDialog {
         });
         pane.setContent(new VBox(10,
                 Ui.label("Phiếu gốc " + Ui.money(payment.amount()) + " · Ngày thu " + Ui.date(payment.paidAt().toLocalDate()), "muted"),
-                Ui.toolbar(refresh, export), table, new VBox(4, audit, recordedReason)));
+                Ui.toolbar(refresh, export), table.inDialog(220), new VBox(4, audit, recordedReason)));
         load.run();
         dialog.showAndWait();
     }

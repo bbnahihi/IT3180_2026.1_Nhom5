@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
 final class ExpenseView extends VBox {
     private final ExpenseService service;
     private final AppUser user;
-    private final TableView<Expense> table = Ui.table();
+    private final PagedTable<Expense> table = new PagedTable<>();
     private final Label total = Ui.label("Tổng chi: 0 ₫", "section-title");
     private final DatePicker fromDate = Ui.datePicker(null);
     private final DatePicker toDate = Ui.datePicker(null);
@@ -81,12 +81,12 @@ final class ExpenseView extends VBox {
         LocalDate from = fromDate.getValue();
         LocalDate to = toDate.getValue();
         loading.set(true);
-        table.getItems().clear();
+        table.clearRows();
         total.setText("Tổng chi: —");
         tableStatus.setText("Đang tải sổ chi…");
         Ui.runInBackground(() -> service.list(user, from, to), rows -> {
             tableStatus.setText("Chưa có khoản chi phù hợp.");
-            table.getItems().setAll(rows);
+            table.setRows(rows);
             BigDecimal spent = rows.stream().map(Expense::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
             total.setText("Tổng chi: " + Ui.money(spent));
             loading.set(false);

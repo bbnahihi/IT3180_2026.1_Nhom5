@@ -18,7 +18,6 @@ import javafx.scene.control.Spinner;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextArea;
-import javafx.scene.control.TableView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
@@ -31,7 +30,7 @@ final class BillingView extends VBox {
     private final AppServices services;
     private final AppUser user;
     private final LongConsumer viewCharges;
-    private final TableView<BillingPeriod> table = Ui.table();
+    private final PagedTable<BillingPeriod> table = new PagedTable<>();
     private final SimpleBooleanProperty loading = new SimpleBooleanProperty();
     private final Label status = Ui.label("", "muted");
     private final Label issued = Ui.inlineStatus();
@@ -146,12 +145,12 @@ final class BillingView extends VBox {
     private void load() {
         issued.setText("");
         loading.set(true);
-        table.getItems().clear();
+        table.clearRows();
         status.setText("Đang tải kỳ thu…");
         Ui.runInBackground(() -> services.billing().list(user), periods -> {
             status.setText(user.role() == Role.ACCOUNTANT
                     ? "Chưa có kỳ thu. Phát hành kỳ thu để bắt đầu." : "Chưa có kỳ thu.");
-            table.getItems().setAll(periods);
+            table.setRows(periods);
             loading.set(false);
         }, failure -> {
             status.setText("Không tải được kỳ thu. Bấm Làm mới để thử lại.");

@@ -32,7 +32,7 @@ final class ResidenceChangeView extends VBox {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private final AppServices services;
     private final AppUser user;
-    private final TableView<ResidenceChange> table = Ui.table();
+    private final PagedTable<ResidenceChange> table = new PagedTable<>();
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("", "muted");
     private final Label actionStatus = Ui.label("", "muted");
@@ -75,11 +75,11 @@ final class ResidenceChangeView extends VBox {
     private void load() {
         if (busy.get()) return;
         busy.set(true);
-        table.getItems().clear();
+        table.clearRows();
         tableStatus.setText("Đang tải biến động cư trú…");
         Ui.runInBackground(() -> services.residenceChanges().list(user), changes -> {
             tableStatus.setText("Chưa có biến động cư trú.");
-            table.getItems().setAll(changes);
+            table.setRows(changes);
             busy.set(false);
         }, failure -> {
             tableStatus.setText("Không tải được biến động cư trú. Bấm Làm mới để thử lại.");

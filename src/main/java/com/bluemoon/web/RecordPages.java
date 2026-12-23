@@ -57,7 +57,6 @@ import static com.bluemoon.web.WebHtml.text;
 final class RecordPages {
     private static final String APARTMENTS = "/apartments";
     private static final String RESIDENTS = "/residents";
-    private static final int RESIDENT_PAGE_SIZE = 25;
     private static final String RESIDENCE = "/residence";
     private static final String VEHICLES = "/vehicles";
     private static final String REQUESTS = "/requests";
@@ -152,15 +151,16 @@ final class RecordPages {
                 .filter(a -> matches(term, a.code(), a.location(), a.householdCode(), a.householdName(), a.contactPhone())
                         || Integer.toString(a.floor()).equals(term))
                 .toList();
-        var plan = new StringBuilder();
+        var plan = new StringBuilder("<div class=\"floor-plan\"" + WebHtml.PAGINATE + " role=\"region\" aria-label=\"Sơ đồ theo tầng\">");
         ApartmentService.byFloor(visible).forEach((number, units) -> {
-            plan.append("<h3>").append(number == 0 ? "Chưa xác định" : "Tầng " + number).append("</h3><ul class=\"floor\">");
+            plan.append("<div><h3>").append(number == 0 ? "Chưa xác định" : "Tầng " + number).append("</h3><ul class=\"floor\">");
             for (Apartment unit : units) {
                 plan.append("<li>").append(admin ? recordLink(APARTMENTS, "edit", unit.id(), unit.code()) : text(unit.code()))
                         .append("<br>").append(text(OCCUPANCY.get(unit.occupancyStatus()))).append("</li>");
             }
-            plan.append("</ul>");
+            plan.append("</ul></div>");
         });
+        plan.append("</div>");
         List<List<String>> rows = visible.stream().map(a -> {
                     List<String> cells = row(a.code(), floor(a), a.location(), a.householdCode(), a.householdName(), a.contactPhone(),
                             a.areaM2(), a.moveInDate(), a.householdMoveInDate(), OCCUPANCY.get(a.occupancyStatus()),
@@ -203,10 +203,10 @@ final class RecordPages {
         }
         int page = v.get("page").isBlank() ? 1 : Integer.parseInt(v.get("page"));
         if (page < 1) throw new IllegalArgumentException("Trang không hợp lệ.");
-        var result = residents.searchPage(v.user(), filter, page - 1, RESIDENT_PAGE_SIZE);
+        var result = residents.searchPage(v.user(), filter, page - 1, WebHtml.PAGE_SIZE);
         if (page > 1 && result.rows().isEmpty()) {
             page = 1;
-            result = residents.searchPage(v.user(), filter, 0, RESIDENT_PAGE_SIZE);
+            result = residents.searchPage(v.user(), filter, 0, WebHtml.PAGE_SIZE);
         }
         String query = RESIDENTS + "?q=" + URLEncoder.encode(filter.term(), StandardCharsets.UTF_8)
                 + (status == null ? "" : "&status=" + status.name()) + (includeDeparted ? "&includeDeparted=on" : "");
@@ -236,14 +236,11 @@ final class RecordPages {
         }
         String filters = select("status", "Trạng thái cư trú", status, RESIDENCE_STATUSES, false)
                 + (admin ? check("includeDeparted", "Hiện nhân khẩu đã chuyển đi", includeDeparted) : "");
-        long pages = Math.max(1, Math.ceilDiv(result.total(), RESIDENT_PAGE_SIZE));
-        String links = "<p>Trang " + page + "/" + pages + ", " + result.residentCount() + " nhân khẩu"
-                + (page > 1 ? ". " + recordLink(query, "page", page - 1, "Trang trước") : "")
-                + (page < pages ? ". " + recordLink(query, "page", page + 1L, "Trang sau") : "")
-                + (admin && result.residentCount() > 0 ? ". <a href=\"" + text(query + "&format=xlsx")
-                        + "\">Tải danh sách nhân khẩu theo bộ lọc (XLSX)</a>" : "") + "</p>";
+        String links = WebHtml.pageLinks(query, "page", page, result.total(), result.residentCount() + " nhân khẩu",
+                admin && result.residentCount() > 0 ? ". <a href=\"" + text(query + "&format=xlsx")
+                        + "\">Tải danh sách nhân khẩu theo bộ lọc (XLSX)</a>" : "");
         return editor + section("Danh sách nhân khẩu", search(v, RESIDENTS, "Mã căn hộ, tầng, vị trí, họ tên hoặc CCCD / CMND", filters)
-                + links + table("Danh sách nhân khẩu", List.of("Căn hộ", "Tầng", "Vị trí căn hộ", "Mã hộ", "Họ tên", "Quan hệ", "Cư trú", "Hồ sơ"),
+                + links + WebHtml.fixedTable("Danh sách nhân khẩu", List.of("Căn hộ", "Tầng", "Vị trí căn hộ", "Mã hộ", "Họ tên", "Quan hệ", "Cư trú", "Hồ sơ"),
                 result.rows().stream().map(entry -> residentRow(entry, admin, pageUrl)).toList()));
     }
 

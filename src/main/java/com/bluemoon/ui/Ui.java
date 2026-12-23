@@ -66,11 +66,23 @@ final class Ui {
         return button;
     }
 
+    static Button pagerButton(String icon, String title) {
+        var button = new Button("", new FontIcon("fth-" + icon));
+        button.getStyleClass().addAll("bm-page", "nav");
+        button.setAccessibleText(title);
+        button.setTooltip(new javafx.scene.control.Tooltip(title));
+        return button;
+    }
+
     static <T> TableView<T> table() {
         TableView<T> table = new TableView<>();
+        styleTable(table);
+        return table;
+    }
+
+    static void styleTable(TableView<?> table) {
         table.getStyleClass().add("bm-table");
         table.setPlaceholder(empty("Chưa có dữ liệu."));
-        return table;
     }
 
     static <T> void fitTableColumns(TableView<T> table) {
@@ -96,6 +108,7 @@ final class Ui {
         }
         card.getChildren().addAll(controls);
         card.getChildren().add(table);
+        if (table instanceof PagedTable<?> paged) card.getChildren().add(paged.pager);
         VBox.setVgrow(table, Priority.ALWAYS);
         VBox.setVgrow(card, Priority.ALWAYS);
         return card;

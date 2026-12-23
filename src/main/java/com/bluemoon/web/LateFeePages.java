@@ -68,7 +68,7 @@ final class LateFeePages {
                 ? "<button disabled>Ghi lãi</button><button disabled>Miễn lãi</button>" : "";
         return intro + "<section class=\"panel late-fees\"><form action=\"/late-fees\"><button>Làm mới</button>" + disabled + "</form>"
                 + table("Dự tính lãi chậm nộp", List.of("Căn hộ · Gốc", "Kỳ gốc", "Hạn nộp", "Dư gốc", "Ngày tính lãi",
-                        "Tiền lãi", "Kỳ ghi lãi"), rows, WebHtml::column, "Không có khoản lãi chờ xử lý.") + "</section>";
+                        "Tiền lãi", "Kỳ ghi lãi"), rows, "Không có khoản lãi chờ xử lý.") + "</section>";
     }
 
     private String policy(WebApp.View v, Review review) {

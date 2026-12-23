@@ -62,7 +62,7 @@ class MySqlWebFinanceTest {
             String charge = String.valueOf(repo.listCharges(null, "A101").getFirst().id());
             String ledger = "/billing?periodId=" + period;
             assertFalse(staff.get(ledger).contains(">A126<"));
-            assertTrue(staff.get(ledger + "&page=5").contains(">A126<"));
+            assertTrue(staff.get(ledger + "&page=2").contains(">A126<"));
             assertTrue(staff.get("/debts?overdue=3&page=2").contains(">A126<"));
             assertEquals(28, staff.get("/debts?overdue=3&format=csv").lines().count());
             assertFalse(resident.get(ledger).contains(">A102<"));
@@ -159,7 +159,23 @@ class MySqlWebFinanceTest {
                         assertTrue(staff.get("/contributions?fundId=" + campaign.feeTypeId()).contains("70 đ"));
                         assertTrue(resident.get("/contributions").contains("80 đ"));
                     });
+            verifyNoticePagination(db, staff);
         }
+    }
+
+    private void verifyNoticePagination(Database db, Browser staff) throws Exception {
+        try (var connection = db.openConnection(); var sql = connection.createStatement()) {
+            sql.executeUpdate("""
+                    INSERT INTO apartments(code,household_code,area_m2,household_name,contact_phone,move_in_date)
+                    WITH RECURSIVE seq(n) AS (SELECT 27 UNION ALL SELECT n+1 FROM seq WHERE n<126)
+                    SELECT CONCAT('A',n+100),CONCAT('H',n),50,'QA','0900000000','2020-01-01' FROM seq
+                    """);
+        }
+        staff.issue(Map.of("period", "2025-03", "issueDate", "2025-03-01", "dueDate", "2025-03-15"));
+        String composer = staff.get("/notices?page=2");
+        assertTrue(composer.contains("Trang 2/6, 126 kết quả"));
+        assertFalse(composer.contains("aria-label=\"Căn hộ nhận thông báo\" data-paginate"));
+        assertEquals(25, composer.split("Gửi đến A").length - 1);
     }
 
     private void verifyNoticeTabs(Browser staff, Browser admin, Browser resident, String period) throws Exception {

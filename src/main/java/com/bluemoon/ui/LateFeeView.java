@@ -22,8 +22,8 @@ final class LateFeeView extends VBox {
     private final LateFeeService service;
     private final AppUser user;
     private final Label status = Ui.label("", "section-title");
-    private final TableView<Preview> previews = Ui.table();
-    private final TableView<Decision> history = Ui.table();
+    private final PagedTable<Preview> previews = new PagedTable<>();
+    private final PagedTable<Decision> history = new PagedTable<>();
     private final Button configure = Ui.button("Áp dụng chính sách", true);
     private final Button disable = Ui.button("Tắt chính sách", false);
     private final Button post = Ui.button("Ghi lãi", true);
@@ -90,8 +90,8 @@ final class LateFeeView extends VBox {
     private void load() {
         setDisable(true);
         status.setText("Đang kiểm tra công nợ…");
-        previews.getItems().clear();
-        history.getItems().clear();
+        previews.clearRows();
+        history.clearRows();
         Ui.runInBackground(() -> service.review(user), result -> {
             review = result;
             String summary = "Đang tắt. Không tự động tính hoặc ghi lãi.";
@@ -105,8 +105,8 @@ final class LateFeeView extends VBox {
             status.setText("Dự tính đến " + Ui.date(result.today()) + " · " + summary);
             configure.setDisable(result.feeId() == null);
             disable.setDisable(result.policy() == null);
-            previews.getItems().setAll(result.previews());
-            history.getItems().setAll(result.history());
+            previews.setRows(result.previews());
+            history.setRows(result.history());
             setDisable(false);
         }, error -> {
             configure.setDisable(true);

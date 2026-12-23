@@ -15,7 +15,6 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
-import javafx.scene.control.TableView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
@@ -33,7 +32,7 @@ final class ApartmentView extends VBox {
     private final javafx.scene.control.TextField search = Ui.textField("Mã căn, vị trí, mã hộ, liên hệ");
     private final ComboBox<String> floor = new ComboBox<>();
     private List<Apartment> matches = List.of();
-    private final TableView<Apartment> table = Ui.table();
+    private final PagedTable<Apartment> table = new PagedTable<>();
     private final VBox floors = new VBox(8);
     private final javafx.scene.control.ScrollPane plan = new javafx.scene.control.ScrollPane(floors);
     private final Label tableStatus = Ui.label("", "muted");
@@ -121,7 +120,7 @@ final class ApartmentView extends VBox {
         String term = search.getText().strip().toLowerCase(Locale.ROOT);
         loading.set(true);
         matches = List.of();
-        table.getItems().clear();
+        table.clearRows();
         floors.getChildren().clear();
         tableStatus.setText("Đang tải danh sách căn hộ…");
         Ui.runInBackground(() -> services.apartments().list(user).stream()
@@ -155,16 +154,15 @@ final class ApartmentView extends VBox {
 
     private void applyFloor() {
         String selected = floor.getValue();
-        table.getItems().setAll(selected == null || ALL_FLOORS.equals(selected) ? matches
+        table.setRows(selected == null || ALL_FLOORS.equals(selected) ? matches
                 : matches.stream().filter(a -> selected.equals(floorLabel(a.floor()))).toList());
-        table.sort();
         renderFloors();
     }
 
     private void renderFloors() {
         floors.getChildren().clear();
         if (!plan.isVisible()) return;
-        com.bluemoon.service.ApartmentService.byFloor(table.getItems()).forEach((number, units) -> {
+        com.bluemoon.service.ApartmentService.byFloor(table.allRows()).forEach((number, units) -> {
             var row = Ui.toolbar();
             for (Apartment unit : units) {
                 String label = unit.code() + " · " + statusName(unit.occupancyStatus());

@@ -29,7 +29,7 @@ import javafx.scene.layout.VBox;
 final class AccountView extends VBox {
     private final AppServices services;
     private final AppUser user;
-    private final TableView<UserAccount> table = Ui.table();
+    private final PagedTable<UserAccount> table = new PagedTable<>();
     private final Label tableStatus = Ui.label("", "muted");
     private final SimpleBooleanProperty busy = new SimpleBooleanProperty();
 
@@ -93,11 +93,11 @@ final class AccountView extends VBox {
     private void load() {
         if (busy.get()) return;
         busy.set(true);
-        table.getItems().clear();
+        table.clearRows();
         tableStatus.setText("Đang tải tài khoản…");
         Ui.runInBackground(() -> services.accounts().list(user), accounts -> {
             tableStatus.setText("Chưa có tài khoản.");
-            table.getItems().setAll(accounts);
+            table.setRows(accounts);
             busy.set(false);
         }, failure -> {
             tableStatus.setText("Không tải được danh sách tài khoản. Bấm Làm mới để thử lại.");
@@ -306,18 +306,17 @@ final class AccountView extends VBox {
     }
 
     private void showResetHistory(UserAccount account) {
-        var history = Ui.<PasswordResetEvent>table();
+        var history = new PagedTable<PasswordResetEvent>(10);
         var dateTime = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
         history.getColumns().add(Ui.formattedColumn("Thời điểm", 158, 180, event -> event.resetAt(), dateTime::format));
         history.getColumns().add(Ui.textColumn("Người thực hiện", 144, 220,
                 event -> event.administrator() == null ? "Cư dân qua OTP" : event.administrator()));
         history.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        history.setPrefHeight(240);
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.initOwner(getScene().getWindow());
         dialog.setTitle("Lịch sử cấp lại mật khẩu");
         dialog.setHeaderText(account.displayName() + " · " + account.username());
-        dialog.getDialogPane().setContent(history);
+        dialog.getDialogPane().setContent(history.inDialog(240));
         dialog.getDialogPane().setMinWidth(500);
         dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
         long accountId = account.id();
@@ -331,7 +330,7 @@ final class AccountView extends VBox {
             Ui.runInBackground(() -> services.accounts().resetHistory(user, accountId), rows -> {
                 if (!dialog.isShowing()) return;
                 history.setPlaceholder(Ui.empty("Chưa có lần cấp lại mật khẩu."));
-                history.getItems().setAll(rows);
+                history.setRows(rows);
             }, failure -> {
                 if (!dialog.isShowing()) return;
                 retry.setDisable(false);

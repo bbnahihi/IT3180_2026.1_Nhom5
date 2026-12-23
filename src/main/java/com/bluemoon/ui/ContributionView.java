@@ -32,7 +32,7 @@ final class ContributionView extends VBox {
     private final AppUser user;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/uuuu")
             .withResolverStyle(java.time.format.ResolverStyle.STRICT);
-    private final TableView<ContributionRecord> table = Ui.table();
+    private final PagedTable<ContributionRecord> table = new PagedTable<>();
     private final ComboBox<ContributionFund> fundFilter = fundPicker();
     private final Label fundWindow = Ui.label("", "muted");
     private final Label total = Ui.label("", "section-title");
@@ -69,7 +69,7 @@ final class ContributionView extends VBox {
         fundWindow.visibleProperty().bind(fundWindow.textProperty().isNotEmpty());
         fundWindow.managedProperty().bind(fundWindow.visibleProperty());
         exportCsv.setDisable(true);
-        exportCsv.setOnAction(event -> exportVisibleRows());
+        exportCsv.setOnAction(event -> exportResults());
         table.setPlaceholder(Ui.empty(tableStatus));
         table.setSelectionModel(null);
         var toolbar = Ui.toolbar(refresh, exportCsv);
@@ -157,7 +157,7 @@ final class ContributionView extends VBox {
     private void loadRows(Long fundId) {
         startLoading("Đang tải sổ đóng góp…");
         Ui.runInBackground(() -> services.contributions().list(user, fundId), rows -> {
-            table.getItems().setAll(rows);
+            table.setRows(rows);
             tableStatus.setText("Chưa có khoản đóng góp được ghi nhận.");
             BigDecimal received = rows.stream().map(ContributionRecord::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
             total.setText(totalLabel + Ui.money(received));
@@ -168,7 +168,7 @@ final class ContributionView extends VBox {
 
     private void startLoading(String message) {
         busy.set(true);
-        table.getItems().clear();
+        table.clearRows();
         exportCsv.setDisable(true);
         tableStatus.setText(message);
         total.setText(totalLabel + "—");
@@ -191,9 +191,9 @@ final class ContributionView extends VBox {
         return picker;
     }
 
-    private void exportVisibleRows() {
-        if (table.getItems().isEmpty()) return;
-        List<List<String>> rows = table.getItems().stream().map(row -> List.of(
+    private void exportResults() {
+        if (table.allRows().isEmpty()) return;
+        List<List<String>> rows = table.allRows().stream().map(row -> List.of(
                 row.receivedOn().format(DAY), row.apartmentCode(),
                 row.householdName(), row.feeName(), row.amount().toPlainString(), method(row.method()),
                 empty(row.reference()), empty(row.note()), row.recordedBy())).toList();

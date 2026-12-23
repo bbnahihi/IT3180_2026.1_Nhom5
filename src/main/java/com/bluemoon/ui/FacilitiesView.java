@@ -6,7 +6,6 @@ import com.bluemoon.dao.FacilitiesRepository.*;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.service.FacilitiesService;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.TableView;
 import javafx.scene.layout.VBox;
 
 import java.sql.SQLException;
@@ -49,7 +48,7 @@ public final class FacilitiesView extends VBox {
 
     private void cards() {
         getChildren().remove(1, getChildren().size());
-        TableView<Card> table = Ui.table();
+        PagedTable<Card> table = new PagedTable<>();
         table.getColumns().add(Ui.textColumn("Căn hộ", 90, 120, Card::apartment));
         table.getColumns().add(Ui.textColumn("Mã thẻ", 120, 180, Card::code));
         table.getColumns().add(Ui.textColumn("Trạng thái", 120, 160, c -> c.status().label()));
@@ -63,7 +62,7 @@ public final class FacilitiesView extends VBox {
         var refresh = Ui.button("Làm mới", false);
         Runnable load = () -> run(() -> service.cards(user), data -> {
             apartment.getItems().setAll(data.units());
-            table.getItems().setAll(data.cards());
+            table.setRows(data.cards());
         });
         refresh.setOnAction(event -> load.run());
         issue.disableProperty().bind(apartment.valueProperty().isNull());
@@ -94,13 +93,13 @@ public final class FacilitiesView extends VBox {
 
     private void contractors() {
         if (user.role() == ADMIN) getChildren().remove(1, getChildren().size());
-        TableView<Contractor> contractors = Ui.table();
+        PagedTable<Contractor> contractors = new PagedTable<>();
         contractors.getColumns().add(Ui.textColumn("Nhà thầu", 130, 210, Contractor::name));
         contractors.getColumns().add(Ui.textColumn("Dịch vụ", 120, 180, Contractor::service));
         contractors.getColumns().add(Ui.textColumn("Điện thoại", 110, 130, Contractor::phone));
         contractors.getColumns().add(Ui.moneyColumn("Tổng chi tháng", Contractor::total));
         Ui.fitTableColumns(contractors);
-        TableView<Entry> expenses = Ui.table();
+        PagedTable<Entry> expenses = new PagedTable<>();
         expenses.getColumns().add(Ui.formattedColumn("Mã chi", 70, 80, Entry::id, Object::toString));
         expenses.getColumns().add(Ui.dateColumn("Ngày chi", 100, 115, Entry::date));
         expenses.getColumns().add(Ui.textColumn("Nội dung", 130, 220, Entry::description));
@@ -121,8 +120,8 @@ public final class FacilitiesView extends VBox {
         var heading = Ui.label("Đối soát theo nhà thầu", "section-title");
         period.textProperty().addListener((ignored, old, value) -> {
             heading.setText("Đối soát theo nhà thầu");
-            contractors.getItems().clear();
-            expenses.getItems().clear();
+            contractors.clearRows();
+            expenses.clearRows();
         });
         Runnable load = () -> {
             YearMonth month;
@@ -133,8 +132,8 @@ public final class FacilitiesView extends VBox {
             }
             run(() -> service.monthly(user, month), report -> {
                 heading.setText("Đối soát tháng %02d/%d".formatted(month.getMonthValue(), month.getYear()));
-                contractors.getItems().setAll(report.contractors());
-                expenses.getItems().setAll(report.expenses());
+                contractors.setRows(report.contractors());
+                expenses.setRows(report.expenses());
             });
         };
         refresh.setOnAction(event -> load.run());

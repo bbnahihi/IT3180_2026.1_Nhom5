@@ -23,9 +23,9 @@ final class CommunityView extends VBox {
     private final CommunityService service;
     private final AppUser user;
     private final boolean admin;
-    private final TableView<Poll> polls = Ui.table();
-    private final TableView<Guest> guests = Ui.table();
-    private final TableView<Rating> ratings = Ui.table();
+    private final PagedTable<Poll> polls = new PagedTable<>();
+    private final PagedTable<Guest> guests = new PagedTable<>();
+    private final PagedTable<Rating> ratings = new PagedTable<>();
     private final TabPane tabs = new TabPane();
     private final Label status = Ui.label("", "bm-muted");
 
@@ -90,12 +90,12 @@ final class CommunityView extends VBox {
         }
     }
 
-    private <T> void load(TableView<T> table, Callable<List<T>> fetch) {
+    private <T> void load(PagedTable<T> table, Callable<List<T>> fetch) {
         setDisable(true);
-        table.getItems().clear();
+        table.clearRows();
         status.setText("Đang tải dữ liệu…");
         Ui.runInBackground(fetch, rows -> {
-            table.getItems().setAll(rows);
+            table.setRows(rows);
             status.setText("");
             setDisable(false);
         }, error -> {

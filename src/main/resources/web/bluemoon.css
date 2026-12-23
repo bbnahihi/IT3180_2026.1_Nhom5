@@ -128,9 +128,6 @@ form .password-field button.password-toggle { position: absolute; bottom: 1px; r
 .tabs a { color: var(--ink); padding: .48rem .7rem; text-decoration: none; background: var(--head); border-radius: .6rem; }
 .tabs a:hover { background: var(--tint); color: var(--hover); }
 .tabs a[aria-current=page] { color: var(--blue); background: color-mix(in srgb, var(--bar) 10%, var(--tint)); font-weight: 600; }
-.charge-pager { justify-content: flex-end; align-items: center; color: var(--secondary); margin-bottom: 0; }
-.charge-pager span { margin-right: auto; }
-.charge-pager button { min-height: 2rem; padding: .32rem .65rem; }
 dialog { width: min(30rem, 92vw); padding: 1.5rem; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: var(--radius); }
 dialog form[action="/billing/preview"] { justify-content: flex-end; margin-bottom: 0; }
 dialog form[action="/billing/preview"] label { flex-basis: 100%; }
@@ -200,6 +197,11 @@ button.theme[aria-checked=true] { background: var(--bar); border-color: transpar
 .topbar form button:hover { background: var(--tint); color: var(--hover); }
 button:disabled { cursor: not-allowed; background: var(--head); color: var(--secondary); border-color: var(--rule); opacity: .75; }
 td a, .primary, .nowrap { white-space: nowrap; }
+.list-pager button { display: inline; min-height: 0; border: 0; border-radius: 0; padding: 0; background: transparent; color: var(--blue); font: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: .2em; }
+.list-pager button:hover { color: var(--hover); }
+@media screen {
+    .page-hidden, .floor-plan > div:not(:has(li:not(.page-hidden))) { display: none !important; }
+}
 .table-wrap { max-width: 100%; overflow: auto; }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 th, td { padding: .6rem .75rem; min-width: 6.5rem; max-width: 26rem; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--rule); }
@@ -233,7 +235,7 @@ th[aria-sort=descending] .sort::after { content: ' ↓'; }
 .charges .charge-filter, .late-fees form[action="/late-fees"] { margin-top: 0; gap: .75rem; }
 .charge-filter label { font-size: 0; gap: 0; }
 .charge-filter label select { font-size: .875rem; }
-.charges > p:not(.empty) { background: var(--page); padding: .5rem .65rem; font-weight: 600; }
+.charges > p:not(.empty, .list-pager) { background: var(--page); padding: .5rem .65rem; font-weight: 600; }
 .charges td small { display: block; color: var(--secondary); font-size: .76rem; }
 .charges details[open] + small { display: none; }
 .charges button[popovertarget] { min-height: 2rem; min-width: 2.25rem; padding: .25rem; border-color: transparent; color: var(--secondary); }

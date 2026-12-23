@@ -205,7 +205,7 @@ final class MonthlyReportView extends VBox {
     }
 
     private static VBox details(MonthlyFinanceReport report) {
-        var table = Ui.<MonthlyFinanceReport.Detail>table();
+        var table = new PagedTable<MonthlyFinanceReport.Detail>();
         table.setPlaceholder(Ui.empty("Tháng này chưa có dữ liệu chi tiết."));
         table.setPrefHeight(56 + 44 * Math.max(1, Math.min(9, report.details().size())));
         table.getColumns().add(detailColumn("Nhóm", 90, 110, false, MonthlyFinanceReport.Detail::group));
@@ -215,7 +215,7 @@ final class MonthlyReportView extends VBox {
         table.getColumns().add(detailColumn("Phải thu", 105, 120, true, row -> detailAmount(row.due())));
         table.getColumns().add(detailColumn("Đã thu hồi", 110, 125, true, row -> detailAmount(row.recovered())));
         table.getColumns().add(detailColumn("Còn nợ", 105, 120, true, row -> detailAmount(row.outstanding())));
-        table.getItems().setAll(report.details());
+        table.setRows(report.details());
         Ui.fitTableColumns(table);
         return Ui.tableCard(table, Ui.toolbar(Ui.label("Chi tiết theo loại khoản", "bm-h2")));
     }
