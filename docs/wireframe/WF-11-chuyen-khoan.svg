@@ -1,0 +1,44 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="836" viewBox="0 0 1280 836" role="img" aria-labelledby="WF-11-chuyen-khoan-title WF-11-chuyen-khoan-desc" font-family="Arial, sans-serif">
+  <title id="WF-11-chuyen-khoan-title">Phí &amp; công nợ</title>
+  <desc id="WF-11-chuyen-khoan-desc">Cư dân. Sau khi chuyển khoản, cư dân gửi thông tin để kế toán đối chiếu. Gửi báo chuyển khoản chưa làm giảm dư nợ.</desc>
+  <rect width="1280" height="836" fill="#ffffff" />
+  <text x="32" y="36.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">BLUEMOON    /    WF-11</text>
+  <text x="1248" y="36.6" text-anchor="end" font-size="15" font-weight="400" fill="#555555">Cư dân    ·    Bản phác thảo</text>
+  <rect x="32" y="64" width="1216" height="698" rx="6" fill="#ffffff" stroke="#222222" />
+  <text x="32" y="801.44" text-anchor="start" font-size="16" font-weight="400" fill="#555555">Sau khi chuyển khoản, cư dân gửi thông tin để kế toán đối chiếu. Gửi báo chuyển khoản chưa làm giảm dư nợ.</text>
+  <rect x="32" y="64" width="232" height="698" rx="6" fill="#f2f2f2" stroke="#222222" />
+  <text x="56" y="114.16" text-anchor="start" font-size="24" font-weight="700" fill="#222222">BlueMoon</text>
+  <text x="56" y="150.44" text-anchor="start" font-size="16" font-weight="400" fill="#555555">Cư dân</text>
+  <rect x="56" y="174" width="184" height="1" rx="0" fill="#cccccc" stroke="none" />
+  <text x="60" y="217.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Tổng quan</text>
+  <text x="60" y="263.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Thông tin hộ</text>
+  <rect x="44" y="284" width="208" height="40" rx="4" fill="#ffffff" stroke="#222222" />
+  <rect x="44" y="284" width="4" height="40" rx="0" fill="#222222" stroke="none" />
+  <text x="60" y="309.44" text-anchor="start" font-size="16" font-weight="700" fill="#222222">Phí &amp; công nợ</text>
+  <text x="60" y="355.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Lịch sử nộp tiền</text>
+  <text x="60" y="401.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Đóng góp</text>
+  <text x="60" y="447.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Yêu cầu của tôi</text>
+  <text x="60" y="493.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Tài khoản hộ</text>
+  <text x="60" y="539.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Cộng đồng</text>
+  <text x="56" y="727.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">Tài khoản     ▾</text>
+  <text x="296" y="115.0" text-anchor="start" font-size="25" font-weight="700" fill="#222222">Phí &amp; công nợ</text>
+  <text x="1216" y="112.6" text-anchor="end" font-size="15" font-weight="400" fill="#555555">Thông báo     |     Hồ sơ</text>
+  <rect x="296" y="148" width="918" height="1" rx="0" fill="#cccccc" stroke="none" />
+  <text x="296" y="194.28" text-anchor="start" font-size="17" font-weight="700" fill="#222222">Thanh toán          Công nợ          Bảng kê phải thu          [ Chuyển khoản ]</text>
+  <rect x="296" y="222" width="920" height="1" rx="0" fill="#cccccc" stroke="none" />
+  <text x="296" y="280.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">Khoản còn nợ</text>
+  <rect x="296" y="294" width="512" height="44" rx="4" fill="#ffffff" stroke="#999999" />
+  <text x="310" y="320.6" text-anchor="start" font-size="15" font-weight="400" fill="#555555">Chọn khoản thu  ▾</text>
+  <text x="296" y="382.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">Số tiền (đồng)</text>
+  <rect x="296" y="396" width="512" height="44" rx="4" fill="#ffffff" stroke="#999999" />
+  <text x="310" y="422.6" text-anchor="start" font-size="15" font-weight="400" fill="#555555">Nhập số tiền</text>
+  <text x="296" y="484.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">Mã giao dịch ngân hàng</text>
+  <rect x="296" y="498" width="512" height="44" rx="4" fill="#ffffff" stroke="#999999" />
+  <text x="310" y="524.6" text-anchor="start" font-size="15" font-weight="400" fill="#555555">Nhập mã tham chiếu</text>
+  <rect x="296" y="608" width="244" height="44" rx="4" fill="#303030" stroke="#303030" />
+  <text x="418.0" y="634.6" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff">Báo chuyển khoản</text>
+  <rect x="868" y="264" width="320" height="316" rx="4" fill="#f2f2f2" stroke="#999999" stroke-dasharray="6 5" />
+  <text x="1028.0" y="420.48" text-anchor="middle" font-size="22" font-weight="700" fill="#555555">Vùng mã QR</text>
+  <text x="1028.0" y="623.44" text-anchor="middle" font-size="16" font-weight="400" fill="#555555">[Nội dung chuyển khoản]</text>
+</svg>

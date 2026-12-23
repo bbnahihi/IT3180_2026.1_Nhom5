@@ -1,0 +1,55 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="836" viewBox="0 0 1280 836" role="img" aria-labelledby="WF-12-yeu-cau-title WF-12-yeu-cau-desc" font-family="Arial, sans-serif">
+  <title id="WF-12-yeu-cau-title">Yêu cầu của tôi</title>
+  <desc id="WF-12-yeu-cau-desc">Cư dân. Chọn loại yêu cầu, nhập nội dung rồi gửi. Ban quản trị tiếp nhận và cập nhật trạng thái xử lý.</desc>
+  <rect width="1280" height="836" fill="#ffffff" />
+  <text x="32" y="36.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">BLUEMOON    /    WF-12</text>
+  <text x="1248" y="36.6" text-anchor="end" font-size="15" font-weight="400" fill="#555555">Cư dân    ·    Bản phác thảo</text>
+  <rect x="32" y="64" width="1216" height="698" rx="6" fill="#ffffff" stroke="#222222" />
+  <text x="32" y="801.44" text-anchor="start" font-size="16" font-weight="400" fill="#555555">Chọn loại yêu cầu, nhập nội dung rồi gửi. Ban quản trị tiếp nhận và cập nhật trạng thái xử lý.</text>
+  <rect x="32" y="64" width="232" height="698" rx="6" fill="#f2f2f2" stroke="#222222" />
+  <text x="56" y="114.16" text-anchor="start" font-size="24" font-weight="700" fill="#222222">BlueMoon</text>
+  <text x="56" y="150.44" text-anchor="start" font-size="16" font-weight="400" fill="#555555">Cư dân</text>
+  <rect x="56" y="174" width="184" height="1" rx="0" fill="#cccccc" stroke="none" />
+  <text x="60" y="217.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Tổng quan</text>
+  <text x="60" y="263.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Thông tin hộ</text>
+  <text x="60" y="309.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Phí &amp; công nợ</text>
+  <text x="60" y="355.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Lịch sử nộp tiền</text>
+  <text x="60" y="401.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Đóng góp</text>
+  <rect x="44" y="422" width="208" height="40" rx="4" fill="#ffffff" stroke="#222222" />
+  <rect x="44" y="422" width="4" height="40" rx="0" fill="#222222" stroke="none" />
+  <text x="60" y="447.44" text-anchor="start" font-size="16" font-weight="700" fill="#222222">Yêu cầu của tôi</text>
+  <text x="60" y="493.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Tài khoản hộ</text>
+  <text x="60" y="539.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Cộng đồng</text>
+  <text x="56" y="727.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">Tài khoản     ▾</text>
+  <text x="296" y="115.0" text-anchor="start" font-size="25" font-weight="700" fill="#222222">Yêu cầu của tôi</text>
+  <text x="1216" y="112.6" text-anchor="end" font-size="15" font-weight="400" fill="#555555">Thông báo     |     Hồ sơ</text>
+  <rect x="296" y="148" width="918" height="1" rx="0" fill="#cccccc" stroke="none" />
+  <text x="296" y="190.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">Loại yêu cầu</text>
+  <rect x="296" y="204" width="316" height="44" rx="4" fill="#ffffff" stroke="#999999" />
+  <text x="310" y="230.6" text-anchor="start" font-size="15" font-weight="400" fill="#555555">Bảo trì  ▾</text>
+  <text x="636" y="190.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">Tiêu đề</text>
+  <rect x="636" y="204" width="580" height="44" rx="4" fill="#ffffff" stroke="#999999" />
+  <text x="650" y="230.6" text-anchor="start" font-size="15" font-weight="400" fill="#555555">Nhập tiêu đề</text>
+  <text x="296" y="298.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">Nội dung</text>
+  <rect x="296" y="312" width="920" height="88" rx="4" fill="#ffffff" stroke="#999999" />
+  <text x="312" y="347.44" text-anchor="start" font-size="16" font-weight="400" fill="#555555">Mô tả vấn đề và vị trí cần hỗ trợ</text>
+  <rect x="1016" y="420" width="200" height="44" rx="4" fill="#303030" stroke="#303030" />
+  <text x="1116.0" y="446.6" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff">Gửi yêu cầu</text>
+  <text x="296" y="511.96" text-anchor="start" font-size="19" font-weight="700" fill="#222222">Lịch sử yêu cầu</text>
+  <rect x="296" y="544" width="920" height="168" rx="4" fill="#ffffff" stroke="#999999" />
+  <rect x="296" y="544" width="920" height="48" rx="4" fill="#f2f2f2" stroke="#999999" />
+  <text x="310" y="572.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">Tiêu đề</text>
+  <text x="540" y="572.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">Ngày gửi</text>
+  <text x="770" y="572.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">Trạng thái</text>
+  <text x="1000" y="572.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">Phản hồi</text>
+  <text x="310" y="626.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">[Tiêu đề]</text>
+  <text x="540" y="626.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">[Ngày]</text>
+  <text x="770" y="626.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">Đang xử lý</text>
+  <text x="1000" y="626.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">[Phản hồi]</text>
+  <rect x="296" y="652" width="920" height="1" rx="0" fill="#cccccc" stroke="none" />
+  <text x="310" y="686.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">[Tiêu đề]</text>
+  <text x="540" y="686.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">[Ngày]</text>
+  <text x="770" y="686.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">Đã giải quyết</text>
+  <text x="1000" y="686.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">[Phản hồi]</text>
+</svg>

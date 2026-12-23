@@ -1,0 +1,25 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="836" viewBox="0 0 1280 836" role="img" aria-labelledby="WF-02-khoi-phuc-title WF-02-khoi-phuc-desc" font-family="Arial, sans-serif">
+  <title id="WF-02-khoi-phuc-title">Khôi phục mật khẩu</title>
+  <desc id="WF-02-khoi-phuc-desc">Mọi vai trò. Sau khi xác minh, nhập mã OTP và mật khẩu mới. Quay lại WF-01 để đăng nhập.</desc>
+  <rect width="1280" height="836" fill="#ffffff" />
+  <text x="32" y="36.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">BLUEMOON    /    WF-02</text>
+  <text x="1248" y="36.6" text-anchor="end" font-size="15" font-weight="400" fill="#555555">Mọi vai trò    ·    Bản phác thảo</text>
+  <rect x="32" y="64" width="1216" height="698" rx="6" fill="#ffffff" stroke="#222222" />
+  <text x="32" y="801.44" text-anchor="start" font-size="16" font-weight="400" fill="#555555">Sau khi xác minh, nhập mã OTP và mật khẩu mới. Quay lại WF-01 để đăng nhập.</text>
+  <rect x="60" y="92" width="506" height="642" rx="4" fill="#f2f2f2" stroke="none" />
+  <text x="102" y="309.92" text-anchor="start" font-size="38" font-weight="700" fill="#222222">BlueMoon</text>
+  <text x="102" y="363.32" text-anchor="start" font-size="23" font-weight="400" fill="#222222">Quản lý chung cư</text>
+  <rect x="102" y="420" width="402" height="144" rx="4" fill="#ffffff" stroke="#999999" stroke-dasharray="6 5" />
+  <text x="303.0" y="497.44" text-anchor="middle" font-size="16" font-weight="400" fill="#555555">Vùng minh họa</text>
+  <text x="678" y="175.2" text-anchor="start" font-size="30" font-weight="700" fill="#222222">Khôi phục mật khẩu</text>
+  <text x="678" y="242.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">CCCD hoặc CMND</text>
+  <rect x="678" y="256" width="448" height="44" rx="4" fill="#ffffff" stroke="#999999" />
+  <text x="692" y="282.6" text-anchor="start" font-size="15" font-weight="400" fill="#555555">Nhập số giấy tờ</text>
+  <text x="678" y="346.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">Số điện thoại đã xác minh</text>
+  <rect x="678" y="360" width="448" height="44" rx="4" fill="#ffffff" stroke="#999999" />
+  <text x="692" y="386.6" text-anchor="start" font-size="15" font-weight="400" fill="#555555">Nhập số điện thoại</text>
+  <rect x="678" y="452" width="448" height="44" rx="4" fill="#303030" stroke="#303030" />
+  <text x="902.0" y="478.6" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff">Yêu cầu mã OTP</text>
+  <text x="902.0" y="539.44" text-anchor="middle" font-size="16" font-weight="700" fill="#555555">Quay lại đăng nhập</text>
+</svg>

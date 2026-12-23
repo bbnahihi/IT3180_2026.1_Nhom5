@@ -1,0 +1,53 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="836" viewBox="0 0 1280 836" role="img" aria-labelledby="WF-07-xem-truoc-title WF-07-xem-truoc-desc" font-family="Arial, sans-serif">
+  <title id="WF-07-xem-truoc-title">Xem trước kỳ thu</title>
+  <desc id="WF-07-xem-truoc-desc">Kế toán. Nếu giá hoặc số ngày gửi thay đổi, hệ thống yêu cầu xem trước lại. Xác nhận thành công mở bảng kê WF-08.</desc>
+  <rect width="1280" height="836" fill="#ffffff" />
+  <text x="32" y="36.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">BLUEMOON    /    WF-07</text>
+  <text x="1248" y="36.6" text-anchor="end" font-size="15" font-weight="400" fill="#555555">Kế toán    ·    Bản phác thảo</text>
+  <rect x="32" y="64" width="1216" height="698" rx="6" fill="#ffffff" stroke="#222222" />
+  <text x="32" y="801.44" text-anchor="start" font-size="16" font-weight="400" fill="#555555">Nếu giá hoặc số ngày gửi thay đổi, hệ thống yêu cầu xem trước lại. Xác nhận thành công mở bảng kê WF-08.</text>
+  <rect x="32" y="64" width="232" height="698" rx="6" fill="#f2f2f2" stroke="#222222" />
+  <text x="56" y="114.16" text-anchor="start" font-size="24" font-weight="700" fill="#222222">BlueMoon</text>
+  <text x="56" y="150.44" text-anchor="start" font-size="16" font-weight="400" fill="#555555">Kế toán</text>
+  <rect x="56" y="174" width="184" height="1" rx="0" fill="#cccccc" stroke="none" />
+  <text x="60" y="217.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Bảng điều khiển</text>
+  <text x="60" y="263.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Khoản thu</text>
+  <text x="60" y="309.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Hóa đơn dịch vụ</text>
+  <rect x="44" y="330" width="208" height="40" rx="4" fill="#ffffff" stroke="#222222" />
+  <rect x="44" y="330" width="4" height="40" rx="0" fill="#222222" stroke="none" />
+  <text x="60" y="355.44" text-anchor="start" font-size="16" font-weight="700" fill="#222222">Kỳ thu</text>
+  <text x="60" y="401.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Bảng kê phải thu</text>
+  <text x="60" y="447.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Thu nợ</text>
+  <text x="60" y="493.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Công nợ theo hộ</text>
+  <text x="60" y="539.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Lịch sử thu</text>
+  <text x="60" y="585.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Sao kê ngân hàng</text>
+  <text x="60" y="631.44" text-anchor="start" font-size="16" font-weight="400" fill="#222222">Báo cáo thu–chi</text>
+  <text x="56" y="727.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">Tài khoản     ▾</text>
+  <text x="296" y="115.0" text-anchor="start" font-size="25" font-weight="700" fill="#222222">Xem trước kỳ thu</text>
+  <text x="1216" y="112.6" text-anchor="end" font-size="15" font-weight="400" fill="#555555">Thông báo     |     Hồ sơ</text>
+  <rect x="296" y="148" width="918" height="1" rx="0" fill="#cccccc" stroke="none" />
+  <text x="296" y="201.96" text-anchor="start" font-size="19" font-weight="700" fill="#222222">Kỳ tháng 04/2026</text>
+  <rect x="296" y="240" width="920" height="348" rx="4" fill="#ffffff" stroke="#999999" />
+  <rect x="296" y="240" width="920" height="48" rx="4" fill="#f2f2f2" stroke="#999999" />
+  <text x="310" y="268.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">Thông tin</text>
+  <text x="698" y="268.6" text-anchor="start" font-size="15" font-weight="700" fill="#222222">Giá trị</text>
+  <text x="310" y="322.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">Ngày phát hành</text>
+  <text x="698" y="322.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">01/04/2026</text>
+  <rect x="296" y="348" width="920" height="1" rx="0" fill="#cccccc" stroke="none" />
+  <text x="310" y="382.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">Hạn nộp</text>
+  <text x="698" y="382.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">15/05/2026</text>
+  <rect x="296" y="408" width="920" height="1" rx="0" fill="#cccccc" stroke="none" />
+  <text x="310" y="442.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">Số khoản dự kiến</text>
+  <text x="698" y="442.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">[Số khoản]</text>
+  <rect x="296" y="468" width="920" height="1" rx="0" fill="#cccccc" stroke="none" />
+  <text x="310" y="502.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">Tổng phải thu trước bù trừ</text>
+  <text x="698" y="502.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">[Số tiền]</text>
+  <rect x="296" y="528" width="920" height="1" rx="0" fill="#cccccc" stroke="none" />
+  <text x="310" y="562.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">Căn hộ áp dụng</text>
+  <text x="698" y="562.6" text-anchor="start" font-size="15" font-weight="400" fill="#222222">[Danh sách mã căn]</text>
+  <rect x="780" y="658" width="168" height="44" rx="4" fill="#ffffff" stroke="#303030" />
+  <text x="864.0" y="684.6" text-anchor="middle" font-size="15" font-weight="700" fill="#222222">Quay lại</text>
+  <rect x="964" y="658" width="252" height="44" rx="4" fill="#303030" stroke="#303030" />
+  <text x="1090.0" y="684.6" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff">Xác nhận phát hành</text>
+</svg>
